@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, KeyRound, LayoutDashboard, Receipt, Settings, Wallet } from "lucide-react";
+import { Building2, CreditCard, FileText, KeyRound, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
 
 const ENTREES = [
   { href: "/tableau-de-bord", libelle: "Accueil", Icone: LayoutDashboard },
@@ -14,13 +14,20 @@ const ENTREES = [
   { href: "/parametres", libelle: "Paramètres", Icone: Settings },
 ];
 
+// Entrées réservées à l'édition Pro, placées avant « Offre ».
+const ENTREES_PRO = [
+  { href: "/mandats", libelle: "Mandats", Icone: ScrollText },
+  { href: "/crg", libelle: "CRG", Icone: FileText },
+];
+
 /** Menu principal : une icône et son libellé. En haut sur ordinateur, en bas d'écran sur téléphone. */
-export function Navigation() {
+export function Navigation({ pro = false }: { pro?: boolean }) {
   const chemin = usePathname();
+  const entrees = pro ? [...ENTREES.slice(0, 5), ...ENTREES_PRO, ...ENTREES.slice(5)] : ENTREES;
   return (
     <nav aria-label="Menu principal"
       className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-filet bg-page px-1 pb-1 md:static md:overflow-visible md:gap-1 md:border-0 md:bg-transparent md:p-0">
-      {ENTREES.map(({ href, libelle, Icone }) => {
+      {entrees.map(({ href, libelle, Icone }) => {
         const actif = chemin.startsWith(href);
         return (
           <Link key={href} href={href} aria-current={actif ? "page" : undefined}

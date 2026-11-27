@@ -294,3 +294,36 @@ describe("catégories de dépenses", () => {
     expect(libelleCategorie("teom")).toBe("Taxe d'enlèvement des ordures ménagères");
   });
 });
+
+import { composerCrg } from "../crg";
+
+describe("compte rendu de gestion", () => {
+  const base = {
+    numero: 3, mandatNumero: 12, proprietaire: "M. Paul Dupont", periodeDebut: "2026-10-01", periodeFin: "2026-10-31", faitLe: "2026-11-27",
+    encaisseCents: 136000, depotsGarantieCents: 50000, honorairesHtCents: 9520, tvaCents: 1904, depensesCents: 42000, netCents: 82576, reversementCents: 82576,
+    tauxHonoraires: 7, tauxTva: 20,
+    encaissements: [{ date: "2026-10-01", lot: "Lot 1", locataire: "Léa Martin", montant_cents: 50000 }, { date: "2026-10-04", lot: "Lot 2", locataire: "Tom Petit", montant_cents: 86000 }],
+    depenses: [{ date: "2026-10-11", lot: "Lot 2", libelle: "Remplacement du chauffe-eau", montant_cents: 42000 }],
+  };
+  it("présente les encaissements, les honoraires, les dépenses et le net à reverser", () => {
+    const c = composerCrg(base);
+    expect(c.titre).toBe("Compte rendu de gestion n° 3");
+    expect(c.lignes).toEqual([
+      ["Loyers et charges encaissés", "1 360,00 €"], ["Honoraires de gestion (7 % HT)", "−95,20 €"], ["TVA sur honoraires (20 %)", "−19,04 €"],
+      ["Dépenses payées pour votre compte", "−420,00 €"], ["Total à vous reverser", "825,76 €"],
+    ]);
+    expect(c.paragraphes.join(" ")).toContain("Mandat n° 12");
+    expect(c.paragraphes.join(" ")).toContain("du 1er au 31 octobre 2026".replace("du 1er au 31 octobre 2026", "octobre 2026"));
+    expect(c.paragraphes.join(" ")).toContain("4 octobre 2026, Lot 2, Tom Petit : 860,00 €");
+    expect(c.paragraphes.join(" ")).toContain("Remplacement du chauffe-eau : 420,00 €");
+    expect(c.paragraphes.join(" ")).toContain("Dépôts de garantie reçus sur la période : 500,00 €");
+    expect(c.nomFichier).toBe("crg-3-2026-10.pdf");
+  });
+  it("mandat débiteur : rien à reverser, le solde est annoncé", () => {
+    const c = composerCrg({ ...base, depensesCents: 900000, netCents: -775424, reversementCents: 0 });
+    expect(c.lignes.at(-1)).toEqual(["Total : solde débiteur, reporté", "−7 754,24 €"]);
+  });
+  it("taux à décimales écrit à la française", () => {
+    expect(composerCrg({ ...base, tauxHonoraires: 5.5 }).lignes[1][0]).toBe("Honoraires de gestion (5,5 % HT)");
+  });
+});

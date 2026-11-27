@@ -1,0 +1,65 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { supabaseServeur } from "./supabase/serveur";
+import { contexte } from "./session";
+import { lireErreur } from "./erreurs";
+import { versCentimes } from "./saisie";
+import { aujourdhuiParis } from "./dates";
+import type { Retour } from "./actions-compte";
+
+const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Crée un propriétaire et son mandat de gestion en une fois. */
+export async function creerMandat(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  if (!texte(f, "nom")) return { erreur: "Indiquez le nom du propriétaire ou sa raison sociale." };
+  if (!DATE.test(texte(f, "date_debut"))) return { erreur: "Indiquez la date de prise d'effet du mandat." };
+  const taux = Number(texte(f, "taux").replace(",", "."));
+  if (!(taux >= 0 && taux <= 30)) return { erreur: "Le taux d'honoraires se situe entre 0 et 30 %. Exemple : 7 ou 6,5." };
+  const supabase = await supabaseServeur();
+  const { data: proprietaire, error } = await supabase.rpc("creer_proprietaire", { p_org: organisation.id, p_donnees: {
+    civilite: texte(f, "civilite"), prenom: texte(f, "prenom"), nom: texte(f, "nom"), email: texte(f, "email"),
+    adresse: texte(f, "adresse"), code_postal: texte(f, "code_postal"), ville: texte(f, "ville") } });
+  if (error) return { erreur: lireErreur(error).message };
+  const { error: e2 } = await supabase.rpc("creer_mandat", { p_proprietaire: proprietaire, p_date_debut: texte(f, "date_debut"), p_taux: taux, p_tva: 20 });
+  if (e2) return { erreur: lireErreur(e2).message };
+  revalidatePath("/", "layout");
+  return { info: "Le mandat est inscrit au registre." };
+}
+
+export async function rattacherLot(_: Retour, f: FormData): Promise<Retour> {
+  if (!texte(f, "lot")) return { erreur: "Choisissez le logement à rattacher." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("rattacher_lot", { p_lot: texte(f, "lot"), p_mandat: texte(f, "mandat") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Logement rattaché au mandat." };
+}
+
+export async function validerCrg(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("valider_crg", { p_mandat: texte(f, "mandat"), p_debut: texte(f, "debut"), p_fin: texte(f, "fin") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect("/crg");
+}
+
+export async function annulerCrg(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_crg", { p_crg: texte(f, "crg") });
+  revalidatePath("/", "layout");
+}
+
+export async function encaisserDepot(_: Retour, f: FormData): Promise<Retour> {
+  const montant = versCentimes(texte(f, "montant"));
+  if (montant === null || montant <= 0) return { erreur: "Indiquez le montant du dépôt reçu." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("enregistrer_depot_garantie", {
+    p_bail: texte(f, "bail"), p_montant_cents: montant, p_date: texte(f, "date") || aujourdhuiParis(), p_mode: texte(f, "mode") || "virement" });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Dépôt de garantie enregistré." };
+}

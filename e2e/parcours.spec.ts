@@ -358,3 +358,69 @@ test("révision et charges : gel d'un logement classé G, révision par l'IRL, d
   await expect(page.getByText("100,00 € rendus")).toBeVisible();
   await expect(page.getByText(/trop-perçu de charges crédité/)).toBeVisible();
 });
+
+test("agence : mandat, dépôt de garantie hors honoraires, compte rendu de gestion et son PDF", async ({ page }) => {
+  await inscrire(page, "Inès", `ines-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Inès");
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Appartement Dupont");
+
+  // Le mandat s'inscrit au registre, puis le logement s'y rattache avant sa première location.
+  await page.getByRole("link", { name: "Mandats" }).click();
+  await page.getByLabel("Prénom du propriétaire").fill("Paul");
+  await page.getByLabel("Nom ou raison sociale").fill("Dupont");
+  await page.getByLabel("Honoraires de gestion (% HT)").fill("7");
+  await page.getByRole("button", { name: "Inscrire le mandat au registre" }).click();
+  await expect(page.getByText("Mandat n° 1", { exact: true })).toBeVisible();
+  await page.getByLabel("Logement à rattacher au mandat n° 1").selectOption({ label: "Appartement Dupont" });
+  await page.getByRole("button", { name: "Rattacher ce logement" }).click();
+  await expect(page.getByText("Logements : Appartement Dupont.")).toBeVisible();
+  await capture(page, "24-mandats");
+
+  const d = new Date(); d.setDate(1);
+  const debutMois = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  const aujourdhui = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
+  await page.goto("/locations");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Martin");
+  await page.getByLabel("Date d'entrée").fill(debutMois);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("800");
+  await page.getByLabel("Charges mensuelles (€)").fill("60");
+  await page.getByLabel("Dépôt de garantie (€)").fill("800");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+
+  // Dépôt de garantie puis loyer : le dépôt ne règle aucun loyer.
+  await page.getByRole("button", { name: "Enregistrer le dépôt reçu" }).click();
+  await expect(page.getByText("800,00 €, reçu")).toBeVisible();
+  await expect(page.getByText("860,00 € à recevoir.")).toBeVisible();
+  await page.getByLabel("Montant reçu (€)").fill("860");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Les loyers sont à jour.")).toBeVisible();
+
+  // Compte rendu du mois : 860 € encaissés, honoraires 7 % HT = 60,20 €, TVA 12,04 €, net 787,76 €.
+  await page.goto(`/crg?debut=${debutMois}&fin=${aujourdhui}`);
+  await page.getByRole("button", { name: "Calculer le compte rendu" }).click();
+  await expect(page.getByText("−60,20 €")).toBeVisible();
+  await expect(page.getByText("−12,04 €")).toBeVisible();
+  await expect(page.getByText("787,76 €")).toBeVisible();
+  await expect(page.getByText("Dépôts de garantie reçus : 800,00 €, hors honoraires et hors reversement.")).toBeVisible();
+  await capture(page, "25-crg-apercu");
+  await page.getByRole("button", { name: "Valider le compte rendu" }).click();
+  await expect(page.getByRole("heading", { name: /CRG n° 1, Paul Dupont/ })).toBeVisible();
+  await capture(page, "26-crg-etablis");
+
+  const lien = await page.getByRole("link", { name: /Compte rendu n° 1/ }).getAttribute("href");
+  const pdf = await page.request.get(lien!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  (await import("node:fs")).writeFileSync("docs/captures/exemple-crg.pdf", await pdf.body());
+
+  // Un compte particulier n'a ni mandats ni CRG.
+  await page.context().clearCookies();
+  await inscrire(page, "Jean", `jean-${unique}@exemple.test`);
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await expect(page.getByRole("link", { name: "Mandats" })).toHaveCount(0);
+  expect((await page.goto("/crg"))?.status()).toBe(404);
+  expect((await page.request.get(lien!)).status()).toBe(404);
+});

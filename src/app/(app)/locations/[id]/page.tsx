@@ -6,6 +6,7 @@ import { EtatEcheance } from "@/components/loyers";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { annulerPaiement, encaisser, terminerBail } from "@/lib/actions-locations";
+import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
@@ -38,11 +39,13 @@ export default async function FicheLocation({ params, searchParams }: {
   const paiements = (p ?? []) as Paiement[];
   const du = echeances.filter((x) => x.en_retard || (x.statut !== "paye" && x.date_echeance <= aujourdhuiParis())).reduce((s, x) => s + x.reste_cents, 0);
   const gerer = peutGerer(c.role);
+  const depotRecu = paiements.filter((x) => x.objet === "depot_garantie" && !x.annule_le).reduce((t, x) => t + x.montant_cents, 0);
+  const depotAttendu = location.depot_garantie_cents - depotRecu;
   const faits = [
     ["Logement", [location.lot.designation, adresseDe(location.lot)].filter(Boolean).join(", ")],
     ["Bail", `${LIBELLE_BAIL[location.type]}, depuis le ${dateLongue(location.date_debut)}${location.date_fin ? `, jusqu'au ${dateLongue(location.date_fin)}` : ""}`],
     ["Loyer", `${euros(location.loyer_cents)} hors charges${location.charges_cents ? `, ${euros(location.charges_cents)} de ${location.mode_charges === "forfait" ? "forfait de charges" : "provision pour charges"}` : ""}, dû le ${location.jour_echeance === 1 ? "1er" : location.jour_echeance} du mois`],
-    ["Dépôt de garantie", location.depot_garantie_cents ? euros(location.depot_garantie_cents) : "Aucun"],
+    ["Dépôt de garantie", location.depot_garantie_cents ? `${euros(location.depot_garantie_cents)}${depotRecu >= location.depot_garantie_cents ? ", reçu" : depotRecu > 0 ? `, dont ${euros(depotRecu)} reçus` : ", pas encore reçu"}` : "Aucun"],
   ];
 
   return (
@@ -106,6 +109,19 @@ export default async function FicheLocation({ params, searchParams }: {
             </Partie>
           )}
 
+          {gerer && depotAttendu > 0 && !location.est_demo && (
+            <Partie titre="Dépôt de garantie">
+              <p className="mb-4 text-[15px] text-zinc">Il s'encaisse à part : il ne règle aucun loyer et n'entre pas dans les honoraires.</p>
+              <Formulaire action={encaisserDepot} envoyer="Enregistrer le dépôt reçu">
+                <input type="hidden" name="bail" value={id} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Champ libelle="Dépôt reçu (€)"><input name="montant" inputMode="decimal" required defaultValue={(depotAttendu / 100).toFixed(2).replace(".", ",")} className={classeSaisie} /></Champ>
+                  <Champ libelle="Reçu le"><input name="date" type="date" required defaultValue={aujourdhuiParis()} max={aujourdhuiParis()} className={classeSaisie} /></Champ>
+                </div>
+              </Formulaire>
+            </Partie>
+          )}
+
           <Partie titre="Le bail">
             <dl className="divide-y divide-filet">
               {faits.map(([libelle, valeur]) => (
@@ -127,6 +143,7 @@ export default async function FicheLocation({ params, searchParams }: {
                   <span className="font-semibold">{euros(x.montant_cents)}</span>{" "}
                   le {dateLongue(x.date_paiement)},{" "}
                   {x.origine === "regularisation" ? "trop-perçu de charges crédité" : MODES[x.mode as keyof typeof MODES]?.toLowerCase()}
+                  {x.objet === "depot_garantie" && ", dépôt de garantie"}
                   {x.origine !== "regularisation" && x.payeur !== "locataire" && `, ${PAYEURS[x.payeur as keyof typeof PAYEURS]?.toLowerCase()}`}
                 </p>
                 {x.annule_le ? <Etat>Annulé{x.annulation_motif ? ` : ${x.annulation_motif}` : ""}</Etat> : gerer && x.origine === "encaissement" && (

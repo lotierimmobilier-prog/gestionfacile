@@ -34,5 +34,5 @@ export type EcheanceEtat = {
 };
 export type Paiement = {
   id: string; bail_id: string; date_paiement: string; montant_cents: number; mode: string; payeur: string;
-  note: string | null; annule_le: string | null; annulation_motif: string | null; origine: "encaissement" | "regularisation";
+  note: string | null; annule_le: string | null; annulation_motif: string | null; origine: "encaissement" | "regularisation"; objet: "loyer" | "depot_garantie";
 };

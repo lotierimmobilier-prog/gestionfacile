@@ -88,7 +88,7 @@ fiscalité · exports.
 - 500 € de charges contre 600 € de provisions → 100 € à rembourser **(fait)** ;
 - loyer de décembre encaissé en janvier → recette de l'année suivante ;
 - paiement partiel → reçu, pas quittance **(fait)** ;
-- honoraires de 7 % HT sur 650 € encaissés dont 500 € de dépôt → assiette 150 €, honoraires 10,50 € HT ;
+- honoraires de 7 % HT sur 650 € encaissés dont 500 € de dépôt → assiette 150 €, honoraires 10,50 € HT **(fait)** ;
 - facture sur un mandat débiteur → paiement bloqué ;
 - pointe de trésorerie déséquilibrée → reversements bloqués ;
 - 3e lot sur un compte gratuit → écran d'abonnement **(fait, lot 1)**.
@@ -106,7 +106,7 @@ fiscalité · exports.
 | 6 bis | Liaison Signabail et Constatio (webhooks signés, lien de passage) | À faire, avec des évolutions dans ces deux dépôts |
 | 7 | Rapports et fiscalité, exports | À faire |
 | 8 | Abonnement Stripe, essai | À faire |
-| 9 | Pro : mandats, quittancement en masse, honoraires, CRG, acomptes, reversements | À faire |
+| 9 | Pro : mandats, honoraires, CRG, reversements | **Livré en partie** : restent le quittancement en masse, les acomptes, les honoraires par lot, l'envoi du CRG au propriétaire |
 | 10 | Banque : DSP2, CAMT.054, SEPA, rapprochement, pointe de trésorerie, double validation | À faire |
 | 11 | Pro : fournisseurs, pile de factures, doublons, blocage si débiteur | À faire |
 | 12 | Pro : assurances pour compte, répartition d'immeuble, contentieux, FEC | À faire |

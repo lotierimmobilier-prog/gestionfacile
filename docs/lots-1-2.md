@@ -160,3 +160,23 @@ Migration `20261127000006_revision_charges.sql`, vérifications dans `supabase/t
 | Régularisation | Charges récupérables payées sur la période − provisions appelées ; un trop-perçu est crédité au locataire, un complément est appelé ; forfait de charges exclu |
 
 Sources des règles de révision : Service-Public.fr, fiches F1311 et F13723 (consultées le 27/11/2026).
+
+## Édition Pro : mandats et comptes rendus de gestion
+
+Écrans réservés à l'offre Pro : `/mandats` (registre, rattachement des logements), `/crg` (calcul, validation, historique, PDF).
+Sur la fiche d'une location : encaissement du dépôt de garantie, à part des loyers.
+Migration `20261127000007_mandats_crg.sql`, vérifications dans `supabase/tests/70_crg.sql` (34).
+
+| Règle | Détail |
+|---|---|
+| Registre des mandats | Numéro continu par agence, jamais modifié ni réutilisé |
+| Rattachement | Un logement se rattache à son mandat avant sa première location |
+| Comptabilité mandant | Loyer appelé : 411 → 404 (compte du propriétaire, par mandat). Encaissé : banque des fonds mandants 5121. Dépense : 404 → 5121 |
+| Dépôt de garantie | Encaissé à part (compte 165) : ne règle aucun loyer, hors assiette des honoraires, hors reversement |
+| Honoraires | Pourcentage hors taxes des loyers et charges encaissés sur la période, TVA en sus |
+| CRG | Encaissements − honoraires TTC − dépenses payées = net à reverser. Mandat débiteur : rien n'est reversé |
+| Validation | Écritures d'honoraires (7061, 44571) et de reversement ; détail figé dans le CRG ; une période ne se rend qu'une fois |
+| Annulation | Contrepassation ; le numéro n'est pas réutilisé |
+
+À valider avec un comptable de gérance : le sort du dépôt de garantie (conservé par l'agence ici), et le fait que la
+régularisation des charges d'un logement sous mandat passe encore par le compte 708.
