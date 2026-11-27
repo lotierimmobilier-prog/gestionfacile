@@ -408,3 +408,27 @@ describe("fichiers SEPA", () => {
     expect(() => prelevementsXml({ ...base, lignes: [{ ...ligne, rum: "" }] })).toThrow(/mandat/i);
   });
 });
+
+import { composerRelance, LIBELLE_RELANCE } from "../relances";
+
+describe("lettres de relance", () => {
+  const base = { bailleur: "Alice Martin", locataire: "Mme Camille Durand", logement: "12 rue des Lilas, 69003 Lyon", resteCents: 130000, impayeDepuis: "2026-10-01", faitLe: "2026-11-27" };
+  it("trois niveaux, trois titres", () => {
+    expect([1, 2, 3].map((n) => composerRelance({ ...base, niveau: n }).titre)).toEqual(["Rappel de loyer", "Second rappel de loyer", "Mise en demeure de payer"]);
+    expect(LIBELLE_RELANCE[3]).toBe("Mise en demeure");
+  });
+  it("chaque lettre donne le montant dû et la date du plus ancien impayé", () => {
+    for (const n of [1, 2, 3]) {
+      const l = composerRelance({ ...base, niveau: n });
+      expect(l.paragraphes.join(" ")).toContain("1 300,00 €");
+      expect(l.paragraphes.join(" ")).toContain("1er octobre 2026");
+      expect(l.lignes).toEqual([["Total restant dû", "1 300,00 €"]]);
+    }
+  });
+  it("le ton monte d'un niveau à l'autre, la mise en demeure fixe un délai", () => {
+    expect(composerRelance({ ...base, niveau: 1 }).paragraphes.join(" ")).toContain("sans doute d'un oubli");
+    expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("mets en demeure");
+    expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("huit jours");
+    expect(composerRelance({ ...base, niveau: 3 }).nomFichier).toBe("mise-en-demeure-2026-11-27.pdf");
+  });
+});

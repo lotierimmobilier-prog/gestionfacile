@@ -102,7 +102,7 @@ fiscalité · exports.
 | 3 | Référentiel : locataires, baux, parties, premiers champs de la fiche lot | **Livré en partie** : restent propriétaires, immeubles, fiche lot complète, pièces jointes, import de bail par IA |
 | 4 | Échéancier, paiements, quittances et reçus PDF, tableau de pointage | **Livré en partie** : restent l'avis d'échéance PDF, l'envoi par e-mail et la génération planifiée |
 | 5 | Dépenses, révision (unitaire et en masse), régularisation, indices | **Livré en partie** : restent la mise à jour automatique des indices, les indices ILC et ILAT, l'IRL de Corse et d'outre-mer, les charges d'immeuble, la dépense par photo |
-| 6 | Documents, modèles, état des lieux, départ en kanban, relances, **espace locataire** | À faire |
+| 6 | Relances d'impayés (trois niveaux, lettres PDF) | **Commencé** : restent les modèles de documents, l'état des lieux, le départ du locataire et son décompte, l'envoi par e-mail, l'espace locataire |
 | 6 bis | Liaison Signabail et Constatio (webhooks signés, lien de passage) | À faire, avec des évolutions dans ces deux dépôts |
 | 7 | Rapports et fiscalité, exports | À faire |
 | 8 | Abonnement Stripe, essai | À faire |

@@ -111,3 +111,11 @@ export async function annulerRegularisation(f: FormData) {
   await supabase.rpc("annuler_regularisation", { p_regularisation: texte(f, "regularisation") });
   revalidatePath("/", "layout");
 }
+
+export async function enregistrerRelance(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("enregistrer_relance", { p_bail: texte(f, "bail") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect(`/locations/${texte(f, "bail")}#relances`);
+}

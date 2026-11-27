@@ -212,3 +212,18 @@ Migration `20261127000009_gli.sql`, vérifications dans `supabase/tests/90_gli.s
 | Compte rendu de gestion | La cotisation d'un logement sous mandat vient en déduction du net reversé au propriétaire |
 
 Restent à faire : la déclaration et le suivi des sinistres, le bordereau destiné à l'assureur, le virement SEPA de la cotisation.
+
+## Lot 6, première partie : relances d'impayés
+
+Sur la fiche d'une location, bloc « Relances » : la relance à envoyer, sa lettre en PDF, l'historique.
+Migration `20261127000010_relances.sql`, vérifications dans `supabase/tests/95_relances.sql` (18), lettres dans `src/lib/relances.ts`.
+
+| Niveau | À partir de | Lettre |
+|---|---|---|
+| Relance simple | 5 jours de retard | Rappel de loyer |
+| Seconde relance | 15 jours | Second rappel de loyer |
+| Mise en demeure | 30 jours | Mise en demeure de payer, délai de huit jours |
+
+Le retard se compte depuis le plus ancien loyer impayé. Un niveau ne s'envoie qu'une fois par impayé ; après la mise en demeure,
+plus rien n'est proposé. Une relance enregistrée ne se modifie ni ne se supprime. Les délais sont fixes pour l'instant.
+Les textes des lettres sont à faire relire avant tout usage contentieux.

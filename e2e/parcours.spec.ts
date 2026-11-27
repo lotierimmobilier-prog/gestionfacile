@@ -263,6 +263,18 @@ test("loyers : une location, un paiement partiel donne un reçu, le solde donne 
   expect(octets.subarray(0, 5).toString()).toBe("%PDF-");
   (await import("node:fs")).writeFileSync("docs/captures/exemple-quittance.pdf", octets);
 
+  // Le second mois est en retard : à partir de cinq jours, une relance est proposée ; sa lettre sort en PDF, une seule fois.
+  if (new Date().getDate() >= 7) {
+    await expect(page.getByText(/(Relance simple|Seconde relance|Mise en demeure) à envoyer\./)).toBeVisible();
+    await page.getByRole("button", { name: "Préparer la lettre de relance" }).click();
+    const relance = page.getByRole("link", { name: /^Lettre de relance/ });
+    await expect(relance).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Préparer la lettre de relance" })).toHaveCount(0);
+    const lettreRelance = await page.request.get((await relance.getAttribute("href"))!);
+    expect(lettreRelance.headers()["content-type"]).toBe("application/pdf");
+    (await import("node:fs")).writeFileSync("docs/captures/exemple-relance.pdf", await lettreRelance.body());
+  }
+
   await page.goto("/loyers");
   // Le total appelé dépend du jour : le loyer du mois suivant est appelé deux semaines à l'avance.
   await expect(page.getByText(/650,00 € reçus sur 1 (300|950),00 € appelés\./)).toBeVisible();

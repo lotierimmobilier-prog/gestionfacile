@@ -5,7 +5,8 @@ import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, encaisser, terminerBail } from "@/lib/actions-locations";
+import { annulerPaiement, encaisser, enregistrerRelance, terminerBail } from "@/lib/actions-locations";
+import { LIBELLE_RELANCE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
@@ -39,6 +40,12 @@ export default async function FicheLocation({ params, searchParams }: {
     supabase.from("echeances_etat").select("*").eq("bail_id", id).order("periode_debut", { ascending: false }),
     supabase.from("paiements").select("*").eq("bail_id", id).order("date_paiement", { ascending: false }).order("created_at", { ascending: false }),
   ]);
+  const [{ data: due }, { data: rel }] = await Promise.all([
+    supabase.rpc("relance_a_faire", { p_bail: id }),
+    supabase.from("relances").select("*").eq("bail_id", id).order("created_at", { ascending: false }),
+  ]);
+  const relanceDue = due as RelanceDue | null;
+  const relances = (rel ?? []) as Relance[];
   const echeances = (e ?? []) as EcheanceEtat[];
   const paiements = (p ?? []) as Paiement[];
   const du = echeances.filter((x) => x.en_retard || (x.statut !== "paye" && x.date_echeance <= aujourdhuiParis())).reduce((s, x) => s + x.reste_cents, 0);
@@ -154,6 +161,37 @@ export default async function FicheLocation({ params, searchParams }: {
           </Partie>
         </div>
       </div>
+
+      {(relanceDue || relances.length > 0) && !location.est_demo && (
+        <Partie titre="Relances" id="relances">
+          {relanceDue && (
+            <div className="mb-5 max-w-2xl">
+              <p>
+                <span className="font-semibold">{LIBELLE_RELANCE[relanceDue.niveau]} à envoyer.</span>{" "}
+                <span className="text-zinc">{relanceDue.jours_retard} jours de retard, {euros(relanceDue.reste_cents)} à réclamer.</span>
+              </p>
+              {gerer && (
+                <Formulaire action={enregistrerRelance} envoyer="Préparer la lettre de relance" className="mt-3">
+                  <input type="hidden" name="bail" value={id} />
+                </Formulaire>
+              )}
+            </div>
+          )}
+          {relances.length > 0 && (
+            <ul className="divide-y divide-filet">
+              {relances.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+                  <p className="chiffres min-w-0 flex-1 basis-56">
+                    <span className="font-semibold">{LIBELLE_RELANCE[r.niveau]}</span> du {dateLongue(r.date_relance)}, pour {euros(r.reste_cents)}
+                  </p>
+                  <a href={`/locations/${id}/relance/${r.id}`} target="_blank" rel="noopener"
+                    className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Lettre de relance<span className="sr-only"> du {dateLongue(r.date_relance)} (PDF)</span></a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Partie>
+      )}
 
       {paiements.length > 0 && (
         <Partie titre="Paiements reçus">
