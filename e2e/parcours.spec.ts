@@ -48,7 +48,7 @@ test("un particulier s'inscrit, découvre l'exemple, puis bute sur le 3e lot", a
   await capture(page, "04-tableau-de-bord");
 
   await page.goto("/biens");
-  await expect(page.getByText("Exemple — Appartement T2")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Appartement T2" })).toBeVisible();
   await capture(page, "05-biens-exemple");
 
   await ajouterLogement(page, "T2 rue des Lilas");
@@ -72,7 +72,7 @@ test("un particulier s'inscrit, découvre l'exemple, puis bute sur le 3e lot", a
   await expect(page.getByRole("button", { name: "Ajouter ce logement" })).toBeVisible();
 
   await page.getByRole("button", { name: "Supprimer l'exemple" }).click();
-  await expect(page.getByText("Exemple — Appartement T2")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Appartement T2" })).toHaveCount(0);
 
   await page.goto("/parametres");
   await expect(page.getByText("Alice Recette (vous)")).toBeVisible();
@@ -106,7 +106,8 @@ test("sur téléphone : le menu passe en bas et le tableau de bord reste lisible
   await expect(page.getByRole("link", { name: "Biens", exact: true })).toBeVisible();
   const deborde = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(deborde).toBe(false);
-  await capture(page, "10-telephone-tableau-de-bord");
+  // Capture de l'écran visible seulement : le menu fixe se place mal dans une capture de page entière.
+  await page.screenshot({ path: `${CAPTURES}/10-telephone-tableau-de-bord.png` });
   await contexte.close();
 });
 

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
-const base = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-colors disabled:opacity-50";
+const base = "text-[15px] font-semibold disabled:opacity-50";
+const bloc = "inline-flex min-h-11 items-center justify-center rounded-[5px] px-4";
 const tons = {
-  plein: "bg-marque text-white hover:bg-marque-fonce",
-  contour: "border border-trait bg-surface text-encre hover:bg-creux",
-  discret: "text-marque underline-offset-4 hover:underline",
+  plein: `${bloc} bg-email text-white hover:bg-email-fonce`,
+  contour: `${bloc} border border-encre text-encre hover:bg-zinc-pale`,
+  discret: "text-email underline underline-offset-4 hover:text-email-fonce",
 };
 type Ton = keyof typeof tons;
 
@@ -16,8 +17,39 @@ export function LienBouton({ ton = "plein", className = "", ...props }: Componen
   return <Link className={`${base} ${tons[ton]} ${className}`} {...props} />;
 }
 
-export function Carte({ className = "", ...props }: ComponentProps<"section">) {
-  return <section className={`rounded-2xl border border-trait bg-surface p-5 sm:p-6 ${className}`} {...props} />;
+/** Plaque de numéro en émail : désigne un logement. Vide, elle figure une place libre de l'offre. */
+export function Plaque({ numero, libre = false, taille = "m" }: { numero?: string; libre?: boolean; taille?: "m" | "g" }) {
+  const dim = taille === "g" ? "h-16 min-w-20 px-3 text-4xl" : "h-11 min-w-14 px-2 text-2xl";
+  if (libre) {
+    return <span className={`etroit inline-flex ${dim} items-center justify-center rounded-[4px] border-2 border-dashed border-filet text-sm font-semibold text-zinc`}>libre</span>;
+  }
+  return (
+    <span aria-hidden="true"
+      className={`etroit chiffres inline-flex ${dim} items-center justify-center rounded-[4px] bg-email text-white shadow-[inset_0_0_0_3px_var(--color-email),inset_0_0_0_4.5px_rgba(255,255,255,.85)]`}>
+      {numero}
+    </span>
+  );
+}
+
+/** Numéro de voie lu dans l'adresse (« 12 bis rue… » → « 12 bis ») ; sinon le rang du logement. */
+export function numeroDePlaque(adresse: string | null, rang: number): string {
+  const trouve = adresse?.match(/^\s*(\d{1,4})\s*(bis|ter)?\b/i);
+  return trouve ? `${trouve[1]}${trouve[2] ? ` ${trouve[2].toLowerCase()}` : ""}` : String(rang);
+}
+
+/** Partie de page : un titre sur un filet, puis le contenu. Pas de cadre. */
+export function Partie({ titre, action, children, className = "", id }: {
+  titre: string; action?: ReactNode; children: ReactNode; className?: string; id?: string;
+}) {
+  return (
+    <section id={id} className={`scroll-mt-6 ${className}`}>
+      <div className="flex items-end justify-between gap-4 border-b-2 border-encre pb-2">
+        <h2 className="text-2xl">{titre}</h2>
+        {action}
+      </div>
+      <div className="pt-1">{children}</div>
+    </section>
+  );
 }
 
 /** Champ de formulaire : libellé visible, aide (?) à côté du libellé, erreur éventuelle.
@@ -28,53 +60,39 @@ export function Champ({ libelle, aide, erreur, children }: {
   const id = useId();
   return (
     <div>
-      <div className="mb-1.5 flex items-center gap-2">
-        <label htmlFor={id} className="text-sm font-medium">{libelle}</label>
+      <div className="mb-1 flex items-center gap-2">
+        <label htmlFor={id} className="text-[15px] font-semibold">{libelle}</label>
         {aide && (
           <details className="relative">
             <summary title="Afficher l'aide"
-              className="flex h-5 w-5 cursor-pointer list-none items-center justify-center rounded-full border border-trait text-xs text-discret hover:bg-creux">
+              className="flex h-5 w-5 cursor-pointer list-none items-center justify-center rounded-full border border-zinc text-xs font-semibold text-zinc hover:border-email hover:text-email">
               <span aria-hidden="true">?</span><span className="sr-only">Aide</span>
             </summary>
-            <p id={`${id}-aide`} className="absolute left-0 top-7 z-10 w-64 rounded-xl border border-trait bg-surface p-3 text-sm text-discret shadow-lg">{aide}</p>
+            <p id={`${id}-aide`} className="absolute left-0 top-7 z-10 w-72 border border-encre bg-page p-3 text-sm text-encre">{aide}</p>
           </details>
         )}
       </div>
       {cloneElement(children, { id, "aria-describedby": aide ? `${id}-aide` : undefined })}
-      {erreur && <p className="mt-1 text-sm text-bloquant">{erreur}</p>}
+      {erreur && <p className="mt-1 text-sm text-tampon">{erreur}</p>}
     </div>
   );
 }
 export const classeSaisie =
-  "block min-h-11 w-full rounded-xl border border-trait bg-surface px-3 text-[15px] placeholder:text-discret/70 focus:border-marque";
+  "block min-h-11 w-full rounded-[5px] border border-zinc bg-page px-3 text-base placeholder:text-zinc/70 focus:border-email";
 
-const pastilles = {
-  neutre: "bg-creux text-encre", ok: "bg-ok-pale text-ok", alerte: "bg-alerte-pale text-alerte",
-  bloquant: "bg-bloquant-pale text-bloquant", marque: "bg-marque-pale text-marque",
+const etats = {
+  neutre: "text-zinc", ok: "text-acquit", alerte: "text-ambre", bloquant: "text-tampon", marque: "text-email",
 };
-export function Pastille({ ton = "neutre", children }: { ton?: keyof typeof pastilles; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${pastilles[ton]}`}>{children}</span>;
-}
-
-export function Message({ ton, children }: { ton: "ok" | "alerte" | "bloquant"; children: ReactNode }) {
-  return <p role={ton === "bloquant" ? "alert" : "status"} className={`rounded-xl px-4 py-3 text-sm ${pastilles[ton]}`}>{children}</p>;
-}
-
-/** État vide illustré : dit ce que la page contiendra et propose la première action. */
-export function EtatVide({ titre, texte, children }: { titre: string; texte: string; children?: ReactNode }) {
+/** État d'une ligne : un mot en couleur précédé d'un carré plein. */
+export function Etat({ ton = "neutre", children }: { ton?: keyof typeof etats; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-trait bg-surface px-6 py-10 text-center">
-      <svg viewBox="0 0 120 80" className="mx-auto mb-4 h-20 w-28" aria-hidden="true">
-        <rect x="18" y="30" width="84" height="44" rx="4" fill="var(--color-marque-pale)" />
-        <path d="M12 34 60 6l48 28" fill="none" stroke="var(--color-marque)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="52" y="48" width="16" height="26" rx="2" fill="var(--color-marque)" />
-        <rect x="28" y="42" width="14" height="12" rx="2" fill="var(--color-surface)" />
-        <rect x="78" y="42" width="14" height="12" rx="2" fill="var(--color-surface)" />
-        <path d="M8 74h104" stroke="var(--color-or)" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-      <h2 className="text-lg font-semibold">{titre}</h2>
-      <p className="mx-auto mt-1 max-w-md text-sm text-discret">{texte}</p>
-      {children && <div className="mt-5 flex justify-center">{children}</div>}
-    </div>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold ${etats[ton]}`}>
+      <span aria-hidden="true" className="h-2 w-2 bg-current" />{children}
+    </span>
   );
+}
+
+const messages = { ok: "bg-acquit-pale text-acquit", alerte: "bg-ambre-pale text-ambre", bloquant: "bg-tampon-pale text-tampon" };
+export function Message({ ton, children }: { ton: keyof typeof messages; children: ReactNode }) {
+  return <p role={ton === "bloquant" ? "alert" : "status"} className={`px-4 py-3 text-[15px] font-medium ${messages[ton]}`}>{children}</p>;
 }

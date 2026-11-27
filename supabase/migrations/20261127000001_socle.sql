@@ -313,8 +313,8 @@ begin
   end if;
   perform set_config('gestion.exemple', 'oui', true);
   insert into public.lots (organisation_id, designation, adresse, code_postal, ville, statut, est_demo) values
-    (p_org, 'Exemple — Appartement T2', '12 rue des Lilas', '69003', 'Lyon', 'loue', true),
-    (p_org, 'Exemple — Studio meublé',  '4 place du Marché', '69100', 'Villeurbanne', 'vacant', true);
+    (p_org, 'Appartement T2', '12 rue des Lilas', '69003', 'Lyon', 'loue', true),
+    (p_org, 'Studio meublé', '4 place du Marché', '69100', 'Villeurbanne', 'vacant', true);
   perform set_config('gestion.exemple', '', true);
 end $$;
 

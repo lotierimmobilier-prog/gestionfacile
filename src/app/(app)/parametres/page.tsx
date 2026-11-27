@@ -1,4 +1,4 @@
-import { Carte, Pastille } from "@/components/ui";
+import { Partie } from "@/components/ui";
 import { LIBELLE_ROLE, estProprietaire } from "@/lib/droits";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -17,33 +17,34 @@ export default async function Parametres() {
     const p = profils?.find((x) => x.id === id);
     return [p?.prenom, p?.nom].filter(Boolean).join(" ") || "Membre";
   };
+  const fiche = [
+    ["Nom du compte", c.organisation.nom], ["Type", TYPES[c.organisation.type]],
+    ["Adresse e-mail de connexion", c.email], ["Votre rôle", LIBELLE_ROLE[c.role]],
+  ];
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Paramètres</h1>
-      <Carte>
-        <h2 className="text-lg font-semibold">Votre compte</h2>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-          <div><dt className="text-discret">Nom du compte</dt><dd className="font-medium">{c.organisation.nom}</dd></div>
-          <div><dt className="text-discret">Type</dt><dd className="font-medium">{TYPES[c.organisation.type]}</dd></div>
-          <div><dt className="text-discret">Adresse e-mail de connexion</dt><dd className="font-medium">{c.email}</dd></div>
-          <div><dt className="text-discret">Votre rôle</dt><dd className="font-medium">{LIBELLE_ROLE[c.role]}</dd></div>
+    <div className="space-y-12">
+      <h1 className="text-5xl">Paramètres</h1>
+      <Partie titre="Votre compte">
+        <dl>
+          {fiche.map(([libelle, valeur]) => (
+            <div key={libelle} className="flex flex-wrap justify-between gap-x-6 border-b border-filet py-3">
+              <dt className="text-zinc">{libelle}</dt><dd className="font-semibold">{valeur}</dd>
+            </div>
+          ))}
         </dl>
-      </Carte>
-      <Carte>
-        <h2 className="text-lg font-semibold">Équipe</h2>
-        <ul className="mt-3 divide-y divide-trait text-sm">
+      </Partie>
+      <Partie titre="Équipe">
+        <ul>
           {(membres ?? []).map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between py-2.5">
-              <span className="font-medium">{nomDe(m.user_id)}{m.user_id === c.userId && " (vous)"}</span>
-              <Pastille>{LIBELLE_ROLE[m.role as Role]}</Pastille>
+            <li key={m.user_id} className="flex flex-wrap justify-between gap-x-6 border-b border-filet py-3">
+              <span className="font-semibold">{nomDe(m.user_id)}{m.user_id === c.userId && " (vous)"}</span>
+              <span className="text-zinc">{LIBELLE_ROLE[m.role as Role]}</span>
             </li>
           ))}
         </ul>
-        {estProprietaire(c.role) && (
-          <p className="mt-3 text-sm text-discret">L'invitation de collaborateurs arrive avec la gestion des équipes.</p>
-        )}
-      </Carte>
+        {estProprietaire(c.role) && <p className="pt-3 text-[15px] text-zinc">L'invitation de collaborateurs arrive avec la gestion des équipes.</p>}
+      </Partie>
     </div>
   );
 }

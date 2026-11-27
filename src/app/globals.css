@@ -1,44 +1,54 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/archivo/wdth.css";
 
-/* Charte : même famille que Signabail et Constatio (papier clair, encre sombre,
-   titres en Bricolage Grotesque, texte en Inter, vouvoiement), avec sa propre
-   couleur de marque. Une seule couleur d'accent ; l'or n'habille que les filets. */
+/* Charte — « la plaque et le registre ».
+   Le sujet : des logements à une adresse, et le registre où le bailleur tient
+   ses comptes. Deux objets du métier portent l'identité :
+     - la plaque de numéro en émail bleu, qui désigne chaque logement ;
+     - la ligne de registre : les listes sont des lignes réglées, pas des cartes.
+   Fond blanc, encre bleu nuit, une seule couleur (le bleu émail). Le rouge du
+   tampon et le vert de l'acquit ne servent qu'aux états.
+   Une seule famille, l'Archivo : étroite et grasse pour les titres et les
+   plaques, à largeur normale pour le texte. */
 @theme {
-  --color-fond: #f6f5f1;
-  --color-surface: #ffffff;
-  --color-creux: #eceae3;
-  --color-encre: #18222d;
-  --color-discret: #5a6572;
-  --color-trait: #dad7ce;
-  --color-marque: #1e3a5f;
-  --color-marque-fonce: #152a45;
-  --color-marque-pale: #e8eef5;
-  --color-or: #a89064;
-  --color-ok: #1d6b3f;
-  --color-ok-pale: #e8f4ec;
-  --color-alerte: #8a5300;
-  --color-alerte-pale: #fdf3e1;
-  --color-bloquant: #a11d21;
-  --color-bloquant-pale: #fbecec;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-titre: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --color-page: #ffffff;
+  --color-zinc-pale: #f1f3f5;
+  --color-filet: #d5dae0;
+  --color-zinc: #5d6875;
+  --color-encre: #1a2233;
+  --color-email: #1b3f94;
+  --color-email-fonce: #142f70;
+  --color-email-pale: #e9eef8;
+  --color-tampon: #b3261e;
+  --color-tampon-pale: #fbeceb;
+  --color-acquit: #1b6e45;
+  --color-acquit-pale: #e7f3ec;
+  --color-ambre: #8a5300;
+  --color-ambre-pale: #fcf2df;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
 }
 
 body {
-  background: var(--color-fond);
+  background: var(--color-page);
   color: var(--color-encre);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-h1, h2, h3 {
-  font-family: var(--font-titre);
-  letter-spacing: -0.01em;
+/* Titres : la lettre étroite des plaques de rue. */
+h1, h2, .etroit {
+  font-stretch: 75%;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.1;
 }
+
+.chiffres { font-variant-numeric: tabular-nums; }
+
+::selection { background: var(--color-email); color: #fff; }
 
 :focus-visible {
-  outline: 3px solid var(--color-or);
+  outline: 2px solid var(--color-email);
   outline-offset: 2px;
-  border-radius: 6px;
 }

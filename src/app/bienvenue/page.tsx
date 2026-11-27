@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
-import { Carte, Champ, classeSaisie } from "@/components/ui";
+import { Champ, classeSaisie } from "@/components/ui";
 import { creerCompte } from "@/lib/actions-compte";
 import { LOTS_GRATUITS } from "@/lib/offres";
 import { NOM_PRODUIT } from "@/lib/produit";
@@ -25,20 +25,20 @@ export default async function Bienvenue() {
   if (count) redirect("/tableau-de-bord");
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10">
-      <p className="font-[family-name:var(--font-titre)] text-lg font-bold text-marque">{NOM_PRODUIT}</p>
-      <h1 className="mt-6 text-3xl font-bold">Bienvenue{profil?.prenom ? `, ${profil.prenom}` : ""}.</h1>
-      <p className="mt-2 text-discret">Trois questions, et votre espace est prêt.</p>
+    <main className="mx-auto max-w-5xl px-5 pb-16 md:px-8">
+      <p className="etroit border-b-2 border-encre py-5 text-2xl text-email">{NOM_PRODUIT}</p>
+      <div className="max-w-xl pt-10">
+        <h1 className="text-5xl">Bienvenue{profil?.prenom ? `, ${profil.prenom}` : ""}.</h1>
+        <p className="mt-3 text-lg">Trois questions, et votre registre est ouvert.</p>
 
-      <Carte className="mt-6">
-        <Formulaire action={creerCompte} envoyer="Ouvrir mon espace">
+        <Formulaire action={creerCompte} envoyer="Ouvrir mon espace" className="mt-8 space-y-7">
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">1. Vous êtes…</legend>
-            <div className="grid gap-2">
+            <legend className="text-[15px] font-semibold">1. Vous êtes…</legend>
+            <div className="mt-2 border-t border-filet">
               {PROFILS.map((p, i) => (
-                <label key={p.valeur} className="flex cursor-pointer gap-3 rounded-xl border border-trait p-3 has-[:checked]:border-marque has-[:checked]:bg-marque-pale">
-                  <input type="radio" name="type" value={p.valeur} defaultChecked={i === 0} className="mt-1 accent-marque" />
-                  <span><strong className="block text-[15px]">{p.titre}</strong><span className="text-sm text-discret">{p.texte}</span></span>
+                <label key={p.valeur} className="flex cursor-pointer items-start gap-3 border-b border-filet px-2 py-3 has-[:checked]:bg-email-pale">
+                  <input type="radio" name="type" value={p.valeur} defaultChecked={i === 0} className="mt-1.5 accent-email" />
+                  <span><strong className="block">{p.titre}</strong><span className="text-[15px] text-zinc">{p.texte}</span></span>
                 </label>
               ))}
             </div>
@@ -49,12 +49,12 @@ export default async function Bienvenue() {
           <Champ libelle="3. Combien de logements louez-vous ?" aide={`Jusqu'à ${LOTS_GRATUITS} logements, l'offre est gratuite sans limite de durée. Un garage ou un parking loué à part compte pour un logement.`}>
             <input name="lots" type="number" min={0} max={9999} inputMode="numeric" defaultValue={1} className={`${classeSaisie} max-w-32`} />
           </Champ>
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" name="exemple" defaultChecked className="mt-0.5 h-4 w-4 accent-marque" />
-            <span>Charger des données d'exemple pour découvrir l'outil. <span className="text-discret">Elles ne comptent pas dans votre offre et se suppriment d'un clic.</span></span>
+          <label className="flex items-start gap-3 text-[15px]">
+            <input type="checkbox" name="exemple" defaultChecked className="mt-1 h-4 w-4 accent-email" />
+            <span>Charger des données d'exemple pour découvrir l'outil. <span className="text-zinc">Elles ne comptent pas dans votre offre et se suppriment d'un clic.</span></span>
           </label>
         </Formulaire>
-      </Carte>
+      </div>
     </main>
   );
 }

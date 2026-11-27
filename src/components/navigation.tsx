@@ -11,19 +11,19 @@ const ENTREES = [
   { href: "/parametres", libelle: "Paramètres", Icone: Settings },
 ];
 
-/** Menu principal : toujours une icône ET son libellé. En bas d'écran sur téléphone, à gauche sur ordinateur. */
+/** Menu principal : une icône et son libellé. En haut sur ordinateur, en bas d'écran sur téléphone. */
 export function Navigation() {
   const chemin = usePathname();
   return (
     <nav aria-label="Menu principal"
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-trait bg-surface md:static md:flex-col md:gap-1 md:border-0 md:bg-transparent">
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t-2 border-encre bg-page md:static md:gap-7 md:border-0">
       {ENTREES.map(({ href, libelle, Icone }) => {
         const actif = chemin.startsWith(href);
         return (
           <Link key={href} href={href} aria-current={actif ? "page" : undefined}
-            className={`flex flex-1 flex-col items-center gap-1 px-1 py-2 text-[11px] font-medium md:flex-none md:flex-row md:gap-3 md:rounded-xl md:px-3 md:py-2.5 md:text-[15px] ${
-              actif ? "text-marque md:bg-marque-pale" : "text-discret hover:text-encre md:hover:bg-creux"}`}>
-            <Icone className="h-5 w-5" aria-hidden="true" />
+            className={`flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-semibold md:flex-none md:flex-row md:gap-2 md:border-b-[3px] md:px-0 md:pb-3 md:pt-1 md:text-[15px] ${
+              actif ? "text-email md:border-email" : "text-zinc hover:text-encre md:border-transparent"}`}>
+            <Icone className="h-5 w-5 md:h-[18px] md:w-[18px]" aria-hidden="true" />
             {libelle}
           </Link>
         );

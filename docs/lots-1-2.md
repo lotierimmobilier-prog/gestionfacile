@@ -8,7 +8,7 @@ supabase/tests/        00_stub_supabase.sql · 01_outils.sql · 10_socle.sql · 
 dev/                   pile-locale.sh (Postgres Supabase, GoTrue, PostgREST, Kong) · kong.yml
 src/lib/               produit · argent · types · droits · offres · erreurs · a-faire · session
                        actions-compte · actions-biens · supabase/serveur · __tests__/regles.test.ts
-src/components/        ui (Bouton, Carte, Champ avec aide, Pastille, Message, EtatVide) · formulaires · navigation
+src/components/        ui (Bouton, Plaque, Partie, Champ avec aide, Etat, Message) · logements (Registre, Places) · formulaires · navigation
 src/app/(public)/      accueil · connexion · inscription
 src/app/bienvenue/     accueil guidé en trois questions
 src/app/(app)/         tableau-de-bord · biens · abonnement · parametres
@@ -53,3 +53,12 @@ Erreurs métier : `GF010` déséquilibre, `GF011` écriture validée intouchable
 | Règles SQL du grand livre | `npm run test:sql` | 55 : mise en place, équilibre, refus, immutabilité, lettrage, contrepassation, numérotation, périodes, cloisonnement, rôles |
 | Règles TypeScript | `npm test` | 20 : montants, rôles, quota, essai, erreurs, liste « À faire » |
 | Bout en bout | `npm run test:e2e` | 4 parcours : particulier jusqu'au blocage du 3e lot, agence à l'essai, téléphone, accès refusé sans connexion |
+
+## Charte : la plaque et le registre
+
+Deux objets du métier portent l'identité : la **plaque de numéro en émail bleu**, qui désigne chaque logement
+(le numéro est lu dans l'adresse), et la **ligne de registre** : les listes sont des lignes réglées, pas des cartes.
+Fond blanc, encre bleu nuit, une seule couleur (bleu émail `#1B3F94`) ; rouge et vert réservés aux états.
+Une seule famille de caractères, l'Archivo : étroite et grasse pour les titres et les plaques, normale pour le texte.
+Les places de l'offre gratuite se voient : une plaque pleine par logement, une plaque « libre » par place restante.
+Les offres se comparent dans un barème (tableau), comme chez Signabail. Les jetons sont dans `src/app/globals.css`.

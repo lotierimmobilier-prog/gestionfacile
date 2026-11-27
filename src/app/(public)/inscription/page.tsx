@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
-import { Carte, Champ, classeSaisie } from "@/components/ui";
+import { Champ, classeSaisie } from "@/components/ui";
 import { inscrire } from "@/lib/actions-compte";
 
 export const metadata = { title: "Créer un compte" };
 
 export default function Inscription() {
   return (
-    <Carte className="mx-auto max-w-md">
-      <h1 className="text-2xl font-bold">Créer un compte</h1>
-      <p className="mt-1 text-sm text-discret">Trois minutes suffisent. Aucune carte bancaire n'est demandée.</p>
-      <Formulaire action={inscrire} envoyer="Créer mon compte" className="mt-5">
+    <div className="max-w-md">
+      <h1 className="text-5xl">Créer un compte</h1>
+      <p className="mt-3 text-lg">Trois minutes suffisent. Aucune carte bancaire n'est demandée.</p>
+      <Formulaire action={inscrire} envoyer="Créer mon compte" className="mt-8">
         <div className="grid gap-4 sm:grid-cols-2">
           <Champ libelle="Prénom"><input name="prenom" autoComplete="given-name" required className={classeSaisie} /></Champ>
           <Champ libelle="Nom"><input name="nom" autoComplete="family-name" required className={classeSaisie} /></Champ>
@@ -22,7 +22,7 @@ export default function Inscription() {
           <input name="mot_de_passe" type="password" autoComplete="new-password" minLength={10} required className={classeSaisie} />
         </Champ>
       </Formulaire>
-      <p className="mt-5 text-sm text-discret">Déjà inscrit ? <Link href="/connexion" className="font-medium text-marque hover:underline">Se connecter</Link></p>
-    </Carte>
+      <p className="mt-6 text-[15px] text-zinc">Déjà inscrit ? <Link href="/connexion" className="font-semibold text-email underline underline-offset-4">Se connecter</Link></p>
+    </div>
   );
 }
