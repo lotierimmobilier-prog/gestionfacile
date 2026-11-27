@@ -180,3 +180,21 @@ Migration `20261127000007_mandats_crg.sql`, vérifications dans `supabase/tests/
 
 À valider avec un comptable de gérance : le sort du dépôt de garantie (conservé par l'agence ici), et le fait que la
 régularisation des charges d'un logement sous mandat passe encore par le compte 708.
+
+## Édition Pro : prélèvements et virements SEPA
+
+Écran `/banque` : compte de l'agence et identifiant créancier, préparation des ordres, téléchargement du fichier XML, confirmation.
+Sur la fiche d'une location : mandat de prélèvement du locataire. Sur la page des mandats : IBAN du propriétaire.
+Migration `20261127000008_sepa.sql`, vérifications dans `supabase/tests/80_sepa.sql` (34) ; règles dans `src/lib/sepa.ts`, `iban.ts`, `chiffrement.ts`.
+
+| Point | Détail |
+|---|---|
+| Formats | Prélèvements : pain.008.001.02 (SEPA CORE, séquence RCUR). Virements : pain.001.001.03 |
+| IBAN | Contrôlés (modulo 97), chiffrés par le serveur (AES-256-GCM, clé `CLE_CHIFFREMENT`) avant d'entrer en base ; l'écran n'en montre que la fin |
+| Prélèvements | Pour chaque bail muni d'un mandat actif : le reste dû à la date choisie. Référence de mandat (RUM) attribuée à l'enregistrement |
+| Virements | Les reversements des comptes rendus validés, une seule fois chacun |
+| Deux temps | Un ordre « à transmettre » n'a rien comptabilisé ; la confirmation enregistre les loyers prélevés. Un rejet s'annule sur la fiche de la location |
+| Fichier | Produit à la demande, jamais conservé ; rendu seulement à l'équipe de gestion du compte |
+
+Les fichiers n'ont pas été validés contre le schéma officiel ni testés auprès d'une banque : à faire avec votre banque avant toute utilisation réelle.
+La transmission directe (EBICS) et l'import des relevés (CAMT) restent à faire.

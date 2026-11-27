@@ -416,6 +416,58 @@ test("agence : mandat, dépôt de garantie hors honoraires, compte rendu de gest
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   (await import("node:fs")).writeFileSync("docs/captures/exemple-crg.pdf", await pdf.body());
 
+  // Banque : compte de l'agence, IBAN du propriétaire, puis l'ordre de virement du reversement.
+  await page.getByRole("link", { name: "Banque" }).click();
+  await page.getByLabel("Titulaire du compte").fill("Agence Inès");
+  await page.getByLabel("IBAN", { exact: true }).fill("FR76 3000 6000 0112 3456 7890 188");
+  await page.getByLabel("Identifiant créancier SEPA (ICS)").fill("FR12ZZZ123456");
+  await page.getByRole("button", { name: "Enregistrer le compte" }).click();
+  await expect(page.getByText("Cet IBAN n'est pas valide")).toBeVisible();            // clé de contrôle fausse
+  await page.getByLabel("IBAN", { exact: true }).fill("FR76 3000 6000 0112 3456 7890 189");
+  await page.getByRole("button", { name: "Enregistrer le compte" }).click();
+  await expect(page.getByText("IBAN se terminant par 0189")).toBeVisible();
+  await page.getByRole("link", { name: "Mandats" }).click();
+  await page.getByLabel("IBAN du propriétaire, mandat n° 1").fill("DE89 3704 0044 0532 0130 00");
+  await page.getByRole("button", { name: "Enregistrer l'IBAN" }).click();
+  await expect(page.getByText("Reversements sur l'IBAN se terminant par 3000.")).toBeVisible();
+  await page.getByRole("link", { name: "Banque" }).click();
+  await page.getByRole("button", { name: "Préparer les virements" }).click();
+  await expect(page.getByRole("heading", { name: /Ordre n° 1 : virements/ })).toBeVisible();
+  const virement = await (await page.request.get((await page.getByRole("link", { name: /Fichier XML de l'ordre n° 1/ }).getAttribute("href"))!)).text();
+  expect(virement).toContain("pain.001.001.03");
+  expect(virement).toContain('<InstdAmt Ccy="EUR">787.76</InstdAmt>');
+  expect(virement).toContain("<IBAN>DE89370400440532013000</IBAN>");
+  expect(virement).toContain("<IBAN>FR7630006000011234567890189</IBAN>");
+
+  // Prélèvement : un second logement, loué et pas encore payé, avec un mandat de prélèvement.
+  await ajouterLogement(page, "Studio à prélever");
+  await page.goto("/locations");
+  await page.getByLabel("Logement loué").selectOption({ label: "Studio à prélever, 3 rue de la Paix, 69001 Lyon" });
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Leroy");
+  await page.getByLabel("Date d'entrée").fill(debutMois);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("450");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  await page.getByText("Enregistrer un mandat de prélèvement").click();
+  await page.getByLabel("IBAN du locataire").fill("DE89 3704 0044 0532 0130 00");
+  await page.getByRole("button", { name: "Enregistrer le mandat" }).click();
+  await expect(page.getByText(/Mandat QT-[0-9A-F]{12}, signé le/)).toBeVisible();
+  await page.getByRole("link", { name: "Banque" }).click();
+  await page.getByRole("button", { name: "Préparer les prélèvements" }).click();
+  await expect(page.getByRole("heading", { name: /Ordre n° 2 : prélèvements/ })).toBeVisible();
+  await capture(page, "27-banque");
+  const prelevement = await (await page.request.get((await page.getByRole("link", { name: /Fichier XML de l'ordre n° 2/ }).getAttribute("href"))!)).text();
+  expect(prelevement).toContain("pain.008.001.02");
+  expect(prelevement).toContain('<InstdAmt Ccy="EUR">450.00</InstdAmt>');
+  expect(prelevement).toMatch(/<MndtId>QT-[0-9A-F]{12}<\/MndtId>/);
+  expect(prelevement).toContain("<Id>FR12ZZZ123456</Id>");
+  (await import("node:fs")).writeFileSync("docs/captures/exemple-prelevements.xml", prelevement);
+  // La banque est passée : le loyer prélevé est encaissé.
+  await page.getByRole("button", { name: "Prélèvements exécutés" }).click();
+  await expect(page.getByText("Ordre comptabilisé.").or(page.getByText("Comptabilisé").first())).toBeVisible();
+  await page.goto("/loyers");
+  await expect(page.getByText("Aucun retard.")).toBeVisible();
+
   // Un compte particulier n'a ni mandats ni CRG.
   await page.context().clearCookies();
   await inscrire(page, "Jean", `jean-${unique}@exemple.test`);

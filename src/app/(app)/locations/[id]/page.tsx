@@ -6,6 +6,7 @@ import { EtatEcheance } from "@/components/loyers";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { annulerPaiement, encaisser, terminerBail } from "@/lib/actions-locations";
+import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
@@ -31,6 +32,9 @@ export default async function FicheLocation({ params, searchParams }: {
   await supabase.rpc("generer_echeances", { p_org: c.organisation.id });
   const location = await lireLocation(id);
   if (!location) notFound();
+  const { data: sepa } = c.plan.edition === "pro"
+    ? await supabase.from("mandats_sepa_visibles").select("rum, date_signature, titulaire, iban_fin").eq("bail_id", id).eq("statut", "actif").maybeSingle()
+    : { data: null };
   const [{ data: e }, { data: p }] = await Promise.all([
     supabase.from("echeances_etat").select("*").eq("bail_id", id).order("periode_debut", { ascending: false }),
     supabase.from("paiements").select("*").eq("bail_id", id).order("date_paiement", { ascending: false }).order("created_at", { ascending: false }),
@@ -119,6 +123,23 @@ export default async function FicheLocation({ params, searchParams }: {
                   <Champ libelle="Reçu le"><input name="date" type="date" required defaultValue={aujourdhuiParis()} max={aujourdhuiParis()} className={classeSaisie} /></Champ>
                 </div>
               </Formulaire>
+            </Partie>
+          )}
+
+          {c.plan.edition === "pro" && location.statut === "actif" && !location.est_demo && (
+            <Partie titre="Prélèvement automatique">
+              {sepa && <p className="mb-4 text-[15px]">Mandat {sepa.rum}, signé le {dateLongue(sepa.date_signature)} : compte de {sepa.titulaire}, IBAN se terminant par <strong>{sepa.iban_fin}</strong>.</p>}
+              {gerer && (
+                <details>
+                  <summary className="cursor-pointer text-[15px] font-semibold text-email">{sepa ? "Remplacer le mandat de prélèvement" : "Enregistrer un mandat de prélèvement"}</summary>
+                  <Formulaire action={enregistrerMandatSepa} envoyer="Enregistrer le mandat" className="mt-4">
+                    <input type="hidden" name="bail" value={id} />
+                    <Champ libelle="Titulaire du compte à prélever"><input name="titulaire" required defaultValue={nomLocataires(location)} className={classeSaisie} /></Champ>
+                    <Champ libelle="IBAN du locataire" aide="Il est chiffré dès son enregistrement. Le locataire doit avoir signé un mandat de prélèvement SEPA à votre profit."><input name="iban" required autoComplete="off" className={classeSaisie} /></Champ>
+                    <Champ libelle="Mandat signé le"><input name="date_signature" type="date" required max={aujourdhuiParis()} defaultValue={aujourdhuiParis()} className={classeSaisie} /></Champ>
+                  </Formulaire>
+                </details>
+              )}
             </Partie>
           )}
 

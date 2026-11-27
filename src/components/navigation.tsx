@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileText, KeyRound, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
+import { Building2, CreditCard, FileText, KeyRound, Landmark, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
 
 const ENTREES = [
   { href: "/tableau-de-bord", libelle: "Accueil", Icone: LayoutDashboard },
@@ -18,6 +18,7 @@ const ENTREES = [
 const ENTREES_PRO = [
   { href: "/mandats", libelle: "Mandats", Icone: ScrollText },
   { href: "/crg", libelle: "CRG", Icone: FileText },
+  { href: "/banque", libelle: "Banque", Icone: Landmark },
 ];
 
 /** Menu principal : une icône et son libellé. En haut sur ordinateur, en bas d'écran sur téléphone. */

@@ -327,3 +327,79 @@ describe("compte rendu de gestion", () => {
     expect(composerCrg({ ...base, tauxHonoraires: 5.5 }).lignes[1][0]).toBe("Honoraires de gestion (5,5 % HT)");
   });
 });
+
+import { ibanValide, masquerIban, normaliserIban } from "../iban";
+import { chiffrer, dechiffrer } from "../chiffrement";
+import { prelevementsXml, virementsXml, texteSepa } from "../sepa";
+
+describe("IBAN", () => {
+  it("valide la clé de contrôle (modulo 97)", () => {
+    expect(ibanValide("FR76 3000 6000 0112 3456 7890 189")).toBe(true);
+    expect(ibanValide("fr7630006000011234567890189")).toBe(true);
+    expect(ibanValide("DE89 3704 0044 0532 0130 00")).toBe(true);
+    expect(ibanValide("FR76 3000 6000 0112 3456 7890 188")).toBe(false);
+    expect(ibanValide("FR76")).toBe(false);
+    expect(ibanValide("")).toBe(false);
+  });
+  it("normalise et masque", () => {
+    expect(normaliserIban(" fr76 3000 6000 0112 3456 7890 189 ")).toBe("FR7630006000011234567890189");
+    expect(masquerIban("FR7630006000011234567890189")).toBe("FR76 •••• •••• 0189");
+  });
+});
+
+describe("chiffrement des IBAN", () => {
+  const cle = "0".repeat(64);
+  it("chiffre et déchiffre, avec un résultat différent à chaque fois", () => {
+    const a = chiffrer("FR7630006000011234567890189", cle), b = chiffrer("FR7630006000011234567890189", cle);
+    expect(a).not.toBe(b);
+    expect(a).not.toContain("FR76");
+    expect(dechiffrer(a, cle)).toBe("FR7630006000011234567890189");
+  });
+  it("refuse une mauvaise clé, un texte altéré, une clé absente", () => {
+    const c = chiffrer("secret", cle);
+    expect(() => dechiffrer(c, "1".repeat(64))).toThrow();
+    expect(() => dechiffrer(c.slice(0, -4) + "AAAA", cle)).toThrow();
+    expect(() => chiffrer("secret", "")).toThrow(/CLE_CHIFFREMENT/);
+  });
+});
+
+describe("fichiers SEPA", () => {
+  const creancier = { nom: "Agence Inès & Fils", ics: "FR12ZZZ123456", iban: "FR7630006000011234567890189" };
+  const ligne = { nom: "Léa Martin", iban: "DE89370400440532013000", rum: "QT-000001", dateSignature: "2026-10-01", montantCents: 86000, motif: "Loyer novembre 2026", reference: "ECH-1" };
+  it("n'emploie que les caractères admis par les banques", () => {
+    expect(texteSepa("Léa Müller & Cie <test> « ça »")).toBe("Lea Muller + Cie test ca");
+    expect(texteSepa("x".repeat(100), 70)).toHaveLength(70);
+  });
+  it("prélèvements : pain.008, totaux de contrôle, mandat et créancier", () => {
+    const xml = prelevementsXml({ creancier, dateExecution: "2026-12-05", reference: "PRLV-7", creeLe: "2026-11-27T10:00:00", lignes: [ligne, { ...ligne, nom: "Tom Petit", rum: "QT-000002", montantCents: 50050, reference: "ECH-2" }] });
+    expect(xml).toContain("urn:iso:std:iso:20022:tech:xsd:pain.008.001.02");
+    expect(xml.match(/<NbOfTxs>2<\/NbOfTxs>/g)).toHaveLength(2);
+    expect(xml.match(/<CtrlSum>1360.50<\/CtrlSum>/g)).toHaveLength(2);
+    expect(xml).toContain('<InstdAmt Ccy="EUR">860.00</InstdAmt>');
+    expect(xml).toContain("<MndtId>QT-000001</MndtId>");
+    expect(xml).toContain("<DtOfSgntr>2026-10-01</DtOfSgntr>");
+    expect(xml).toContain("<Id>FR12ZZZ123456</Id>");
+    expect(xml).toContain("<ReqdColltnDt>2026-12-05</ReqdColltnDt>");
+    expect(xml).toContain("<Nm>Agence Ines + Fils</Nm>");
+    expect(xml).toContain("<SeqTp>RCUR</SeqTp>");
+    expect(xml).not.toMatch(/[éèàç&](?!amp;|lt;|gt;)/);
+  });
+  it("virements : pain.001, un paiement par bénéficiaire", () => {
+    const xml = virementsXml({ donneur: { nom: "Agence Inès", iban: creancier.iban }, dateExecution: "2026-12-05", reference: "VIR-3", creeLe: "2026-11-27T10:00:00",
+      lignes: [{ nom: "Paul Dupont", iban: "DE89370400440532013000", montantCents: 78776, motif: "CRG n° 1", reference: "CRG-1" }] });
+    expect(xml).toContain("urn:iso:std:iso:20022:tech:xsd:pain.001.001.03");
+    expect(xml).toContain("<CtrlSum>787.76</CtrlSum>");
+    expect(xml).toContain('<InstdAmt Ccy="EUR">787.76</InstdAmt>');
+    expect(xml).toContain("<ReqdExctnDt>2026-12-05</ReqdExctnDt>");
+    expect(xml).toContain("<IBAN>DE89370400440532013000</IBAN>");
+    expect(xml).toContain("<Ustrd>CRG n 1</Ustrd>");
+  });
+  it("refuse un fichier incohérent", () => {
+    const base = { creancier, dateExecution: "2026-12-05", reference: "X", creeLe: "2026-11-27T10:00:00" };
+    expect(() => prelevementsXml({ ...base, lignes: [] })).toThrow(/aucune/i);
+    expect(() => prelevementsXml({ ...base, lignes: [{ ...ligne, iban: "FR7630006000011234567890188" }] })).toThrow(/IBAN/);
+    expect(() => prelevementsXml({ ...base, lignes: [{ ...ligne, montantCents: 0 }] })).toThrow(/montant/i);
+    expect(() => prelevementsXml({ ...base, creancier: { ...creancier, ics: "" }, lignes: [ligne] })).toThrow(/ICS/);
+    expect(() => prelevementsXml({ ...base, lignes: [{ ...ligne, rum: "" }] })).toThrow(/mandat/i);
+  });
+});

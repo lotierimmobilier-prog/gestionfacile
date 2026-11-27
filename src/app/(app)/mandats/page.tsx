@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
+import { enregistrerIbanProprietaire } from "@/lib/actions-banque";
 import { creerMandat, rattacherLot } from "@/lib/actions-pro";
 import { taux } from "@/lib/crg";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
@@ -10,7 +11,7 @@ import { supabaseServeur } from "@/lib/supabase/serveur";
 
 export const metadata = { title: "Mandats" };
 
-type Mandat = { id: string; numero: number; date_debut: string; taux_honoraires: number; proprietaires: { civilite: string | null; prenom: string; nom: string; email: string | null } };
+type Mandat = { id: string; numero: number; date_debut: string; taux_honoraires: number; proprietaires: { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; iban_fin: string | null } };
 type LotCourt = { id: string; designation: string; mandat_id: string | null; est_demo: boolean };
 const nomProprietaire = (p: Mandat["proprietaires"]) => [p.civilite, p.prenom, p.nom].filter(Boolean).join(" ");
 
@@ -19,7 +20,7 @@ export default async function Mandats() {
   if (c.plan.edition !== "pro") notFound();
   const supabase = await supabaseServeur();
   const [{ data: m }, { data: l }, { data: b }] = await Promise.all([
-    supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, proprietaires(civilite, prenom, nom, email)").eq("organisation_id", c.organisation.id).order("numero"),
+    supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, proprietaires(id, civilite, prenom, nom, email, iban_fin)").eq("organisation_id", c.organisation.id).order("numero"),
     supabase.from("lots").select("id, designation, mandat_id, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
     supabase.from("baux").select("lot_id").eq("organisation_id", c.organisation.id),
   ]);
@@ -51,8 +52,16 @@ export default async function Mandats() {
                       <p className="mt-1 text-[15px] text-zinc">
                         Depuis le {dateLongue(x.date_debut)}. Honoraires : {taux(x.taux_honoraires)} % HT des encaissements.
                       </p>
+                      <p className="mt-2 text-[15px]">{x.proprietaires.iban_fin ? `Reversements sur l'IBAN se terminant par ${x.proprietaires.iban_fin}.` : "IBAN du propriétaire à renseigner pour ses virements."}</p>
                       <p className="mt-2 text-[15px]">{siens.length ? `Logements : ${siens.map((s) => s.designation).join(", ")}.` : "Aucun logement rattaché."}</p>
                     </div>
+                    <div className="space-y-5">
+                    {gerer && (
+                      <Formulaire action={enregistrerIbanProprietaire} envoyer="Enregistrer l'IBAN" className="flex flex-wrap items-end gap-3 space-y-0!">
+                        <input type="hidden" name="proprietaire" value={x.proprietaires.id} />
+                        <Champ libelle={`IBAN du propriétaire, mandat n° ${x.numero}`}><input name="iban" required autoComplete="off" className={classeSaisie} /></Champ>
+                      </Formulaire>
+                    )}
                     {gerer && libres.length > 0 && (
                       <Formulaire action={rattacherLot} envoyer="Rattacher ce logement" className="flex flex-wrap items-end gap-3 space-y-0!">
                         <input type="hidden" name="mandat" value={x.id} />
@@ -64,6 +73,7 @@ export default async function Mandats() {
                         </Champ>
                       </Formulaire>
                     )}
+                    </div>
                   </Carte>
                 </li>
               );
