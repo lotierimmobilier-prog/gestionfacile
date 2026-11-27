@@ -1,0 +1,151 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Formulaire } from "@/components/formulaires";
+import { adresseDe } from "@/components/logements";
+import { EtatEcheance } from "@/components/loyers";
+import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
+import { annulerPaiement, encaisser, terminerBail } from "@/lib/actions-locations";
+import { euros } from "@/lib/argent";
+import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
+import { peutGerer } from "@/lib/droits";
+import { LIBELLE_BAIL, lireLocation, nomLocataires } from "@/lib/locations";
+import { contexte } from "@/lib/session";
+import { supabaseServeur } from "@/lib/supabase/serveur";
+import type { EcheanceEtat, Paiement } from "@/lib/types";
+
+export const metadata = { title: "Location" };
+
+const MODES = { virement: "Virement", cheque: "Chèque", especes: "Espèces", prelevement: "Prélèvement", autre: "Autre" } as const;
+const PAYEURS = { locataire: "Le locataire", caf: "La CAF", autre: "Un autre payeur" } as const;
+
+export default async function FicheLocation({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const c = await contexte();
+  const supabase = await supabaseServeur();
+  await supabase.rpc("generer_echeances", { p_org: c.organisation.id });
+  const location = await lireLocation(id);
+  if (!location) notFound();
+  const [{ data: e }, { data: p }] = await Promise.all([
+    supabase.from("echeances_etat").select("*").eq("bail_id", id).order("periode_debut", { ascending: false }),
+    supabase.from("paiements").select("*").eq("bail_id", id).order("date_paiement", { ascending: false }).order("created_at", { ascending: false }),
+  ]);
+  const echeances = (e ?? []) as EcheanceEtat[];
+  const paiements = (p ?? []) as Paiement[];
+  const du = echeances.filter((x) => x.en_retard || (x.statut !== "paye" && x.date_echeance <= aujourdhuiParis())).reduce((s, x) => s + x.reste_cents, 0);
+  const gerer = peutGerer(c.role);
+  const faits = [
+    ["Logement", [location.lot.designation, adresseDe(location.lot)].filter(Boolean).join(", ")],
+    ["Bail", `${LIBELLE_BAIL[location.type]}, depuis le ${dateLongue(location.date_debut)}${location.date_fin ? `, jusqu'au ${dateLongue(location.date_fin)}` : ""}`],
+    ["Loyer", `${euros(location.loyer_cents)} hors charges${location.charges_cents ? `, ${euros(location.charges_cents)} de ${location.mode_charges === "forfait" ? "forfait de charges" : "provision pour charges"}` : ""}, dû le ${location.jour_echeance === 1 ? "1er" : location.jour_echeance} du mois`],
+    ["Dépôt de garantie", location.depot_garantie_cents ? euros(location.depot_garantie_cents) : "Aucun"],
+  ];
+
+  return (
+    <div className="space-y-10">
+      <header className="px-1">
+        <p className="text-[15px] font-semibold text-email"><Link href="/locations" className="underline-offset-4 hover:underline">Locations</Link></p>
+        <h1 className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[40px]">
+          {nomLocataires(location)}
+          {location.est_demo && <Etat ton="marque">Exemple</Etat>}
+          {location.statut === "termine" && <Etat>Terminée</Etat>}
+        </h1>
+        <p className="mt-2 text-lg text-zinc">
+          {du > 100 ? <span className="font-semibold text-tampon">{euros(du)} à recevoir.</span> : "Les loyers sont à jour."}
+        </p>
+      </header>
+
+      <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
+        <Partie titre="Loyers">
+          {echeances.length === 0 ? <p className="text-zinc">Le premier loyer sera appelé à la date d'entrée.</p> : (
+            <ul className="divide-y divide-filet">
+              {echeances.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <h3 className="font-semibold first-letter:uppercase">{periodeLisible(x.periode_debut, x.periode_fin)}</h3>
+                    <p className="chiffres text-sm text-zinc">
+                      {euros(x.total_cents)}, dû le {dateLongue(x.date_echeance)}
+                      {x.statut === "partiel" && `. Reçu ${euros(x.paye_cents)}, reste ${euros(x.reste_cents)}`}
+                    </p>
+                  </div>
+                  <EtatEcheance statut={x.statut} enRetard={x.en_retard} />
+                  {x.paye_cents > 0 && (
+                    <a href={`/locations/${id}/document/${x.id}`} target="_blank" rel="noopener"
+                      className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">
+                      {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> de {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Partie>
+
+        <div className="space-y-8">
+          {gerer && (
+            <Partie titre="Enregistrer un paiement">
+              <Formulaire action={encaisser} envoyer="Enregistrer le paiement">
+                <input type="hidden" name="bail" value={id} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Champ libelle="Montant reçu (€)" aide="Le montant s'impute d'abord sur le loyer le plus ancien encore dû. Une différence d'un euro au plus est tolérée.">
+                    <input name="montant" inputMode="decimal" required defaultValue={du > 0 ? (du / 100).toFixed(2).replace(".", ",") : ""} className={classeSaisie} />
+                  </Champ>
+                  <Champ libelle="Date du paiement"><input name="date" type="date" required defaultValue={aujourdhuiParis()} max={aujourdhuiParis()} className={classeSaisie} /></Champ>
+                  <Champ libelle="Moyen de paiement">
+                    <select name="mode" className={classeSaisie}>{Object.entries(MODES).map(([v, lib]) => <option key={v} value={v}>{lib}</option>)}</select>
+                  </Champ>
+                  <Champ libelle="Payé par">
+                    <select name="payeur" className={classeSaisie}>{Object.entries(PAYEURS).map(([v, lib]) => <option key={v} value={v}>{lib}</option>)}</select>
+                  </Champ>
+                </div>
+              </Formulaire>
+            </Partie>
+          )}
+
+          <Partie titre="Le bail">
+            <dl className="divide-y divide-filet">
+              {faits.map(([libelle, valeur]) => (
+                <div key={libelle} className="py-3 first:pt-0 last:pb-0">
+                  <dt className="text-sm text-zinc">{libelle}</dt><dd className="font-medium">{valeur}</dd>
+                </div>
+              ))}
+            </dl>
+          </Partie>
+        </div>
+      </div>
+
+      {paiements.length > 0 && (
+        <Partie titre="Paiements reçus">
+          <ul className="divide-y divide-filet">
+            {paiements.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
+                <p className={`chiffres min-w-0 flex-1 basis-56 ${x.annule_le ? "text-zinc line-through" : ""}`}>
+                  <span className="font-semibold">{euros(x.montant_cents)}</span>{" "}
+                  le {dateLongue(x.date_paiement)}, {MODES[x.mode as keyof typeof MODES]?.toLowerCase()}
+                  {x.payeur !== "locataire" && `, ${PAYEURS[x.payeur as keyof typeof PAYEURS]?.toLowerCase()}`}
+                </p>
+                {x.annule_le ? <Etat>Annulé{x.annulation_motif ? ` : ${x.annulation_motif}` : ""}</Etat> : gerer && (
+                  <form action={annulerPaiement} className="flex items-center gap-2">
+                    <input type="hidden" name="paiement" value={x.id} />
+                    <input name="motif" aria-label={`Motif d'annulation du paiement de ${euros(x.montant_cents)}`} placeholder="Motif (chèque impayé…)" className="min-h-10 w-48 rounded-full border border-filet px-3 text-sm" />
+                    <button className="rounded-full px-3 py-2 text-sm font-semibold text-tampon hover:bg-tampon-pale">Annuler ce paiement</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Partie>
+      )}
+
+      {gerer && location.statut === "actif" && !location.est_demo && (
+        <Carte className="max-w-2xl">
+          <h2 className="text-xl">Le locataire s'en va ?</h2>
+          <p className="mt-1 text-[15px] text-zinc">Indiquez sa date de sortie : les loyers s'arrêtent à cette date, le dernier est calculé au prorata.</p>
+          <Formulaire action={terminerBail} envoyer="Enregistrer la sortie" className="mt-4 flex flex-wrap items-end gap-4 space-y-0!">
+            <input type="hidden" name="bail" value={id} />
+            <Champ libelle="Date de sortie"><input name="date_fin" type="date" required min={location.date_debut} defaultValue={location.date_fin ?? ""} className={classeSaisie} /></Champ>
+          </Formulaire>
+        </Carte>
+      )}
+    </div>
+  );
+}

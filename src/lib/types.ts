@@ -16,3 +16,21 @@ export type Lot = {
   code_postal: string | null; ville: string | null; statut: StatutLot; est_demo: boolean;
 };
 export type Quota = { utilises: number; maximum: number | null };
+
+export type TypeBail = "vide" | "meuble" | "mobilite" | "etudiant" | "garage" | "commercial" | "professionnel";
+export type StatutEcheance = "paye" | "partiel" | "en_retard" | "en_attente";
+export type Locataire = { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; telephone: string | null; est_demo: boolean };
+export type Bail = {
+  id: string; organisation_id: string; lot_id: string; type: TypeBail; date_debut: string; date_fin: string | null;
+  loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; jour_echeance: number;
+  depot_garantie_cents: number; statut: "actif" | "termine"; est_demo: boolean;
+};
+export type EcheanceEtat = {
+  id: string; bail_id: string; lot_id: string; periode_debut: string; periode_fin: string; date_echeance: string;
+  loyer_cents: number; charges_cents: number; total_cents: number; paye_cents: number; reste_cents: number;
+  statut: StatutEcheance; en_retard: boolean;
+};
+export type Paiement = {
+  id: string; bail_id: string; date_paiement: string; montant_cents: number; mode: string; payeur: string;
+  note: string | null; annule_le: string | null; annulation_motif: string | null;
+};

@@ -1,0 +1,68 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { supabaseServeur } from "./supabase/serveur";
+import { contexte } from "./session";
+import { lireErreur } from "./erreurs";
+import { versCentimes } from "./saisie";
+import { aujourdhuiParis } from "./dates";
+import type { Retour } from "./actions-compte";
+
+const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
+
+export async function creerLocation(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  const lot = texte(f, "lot");
+  if (!lot) return { erreur: "Choisissez le logement loué." };
+  if (!texte(f, "nom")) return { erreur: "Indiquez le nom du locataire." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date_debut"))) return { erreur: "Indiquez la date d'entrée du locataire." };
+  const loyer = versCentimes(texte(f, "loyer"));
+  const charges = texte(f, "charges") ? versCentimes(texte(f, "charges")) : 0;
+  const depot = texte(f, "depot") ? versCentimes(texte(f, "depot")) : 0;
+  if (loyer === null) return { erreur: "Le loyer n'est pas un montant lisible. Exemple : 650 ou 650,50." };
+  if (charges === null) return { erreur: "Les charges ne sont pas un montant lisible." };
+  if (depot === null) return { erreur: "Le dépôt de garantie n'est pas un montant lisible." };
+  const jour = Number.parseInt(texte(f, "jour_echeance") || "1", 10);
+  if (!(jour >= 1 && jour <= 28)) return { erreur: "Le jour d'échéance est compris entre 1 et 28." };
+
+  const supabase = await supabaseServeur();
+  const { data: bail, error } = await supabase.rpc("creer_location", {
+    p_org: organisation.id, p_lot: lot,
+    p_locataire: { civilite: texte(f, "civilite") || null, prenom: texte(f, "prenom"), nom: texte(f, "nom"), email: texte(f, "email"), telephone: texte(f, "telephone") },
+    p_bail: { type: texte(f, "type"), date_debut: texte(f, "date_debut"), loyer_cents: loyer, charges_cents: charges,
+      mode_charges: texte(f, "mode_charges") || "provision", jour_echeance: jour, depot_garantie_cents: depot },
+  });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect(`/locations/${bail}`);
+}
+
+/** Encaisse un montant libre, ou le reste dû d'une échéance (« payé en totalité »). */
+export async function encaisser(_: Retour, f: FormData): Promise<Retour> {
+  const montant = versCentimes(texte(f, "montant"));
+  if (montant === null || montant <= 0) return { erreur: "Indiquez le montant reçu. Exemple : 650 ou 650,50." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("enregistrer_paiement", {
+    p_bail: texte(f, "bail"), p_montant_cents: montant, p_date: texte(f, "date") || aujourdhuiParis(),
+    p_mode: texte(f, "mode") || "virement", p_payeur: texte(f, "payeur") || "locataire", p_note: texte(f, "note") || null,
+  });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Paiement enregistré." };
+}
+
+export async function annulerPaiement(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_paiement", { p_paiement: texte(f, "paiement"), p_motif: texte(f, "motif") || null });
+  revalidatePath("/", "layout");
+}
+
+export async function terminerBail(_: Retour, f: FormData): Promise<Retour> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date_fin"))) return { erreur: "Indiquez la date de sortie du locataire." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("terminer_bail", { p_bail: texte(f, "bail"), p_date_fin: texte(f, "date_fin") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "La date de sortie est enregistrée. Les loyers sont arrêtés à cette date." };
+}

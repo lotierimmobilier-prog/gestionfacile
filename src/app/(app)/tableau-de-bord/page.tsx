@@ -4,6 +4,7 @@ import { Carte, Etat, LienBouton, Partie } from "@/components/ui";
 import { listeAFaire } from "@/lib/a-faire";
 import { peutGerer } from "@/lib/droits";
 import { joursEssaiRestants, offreConseillee } from "@/lib/offres";
+import { lireEcheances, lireLocations, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Lot } from "@/lib/types";
@@ -21,7 +22,16 @@ export default async function TableauDeBord() {
   const loues = enGestion.filter((l) => l.statut === "loue").length;
   const joursEssai = joursEssaiRestants(c.abonnement, new Date());
 
-  const taches = listeAFaire({
+  // Loyers en retard, regroupés par location (hors données d'exemple).
+  const locations = await lireLocations(c.organisation.id);
+  const enRetard = (await lireEcheances(c.organisation.id)).filter((e) => e.en_retard);
+  const retards = locations.filter((l) => !l.est_demo).flatMap((l) => {
+    const siennes = enRetard.filter((e) => e.bail_id === l.id);
+    return siennes.length ? [{ bailId: l.id, locataire: nomLocataires(l), logement: l.lot.designation,
+      resteCents: siennes.reduce((s, e) => s + e.reste_cents, 0), echeances: siennes.length }] : [];
+  });
+
+  const taches = listeAFaire({ retards,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
@@ -58,7 +68,7 @@ export default async function TableauDeBord() {
                 <li key={t.code} className="py-4 first:pt-0 last:pb-0">
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px] font-semibold">
                     {t.titre}
-                    {t.ton !== "info" && <Etat ton={t.ton}>{t.ton === "bloquant" ? "Urgent" : "Bientôt"}</Etat>}
+                    {t.ton !== "info" && <Etat ton={t.ton}>{t.etiquette ?? (t.ton === "bloquant" ? "Urgent" : "Bientôt")}</Etat>}
                   </p>
                   <p className="text-[15px] text-zinc">{t.detail}</p>
                   <LienBouton href={t.href} ton="contour" className="mt-3 min-h-10! px-5! text-[15px]!">{t.action}</LienBouton>

@@ -105,6 +105,11 @@ describe("liste « À faire »", () => {
     expect(listeAFaire({ ...pro, joursEssai: 5 }).map((t) => t.code)).toEqual(["essai_fin_proche"]);
     expect(listeAFaire({ ...pro, joursEssai: -1 }).map((t) => t.code)).toEqual(["essai_termine"]);
   });
+  it("loyers en retard : une ligne par location, avec le total dû", () => {
+    const taches = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 },
+      retards: [{ bailId: "b1", locataire: "Camille Durand", logement: "Studio", resteCents: 130000, echeances: 2 }] });
+    expect(taches[0]).toMatchObject({ code: "retard_b1", titre: "Camille Durand : 2 loyers en retard", detail: "1 300,00 € à recevoir pour Studio.", href: "/locations/b1" });
+  });
   it("un lecteur n'a pas d'action de gestion à faire", () => {
     expect(listeAFaire({ ...base, peutGerer: false })).toEqual([]);
   });
@@ -179,5 +184,71 @@ describe("contenus publics (référencement)", () => {
       expect(q.reponse.length, q.question).toBeGreaterThanOrEqual(60);
       expect(q.reponse, q.question).not.toMatch(/ci-dessus|ci-dessous|voir plus haut/);
     }
+  });
+});
+
+import { versCentimes } from "../saisie";
+import { moisAnnee, periodeLisible } from "../dates";
+import { composerQuittance } from "../quittance";
+
+describe("saisie des montants", () => {
+  it("lit un montant écrit à la française", () => {
+    expect(versCentimes("650")).toBe(65000);
+    expect(versCentimes("650,5")).toBe(65050);
+    expect(versCentimes("650.50")).toBe(65050);
+    expect(versCentimes(" 1 200,00 € ")).toBe(120000);
+    expect(versCentimes("0,07")).toBe(7);
+    expect(versCentimes("329,03")).toBe(32903); // pas d'erreur d'arrondi binaire
+  });
+  it("refuse ce qui n'est pas un montant", () => {
+    for (const t of ["", "abc", "-5", "12,345", "1,2,3", "12 €€"]) expect(versCentimes(t), t).toBeNull();
+  });
+});
+
+describe("périodes", () => {
+  it("nomme un mois et une période", () => {
+    expect(moisAnnee("2026-03-01")).toBe("mars 2026");
+    expect(periodeLisible("2026-04-01", "2026-04-30")).toBe("avril 2026");
+    expect(periodeLisible("2026-03-15", "2026-03-31")).toBe("du 15 au 31 mars 2026");
+    expect(periodeLisible("2026-02-01", "2026-02-10")).toBe("du 1er au 10 février 2026");
+  });
+});
+
+describe("quittance ou reçu", () => {
+  const base = {
+    bailleur: { nom: "Alice Martin", adresse: "1 rue Haute, 69001 Lyon" },
+    locataire: "Mme Camille Durand", logement: "12 rue des Lilas, 69003 Lyon",
+    periodeDebut: "2026-11-01", periodeFin: "2026-11-30", loyerCents: 60000, chargesCents: 5000, faitLe: "2026-11-27",
+  };
+  it("échéance soldée : quittance, loyer et charges distingués", () => {
+    const q = composerQuittance({ ...base, payeCents: 65000, statut: "paye" });
+    expect(q.titre).toBe("Quittance de loyer");
+    expect(q.lignes).toEqual([["Loyer", "600,00 €"], ["Provision pour charges", "50,00 €"], ["Total", "650,00 €"]]);
+    expect(q.texte).toContain("donne quittance");
+    expect(q.texte).toContain("novembre 2026");
+    expect(q.nomFichier).toBe("quittance-2026-11.pdf");
+  });
+  it("paiement partiel : reçu, jamais quittance (cas du cahier des charges)", () => {
+    const r = composerQuittance({ ...base, payeCents: 30000, statut: "partiel" });
+    expect(r.titre).toBe("Reçu de paiement");
+    expect(r.lignes.at(-2)).toEqual(["Somme reçue", "300,00 €"]);
+    expect(r.lignes.at(-1)).toEqual(["Reste dû", "350,00 €"]);
+    expect(r.texte).not.toContain("donne quittance");
+    expect(r.texte).toContain("ne vaut pas quittance");
+    expect(r.nomFichier).toBe("recu-2026-11.pdf");
+  });
+  it("accorde « de » et « d' » selon le mois", () => {
+    const pour = (debut: string, fin: string) => composerQuittance({ ...base, periodeDebut: debut, periodeFin: fin, payeCents: 65000, statut: "paye" }).texte;
+    expect(pour("2026-11-01", "2026-11-30")).toContain("pour la période de novembre 2026");
+    expect(pour("2026-10-01", "2026-10-31")).toContain("pour la période d'octobre 2026");
+    expect(pour("2026-04-01", "2026-04-30")).toContain("pour la période d'avril 2026");
+    expect(pour("2026-03-15", "2026-03-31")).toContain("pour la période du 15 au 31 mars 2026");
+  });
+  it("rien de reçu : aucun document", () => {
+    expect(() => composerQuittance({ ...base, payeCents: 0, statut: "en_retard" })).toThrow();
+  });
+  it("forfait de charges : le libellé suit le bail", () => {
+    const q = composerQuittance({ ...base, payeCents: 65000, statut: "paye", modeCharges: "forfait" });
+    expect(q.lignes[1][0]).toBe("Forfait de charges");
   });
 });

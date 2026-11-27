@@ -18,18 +18,20 @@ export default async function Espace({ children }: { children: React.ReactNode }
   return (
     <div style={styleDeMarque(marque)} className="flex min-h-screen flex-col bg-lave">
       <header className="bg-page">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 md:px-8">
-          <Link href="/tableau-de-bord" className="flex items-center">
-            {logoAgence ? <LogoAgence marque={marque} nom={organisation.nom} /> : <LogoProduit />}
-          </Link>
-          <div className="order-3 w-full md:order-none md:w-auto"><Navigation /></div>
-          <div className="flex items-center gap-4 text-sm text-zinc">
-            <span className="hidden max-w-48 truncate lg:inline">{organisation.nom}, offre {plan.nom}</span>
-            {admin && <Link href="/admin" className="font-semibold text-email underline-offset-4 hover:underline">Administration</Link>}
-            <form action={deconnecter} className="inline">
-              <button className="font-semibold text-encre underline-offset-4 hover:text-email hover:underline">Se déconnecter</button>
-            </form>
+        <div className="mx-auto max-w-6xl px-5 md:px-8">
+          <div className="flex items-center justify-between gap-6 pb-2 pt-4">
+            <Link href="/tableau-de-bord" className="flex items-center">
+              {logoAgence ? <LogoAgence marque={marque} nom={organisation.nom} /> : <LogoProduit />}
+            </Link>
+            <div className="flex items-center gap-4 text-sm text-zinc">
+              <span className="hidden max-w-56 truncate sm:inline">{organisation.nom}, offre {plan.nom}</span>
+              {admin && <Link href="/admin" className="font-semibold text-email underline-offset-4 hover:underline">Administration</Link>}
+              <form action={deconnecter} className="inline">
+                <button className="font-semibold text-encre underline-offset-4 hover:text-email hover:underline">Se déconnecter</button>
+              </form>
+            </div>
           </div>
+          <div className="md:-mx-3.5 md:pb-3"><Navigation /></div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-12 pt-8 md:px-8 md:pt-10">{children}</main>

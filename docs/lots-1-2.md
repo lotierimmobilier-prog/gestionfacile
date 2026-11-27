@@ -121,3 +121,22 @@ Le droit ne s'ouvre qu'à un compte dont l'adresse est confirmée. Désignée av
 le droit s'ouvre à la création du compte ou à la confirmation de l'adresse. En local : `ADMIN_EMAIL=… dev/pile-locale.sh start`.
 Chaque changement d'offre est tracé dans le journal d'audit au nom de l'administrateur.
 Migration `20261127000004_administration.sql`, vérifications dans `supabase/tests/40_admin.sql` (27).
+
+## Lots 3 et 4 : locations et loyers
+
+Écrans : `/locations` (liste et ajout), `/locations/[id]` (loyers, encaissement, paiements, sortie du locataire), `/loyers` (tableau de pointage par année).
+Migration `20261127000005_locations_loyers.sql`, vérifications dans `supabase/tests/50_locations_loyers.sql` (62).
+
+| Règle | Où elle est tenue |
+|---|---|
+| Dépôt de garantie plafonné selon le type de bail (1 mois vide, 2 mois meublé, interdit en mobilité, libre hors habitation) | Base, `private.verifier_bail` |
+| Un seul bail actif par logement ; le statut du logement suit son bail | Base |
+| Échéances mensuelles, prorata au jour près le premier et le dernier mois, appelées deux semaines à l'avance | Base, `private.generer_echeances_bail` (appelée à l'ouverture des écrans ; la tâche planifiée reste à poser) |
+| Paiements imputés sur la dette la plus ancienne, tolérance d'un euro | Vue `echeances_etat` |
+| Quittance pour une échéance soldée, reçu pour un paiement partiel | `src/lib/quittance.ts`, PDF dans `src/lib/quittance-pdf.ts` |
+| Paiement jamais supprimé : annulé par contrepassation | Base, `public.annuler_paiement` |
+| Chaque échéance et chaque paiement écrit au grand livre (411 / 706 / 708 / 512) ; le compte du locataire est son bail | Base |
+| Données d'exemple : une location complète avec ses paiements, hors comptabilité | Base, `public.charger_exemple` |
+
+Toute écriture sur ces tables passe par des fonctions ; le navigateur ne fait que lire.
+En cas d'erreur de saisie, les formulaires conservent ce qui a été tapé.

@@ -5,3 +5,24 @@ export function dateLongue(iso: string): string {
   const [annee, mois, jour] = iso.split("-").map(Number);
   return `${jour === 1 ? "1er" : jour} ${MOIS[mois - 1]} ${annee}`;
 }
+
+const jourLisible = (jour: number) => (jour === 1 ? "1er" : String(jour));
+
+/** « 2026-03-01 » → « mars 2026 ». */
+export function moisAnnee(iso: string): string {
+  const [annee, mois] = iso.split("-").map(Number);
+  return `${MOIS[mois - 1]} ${annee}`;
+}
+
+/** Mois entier → « avril 2026 » ; mois partiel → « du 15 au 31 mars 2026 ». */
+export function periodeLisible(debut: string, fin: string): string {
+  const [annee, mois, jourDebut] = debut.split("-").map(Number);
+  const jourFin = Number(fin.slice(8, 10));
+  const dernier = new Date(Date.UTC(annee, mois, 0)).getUTCDate();
+  if (jourDebut === 1 && jourFin === dernier) return moisAnnee(debut);
+  return `du ${jourLisible(jourDebut)} au ${jourLisible(jourFin)} ${moisAnnee(debut)}`;
+}
+
+/** Date du jour à Paris, au format « AAAA-MM-JJ ». */
+export const aujourdhuiParis = (maintenant = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(maintenant);

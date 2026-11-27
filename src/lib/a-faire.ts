@@ -1,13 +1,16 @@
 // Le tableau de bord dit quoi faire : liste priorisée, une action par ligne.
 // Les lots suivants y ajouteront loyers en retard, révisions, régularisations…
+import { euros } from "./argent";
 import { etatQuota } from "./offres";
 import type { Quota } from "./types";
 
-export type Tache = { code: string; titre: string; detail: string; action: string; href: string; ton: "info" | "alerte" | "bloquant" };
+export type Tache = { code: string; titre: string; detail: string; action: string; href: string; ton: "info" | "alerte" | "bloquant"; etiquette?: string };
 
 export type EtatCompte = {
   lotsReels: number; lotsExemple: number; quota: Quota;
   joursEssai: number | null; peutGerer: boolean;
+  /** Échéances en retard : une tâche par location, avec le total dû. */
+  retards?: { bailId: string; locataire: string; logement: string; resteCents: number; echeances: number }[];
 };
 
 export function listeAFaire(etat: EtatCompte): Tache[] {
@@ -21,6 +24,11 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: "essai_fin_proche", ton: "alerte",
       titre: etat.joursEssai === 0 ? "Votre essai se termine aujourd'hui" : `Votre essai se termine dans ${etat.joursEssai} jour${etat.joursEssai > 1 ? "s" : ""}`,
       detail: "Choisissez votre offre pour ne rien interrompre.", action: "Voir les offres", href: "/abonnement" });
+  }
+  for (const r of etat.retards ?? []) {
+    taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
+      titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
+      detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
   }
   if (etat.lotsReels === 0) {
     taches.push({ code: "premier_lot", ton: "info", titre: "Ajoutez votre premier logement",

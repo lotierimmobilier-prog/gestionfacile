@@ -211,3 +211,71 @@ test("administration : l'adresse désignée règle l'offre des comptes, les autr
   await expect(compte.getByRole("combobox", { name: "Offre de Compte de Denis" })).toHaveValue("plus");
   await page.screenshot({ path: `${CAPTURES}/15-administration.png` });
 });
+
+test("loyers : une location, un paiement partiel donne un reçu, le solde donne une quittance", async ({ page }) => {
+  await inscrire(page, "Élise", `elise-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "T2 des Lilas");
+
+  // Entrée le 1er du mois dernier : deux loyers sont déjà dus.
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  const entree = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  await page.goto("/locations");
+  await page.getByLabel("Prénom du locataire").fill("Camille");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+  await page.getByLabel("Date d'entrée").fill(entree);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByLabel("Charges mensuelles (€)").fill("50");
+
+  // Dépôt de 1 200 € pour 600 € hors charges en location vide : refusé, avec l'explication.
+  await page.getByLabel("Dépôt de garantie (€)").fill("1200");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page.getByText("Dépôt de garantie trop élevé")).toBeVisible();
+  await capture(page, "16-location-depot-refuse");
+  await page.getByLabel("Dépôt de garantie (€)").fill("600");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Camille Durand" })).toBeVisible();
+  await expect(page.getByText("1 300,00 € à recevoir.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Quittance|Reçu/ })).toHaveCount(0);
+
+  // 300 € reçus : paiement partiel, donc un reçu et pas de quittance.
+  await page.getByLabel("Montant reçu (€)").fill("300");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Reçu/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Quittance/ })).toHaveCount(0);
+  await expect(page.getByText("1 000,00 € à recevoir.")).toBeVisible();
+
+  // Le solde du premier mois : la quittance devient disponible.
+  await page.getByLabel("Montant reçu (€)").fill("350");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByRole("link", { name: /^Quittance/ })).toHaveCount(1);
+  await expect(page.getByText("650,00 € à recevoir.")).toBeVisible();
+  await capture(page, "17-fiche-location");
+
+  const lien = await page.getByRole("link", { name: /^Quittance/ }).getAttribute("href");
+  const pdf = await page.request.get(lien!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  const octets = await pdf.body();
+  expect(octets.subarray(0, 5).toString()).toBe("%PDF-");
+  (await import("node:fs")).writeFileSync("docs/captures/exemple-quittance.pdf", octets);
+
+  await page.goto("/loyers");
+  // Le total appelé dépend du jour : le loyer du mois suivant est appelé deux semaines à l'avance.
+  await expect(page.getByText(/650,00 € reçus sur 1 (300|950),00 € appelés\./)).toBeVisible();
+  await expect(page.getByText("650,00 € en retard.")).toBeVisible();
+  await capture(page, "18-loyers");
+
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("Camille Durand : un loyer en retard")).toBeVisible();
+  await capture(page, "19-tableau-de-bord-retard");
+
+  // Un autre compte ne peut pas ouvrir cette quittance.
+  await page.context().clearCookies();
+  await inscrire(page, "Intrus", `intrus-${unique}@exemple.test`);
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  expect((await page.request.get(lien!)).status()).toBe(404);
+});
