@@ -51,7 +51,8 @@ Erreurs métier : `GF010` déséquilibre, `GF011` écriture validée intouchable
 |---|---|---|
 | Règles SQL du socle | `npm run test:sql` | 54 : inscription, compte gratuit unique, essai Pro, limite de lots, exemple hors limite, offre non modifiable par le client, cloisonnement entre comptes, visiteur anonyme, rôles, dernier propriétaire, journal d'audit |
 | Règles SQL du grand livre | `npm run test:sql` | 55 : mise en place, équilibre, refus, immutabilité, lettrage, contrepassation, numérotation, périodes, cloisonnement, rôles |
-| Règles TypeScript | `npm test` | 20 : montants, rôles, quota, essai, erreurs, liste « À faire » |
+| Règles SQL de la marque | `npm run test:sql` | 22 : réservé au Pro, propriétaire seul, formats refusés, cloisonnement, fin d'essai, journal |
+| Règles TypeScript | `npm test` | 24 : montants, rôles, quota, essai, erreurs, liste « À faire », contraste et mentions légales |
 | Bout en bout | `npm run test:e2e` | 4 parcours : particulier jusqu'au blocage du 3e lot, agence à l'essai, téléphone, accès refusé sans connexion |
 
 ## Charte : la plaque et le registre
@@ -62,3 +63,22 @@ Fond blanc, encre bleu nuit, une seule couleur (bleu émail `#1B3F94`) ; rouge e
 Une seule famille de caractères, l'Archivo : étroite et grasse pour les titres et les plaques, normale pour le texte.
 Les places de l'offre gratuite se voient : une plaque pleine par logement, une plaque « libre » par place restante.
 Les offres se comparent dans un barème (tableau), comme chez Signabail. Les jetons sont dans `src/app/globals.css`.
+
+## Nom et logo
+
+Le produit s'appelle **Quittancio**. Le logo reprend la plaque : un « Q » sur plaque d'émail, suivi de « uittancio ».
+Fichiers : `public/logo-quittancio.svg`, `public/logo-quittancio-blanc.svg` (fonds sombres), `src/app/icon.svg` (icône du site).
+
+## Personnalisation des agences
+
+Réservée à l'offre Pro Agence (fonctionnalité `marque_personnalisee`), réglée par le propriétaire du compte dans Paramètres.
+
+| Élément | Règle |
+|---|---|
+| Couleur | Remplace le bleu sur les boutons, liens et plaques. Refusée si le texte blanc n'y est pas lisible (contraste inférieur à 4,5). |
+| Logo | PNG, JPEG ou WebP de 200 Ko au plus (pas de SVG). Remplace le logo en haut de l'espace de l'agence. |
+| Informations légales | Société, SIRET, RCS, TVA, carte professionnelle, garant financier, assureur, médiateur, mentions libres. Composées en pied de page, avec seulement ce qui est renseigné. |
+
+Table `organisation_marque` (migration `20261127000003_marque.sql`), vérifications dans `supabase/tests/30_marque.sql` (22).
+Erreur `GF004` : fonction non comprise dans l'offre. À la fin de l'essai, la marque reste affichée mais ne se modifie plus.
+Reste à faire dans les lots suivants : reprise de la marque sur les documents PDF, les e-mails et les espaces locataire et propriétaire.

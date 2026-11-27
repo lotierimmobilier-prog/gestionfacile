@@ -3,7 +3,7 @@ import { Formulaire } from "@/components/formulaires";
 import { Champ, classeSaisie } from "@/components/ui";
 import { creerCompte } from "@/lib/actions-compte";
 import { LOTS_GRATUITS } from "@/lib/offres";
-import { NOM_PRODUIT } from "@/lib/produit";
+import { LogoProduit } from "@/components/marque";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
 export const metadata = { title: "Bienvenue" };
@@ -26,7 +26,7 @@ export default async function Bienvenue() {
 
   return (
     <main className="mx-auto max-w-5xl px-5 pb-16 md:px-8">
-      <p className="etroit border-b-2 border-encre py-5 text-2xl text-email">{NOM_PRODUIT}</p>
+      <p className="border-b-2 border-encre py-5"><LogoProduit /></p>
       <div className="max-w-xl pt-10">
         <h1 className="text-5xl">Bienvenue{profil?.prenom ? `, ${profil.prenom}` : ""}.</h1>
         <p className="mt-3 text-lg">Trois questions, et votre registre est ouvert.</p>

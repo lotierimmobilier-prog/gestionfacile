@@ -1,4 +1,7 @@
-import { Partie } from "@/components/ui";
+import { Formulaire } from "@/components/formulaires";
+import { LogoAgence } from "@/components/marque";
+import { Champ, Partie, classeSaisie } from "@/components/ui";
+import { enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, estProprietaire } from "@/lib/droits";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -12,6 +15,9 @@ export default async function Parametres() {
   const c = await contexte();
   const supabase = await supabaseServeur();
   const { data: membres } = await supabase.from("organisation_membres").select("user_id, role").eq("organisation_id", c.organisation.id);
+  const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
+  const m = c.marque;
+  const proprietaire = estProprietaire(c.role);
   const { data: profils } = await supabase.from("profils").select("id, prenom, nom").in("id", (membres ?? []).map((m) => m.user_id));
   const nomDe = (id: string) => {
     const p = profils?.find((x) => x.id === id);
@@ -34,6 +40,73 @@ export default async function Parametres() {
           ))}
         </dl>
       </Partie>
+      {personnalisable && proprietaire ? (
+        <Partie titre="Personnalisation de l'agence">
+          <p className="max-w-2xl py-3 text-[15px] text-zinc">
+            Votre couleur et votre logo habillent votre espace. Vos informations légales figurent en pied de page ;
+            elles seront reprises sur vos documents et dans les espaces de vos propriétaires et locataires.
+          </p>
+          <Formulaire action={enregistrerMarque} envoyer="Enregistrer la personnalisation" className="max-w-2xl space-y-8">
+            <fieldset className="space-y-4">
+              <legend className="etroit text-xl">Identité visuelle</legend>
+              <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+                <Champ libelle="Couleur de l'agence" aide="Elle remplace le bleu sur les boutons, les liens et les plaques. Choisissez une teinte soutenue : le texte blanc doit rester lisible dessus.">
+                  <input name="couleur" type="color" defaultValue={m?.couleur ?? "#1b3f94"} className="h-11 w-24 cursor-pointer rounded-[5px] border border-zinc bg-page p-1" />
+                </Champ>
+                <label className="flex items-center gap-2 pb-2.5 text-[15px]">
+                  <input type="checkbox" name="couleur_origine" defaultChecked={!m?.couleur} className="h-4 w-4 accent-email" />
+                  Garder le bleu d'origine
+                </label>
+              </div>
+              <Champ libelle="Logo" aide="Image PNG, JPEG ou WebP de 200 Ko au plus, de préférence sur fond blanc ou transparent. Il remplace le logo en haut de votre espace.">
+                <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="block w-full text-[15px] file:mr-3 file:rounded-[5px] file:border file:border-encre file:bg-page file:px-3 file:py-2 file:font-semibold" />
+              </Champ>
+              {m?.logo_base64 && (
+                <div className="flex flex-wrap items-center gap-4">
+                  <LogoAgence marque={m} nom="Logo actuel" hauteur={36} />
+                  <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" name="logo_retirer" className="h-4 w-4 accent-email" />Retirer ce logo</label>
+                </div>
+              )}
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <legend className="etroit text-xl">Société</legend>
+              <Champ libelle="Raison sociale"><input name="raison_sociale" defaultValue={m?.raison_sociale ?? ""} className={classeSaisie} /></Champ>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Champ libelle="Forme juridique" aide="Par exemple SAS, SARL, EURL."><input name="forme_juridique" defaultValue={m?.forme_juridique ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Capital social" aide="Tel qu'il doit s'afficher, par exemple « 10 000 € »."><input name="capital_social" defaultValue={m?.capital_social ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="SIRET" aide="14 chiffres, avec ou sans espaces."><input name="siret" inputMode="numeric" defaultValue={m?.siret ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Ville du RCS"><input name="rcs" defaultValue={m?.rcs ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Numéro de TVA intracommunautaire"><input name="tva_intracom" defaultValue={m?.tva_intracom ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={m?.telephone ?? ""} className={classeSaisie} /></Champ>
+              </div>
+              <Champ libelle="Adresse du siège"><input name="adresse" defaultValue={m?.adresse ?? ""} className={classeSaisie} /></Champ>
+              <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+                <Champ libelle="Code postal"><input name="code_postal" inputMode="numeric" defaultValue={m?.code_postal ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Ville"><input name="ville" defaultValue={m?.ville ?? ""} className={classeSaisie} /></Champ>
+              </div>
+              <Champ libelle="Adresse e-mail de contact"><input name="email_contact" type="email" defaultValue={m?.email_contact ?? ""} className={classeSaisie} /></Champ>
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <legend className="etroit text-xl">Carte professionnelle et garanties</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Champ libelle="Numéro de carte professionnelle" aide="Votre carte portant la mention « Gestion immobilière »."><input name="carte_pro_numero" defaultValue={m?.carte_pro_numero ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Délivrée par" aide="La chambre de commerce et d'industrie qui a délivré la carte."><input name="carte_pro_delivree_par" defaultValue={m?.carte_pro_delivree_par ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Garant financier" aide="L'organisme qui garantit les fonds que vous détenez pour vos mandants."><input name="garant_nom" defaultValue={m?.garant_nom ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Adresse du garant"><input name="garant_adresse" defaultValue={m?.garant_adresse ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Assureur de responsabilité civile professionnelle"><input name="assureur_rcp" defaultValue={m?.assureur_rcp ?? ""} className={classeSaisie} /></Champ>
+                <Champ libelle="Médiateur de la consommation"><input name="mediateur" defaultValue={m?.mediateur ?? ""} className={classeSaisie} /></Champ>
+              </div>
+              <Champ libelle="Mentions complémentaires" aide="Texte libre ajouté sous vos mentions légales, 2 000 caractères au plus.">
+                <textarea name="mentions_libres" rows={3} maxLength={2000} defaultValue={m?.mentions_libres ?? ""} className={`${classeSaisie} py-2`} />
+              </Champ>
+            </fieldset>
+          </Formulaire>
+        </Partie>
+      ) : c.organisation.type !== "agence" ? (
+        <p className="max-w-2xl text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
+      ) : null}
       <Partie titre="Équipe">
         <ul>
           {(membres ?? []).map((m) => (
@@ -43,7 +116,7 @@ export default async function Parametres() {
             </li>
           ))}
         </ul>
-        {estProprietaire(c.role) && <p className="pt-3 text-[15px] text-zinc">L'invitation de collaborateurs arrive avec la gestion des équipes.</p>}
+        {proprietaire && <p className="pt-3 text-[15px] text-zinc">L'invitation de collaborateurs arrive avec la gestion des équipes.</p>}
       </Partie>
     </div>
   );

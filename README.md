@@ -1,6 +1,6 @@
-# Gestion locative — du particulier à l'agence
+# Quittancio
 
-Plateforme de gestion locative : gratuite jusqu'à 2 lots pour les particuliers, édition Pro pour les agences.
+Plateforme de gestion locative, du particulier à l'agence : gratuite jusqu'à 2 lots pour les particuliers, édition Pro pour les agences.
 Même famille que Signabail (baux) et Constatio (états des lieux).
 
 - Cahier des charges et plan de livraison : [docs/CAHIER_DES_CHARGES.md](docs/CAHIER_DES_CHARGES.md)

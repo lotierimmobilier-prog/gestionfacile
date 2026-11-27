@@ -109,3 +109,33 @@ describe("liste « À faire »", () => {
     expect(listeAFaire({ ...base, peutGerer: false })).toEqual([]);
   });
 });
+
+import { contrasteSurBlanc, couleurAcceptable, declinaisons, mentionsLegales } from "../marque";
+
+describe("marque de l'agence", () => {
+  it("mesure le contraste d'une couleur sur blanc", () => {
+    expect(contrasteSurBlanc("#000000")).toBeCloseTo(21, 1);
+    expect(contrasteSurBlanc("#ffffff")).toBeCloseTo(1, 1);
+    expect(contrasteSurBlanc("#1b3f94")).toBeGreaterThan(4.5);
+  });
+  it("accepte une couleur lisible, refuse une couleur trop claire ou mal écrite", () => {
+    expect(couleurAcceptable("#1b3f94")).toBe(true);
+    expect(couleurAcceptable("#7A1F3D")).toBe(true);
+    expect(couleurAcceptable("#ffd400")).toBe(false); // jaune : texte blanc illisible dessus
+    expect(couleurAcceptable("#fff")).toBe(false);
+    expect(couleurAcceptable("rouge")).toBe(false);
+    expect(couleurAcceptable("#12345g")).toBe(false);
+  });
+  it("décline la couleur en teinte foncée et teinte pâle", () => {
+    expect(declinaisons("#1b3f94")).toEqual({ base: "#1b3f94", fonce: "#153173", pale: "#e8ecf4" });
+    expect(declinaisons("#000000").pale).toBe("#e6e6e6");
+  });
+  it("compose la ligne de mentions légales avec ce qui est renseigné, sans trou", () => {
+    expect(mentionsLegales({
+      raison_sociale: "Agence Chloé", forme_juridique: "SAS", capital_social: "10 000 €", siret: "12345678900011",
+      rcs: "Lyon", carte_pro_numero: "CPI 6901 2026 000 000 001", carte_pro_delivree_par: "CCI Lyon Métropole", garant_nom: "Garant X",
+    })).toBe("Agence Chloé, SAS au capital de 10 000 €. SIRET 123 456 789 00011, RCS Lyon. Carte professionnelle CPI 6901 2026 000 000 001 délivrée par CCI Lyon Métropole. Garantie financière : Garant X.");
+    expect(mentionsLegales({ raison_sociale: "Agence Chloé" })).toBe("Agence Chloé.");
+    expect(mentionsLegales({})).toBe("");
+  });
+});

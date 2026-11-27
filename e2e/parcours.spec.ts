@@ -5,7 +5,11 @@ import { expect, test, type Page } from "@playwright/test";
 // démonstration des écrans (docs/captures/lot-1).
 const CAPTURES = "docs/captures/lot-1";
 const unique = Date.now();
-const capture = (page: Page, nom: string) => page.screenshot({ path: `${CAPTURES}/${nom}.png`, fullPage: true });
+// On attend la fin du chargement : une capture prise pendant l'hydratation de la page la perturbe.
+const capture = async (page: Page, nom: string) => {
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: `${CAPTURES}/${nom}.png`, fullPage: true });
+};
 
 async function inscrire(page: Page, prenom: string, email: string) {
   await page.goto("/inscription");
@@ -76,6 +80,8 @@ test("un particulier s'inscrit, découvre l'exemple, puis bute sur le 3e lot", a
 
   await page.goto("/parametres");
   await expect(page.getByText("Alice Recette (vous)")).toBeVisible();
+  await expect(page.getByText("fait partie de l'offre Pro Agence")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enregistrer la personnalisation" })).toHaveCount(0);
   await capture(page, "08-parametres");
 });
 
@@ -95,6 +101,32 @@ test("une agence démarre à l'essai, sans limite de lots, et ne voit pas les bi
   await capture(page, "09-agence-biens-vide");
   for (const nom of ["Lot 1", "Lot 2", "Lot 3"]) await ajouterLogement(page, nom);
   await expect(page.getByText("3 logements en gestion")).toBeVisible();
+
+  // L'agence personnalise son espace : couleur, logo, informations légales.
+  await page.goto("/parametres");
+  await page.getByLabel("Couleur de l'agence").fill("#7a1f3d");
+  await page.getByLabel("Garder le bleu d'origine").uncheck();
+  await page.getByLabel("Logo").setInputFiles("e2e/fixtures/logo-agence.png");
+  await page.getByLabel("Raison sociale").fill("Agence de recette");
+  await page.getByLabel("Forme juridique").fill("SAS");
+  await page.getByLabel("SIRET").fill("123 456 789 00011");
+  await page.getByLabel("Numéro de carte professionnelle").fill("CPI 0000 0000 000 000 000");
+  await page.getByLabel("Garant financier").fill("Garant de recette");
+  await page.getByRole("button", { name: "Enregistrer la personnalisation" }).click();
+  await expect(page.getByText("Personnalisation enregistrée.")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("img", { name: "Agence de recette" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toContainText("Agence de recette, SAS. SIRET 123 456 789 00011.");
+  const couleur = await page.getByRole("button", { name: "Enregistrer la personnalisation" }).evaluate((b) => getComputedStyle(b).backgroundColor);
+  expect(couleur).toBe("rgb(122, 31, 61)");
+  await page.goto("/biens");
+  await capture(page, "11-agence-personnalisee");
+
+  // Une couleur trop claire est refusée, avec l'explication.
+  await page.goto("/parametres");
+  await page.getByLabel("Couleur de l'agence").fill("#ffd400");
+  await page.getByRole("button", { name: "Enregistrer la personnalisation" }).click();
+  await expect(page.getByText("Cette couleur est trop claire")).toBeVisible();
+  await capture(page, "12-parametres-agence");
 });
 
 test("sur téléphone : le menu passe en bas et le tableau de bord reste lisible", async ({ browser }) => {

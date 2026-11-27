@@ -1,4 +1,6 @@
-# Cahier des charges — plateforme de gestion locative, du particulier à l'agence
+# Quittancio — cahier des charges
+
+Plateforme de gestion locative, du particulier à l'agence.
 
 Version retenue le 27/11/2026 : **plateforme complète** (éditions Particulier et Pro), **gratuite jusqu'à 2 lots**.
 Ce document remplace le prompt maître d'origine. Il en garde les décisions et y ajoute ce que l'examen
@@ -38,7 +40,7 @@ de 50 à 5 000 lots, avec la même interface.
 |---|---|---|---|
 | **Gratuit** | Bailleur de 1 ou 2 lots | 0 € à vie | Biens, baux, loyers, quittances, révision, régularisation, états des lieux, compte locatif, aide à la déclaration, rappels |
 | **Plus** | Au-delà de 2 lots | à fixer (paliers 3-5, 6-10, 11-20 lots) | + envois automatiques, espace locataire, modèles personnalisés, export comptable, SCI et indivision, signature électronique, synchronisation bancaire |
-| **Pro Agence** | Agence carte G | à fixer (paliers de lots) | + mandats, comptabilité mandant, quittancement en masse, honoraires, CRG, reversements, SEPA et CAMT, fournisseurs, assurances pour compte, répartition d'immeuble, contentieux, équipes, espace propriétaire |
+| **Pro Agence** | Agence carte G | à fixer ; pas de limite de lots | + couleur, logo et informations légales de l'agence, mandats, comptabilité mandant, quittancement en masse, honoraires, CRG, reversements, SEPA et CAMT, fournisseurs, assurances pour compte, répartition d'immeuble, contentieux, équipes, espace propriétaire |
 
 Trois leviers en plus de l'abonnement :
 
@@ -117,6 +119,6 @@ dès le lot 1 (le paiement reste au lot 8), et la liaison avec Signabail et Cons
 ## 8. Points à trancher
 
 1. Tarifs des offres Plus et Pro (aujourd'hui « Tarif à venir » : le prix se lit dans la table `plans`).
-2. Nom définitif du produit.
+2. Nom : **Quittancio** (retenu le 27/11/2026). Reste à réserver les noms de domaine et à vérifier la marque à l'INPI.
 3. Rôle de l'édition Pro face à LOCADYS : produit pour d'autres agences, ou futur remplaçant de LOCADYS chez LOTIER.
 4. Projet Supabase de production (région UE) : aucun n'a été créé.
