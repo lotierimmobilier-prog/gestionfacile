@@ -110,6 +110,11 @@ describe("liste « À faire »", () => {
       retards: [{ bailId: "b1", locataire: "Camille Durand", logement: "Studio", resteCents: 130000, echeances: 2 }] });
     expect(taches[0]).toMatchObject({ code: "retard_b1", titre: "Camille Durand : 2 loyers en retard", detail: "1 300,00 € à recevoir pour Studio.", href: "/locations/b1" });
   });
+  it("révisions à faire : une seule ligne, qui mène à la page des révisions", () => {
+    const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, revisions: 3 });
+    expect(t.map((x) => x.code)).toEqual(["revisions"]);
+    expect(t[0]).toMatchObject({ titre: "3 loyers à réviser", href: "/revisions" });
+  });
   it("un lecteur n'a pas d'action de gestion à faire", () => {
     expect(listeAFaire({ ...base, peutGerer: false })).toEqual([]);
   });
@@ -250,5 +255,42 @@ describe("quittance ou reçu", () => {
   it("forfait de charges : le libellé suit le bail", () => {
     const q = composerQuittance({ ...base, payeCents: 65000, statut: "paye", modeCharges: "forfait" });
     expect(q.lignes[1][0]).toBe("Forfait de charges");
+  });
+});
+
+import { composerLettreRevision } from "../revision";
+import { CATEGORIES_DEPENSE, libelleCategorie } from "../depenses";
+
+describe("lettre de révision du loyer", () => {
+  const lettre = composerLettreRevision({
+    bailleur: "Alice Martin", locataire: "Mme Camille Durand", logement: "12 rue des Lilas, 69003 Lyon",
+    trimestre: 3, anneeAncienne: 2024, anneeNouvelle: 2025, indiceAncien: 144.51, indiceNouveau: 145.77,
+    ancienLoyerCents: 50700, nouveauLoyerCents: 51142, chargesCents: 5000, demandeeLe: "2026-11-27", faitLe: "2026-11-27",
+  });
+  it("donne le calcul, les deux indices et le nouveau loyer", () => {
+    expect(lettre.titre).toBe("Révision annuelle du loyer");
+    expect(lettre.paragraphes.join(" ")).toContain("3e trimestre 2025 : 145,77");
+    expect(lettre.paragraphes.join(" ")).toContain("3e trimestre 2024 : 144,51");
+    expect(lettre.paragraphes.join(" ")).toContain("507,00 € × 145,77 ÷ 144,51 = 511,42 €");
+    expect(lettre.lignes).toEqual([["Nouveau loyer hors charges", "511,42 €"], ["Provision pour charges", "50,00 €"], ["Total mensuel", "561,42 €"]]);
+  });
+  it("rappelle que la révision ne vaut que pour l'avenir", () => {
+    expect(lettre.paragraphes.join(" ")).toContain("à compter du 27 novembre 2026");
+    expect(lettre.nomFichier).toBe("revision-loyer-2026-11-27.pdf");
+  });
+  it("1er trimestre s'écrit « 1er »", () => {
+    expect(composerLettreRevision({ ...{
+      bailleur: "A", locataire: "B", logement: "C", anneeAncienne: 2025, anneeNouvelle: 2026, indiceAncien: 140, indiceNouveau: 146.6,
+      ancienLoyerCents: 60000, nouveauLoyerCents: 62829, chargesCents: 0, demandeeLe: "2026-05-01", faitLe: "2026-05-01" }, trimestre: 1,
+    }).paragraphes.join(" ")).toContain("1er trimestre 2026");
+  });
+});
+
+describe("catégories de dépenses", () => {
+  it("chaque catégorie de la base a son libellé, rangé dans un groupe", () => {
+    const codes = CATEGORIES_DEPENSE.flatMap((g) => g.categories.map((c) => c.code));
+    expect(codes.sort()).toEqual(["assurance", "autre_deductible", "autre_recuperable", "consommations_communes", "copropriete",
+      "entretien_recuperable", "gestion", "interets_emprunt", "non_deductible", "taxe_fonciere", "teom", "travaux"]);
+    expect(libelleCategorie("teom")).toBe("Taxe d'enlèvement des ordures ménagères");
   });
 });

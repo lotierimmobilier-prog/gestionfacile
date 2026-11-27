@@ -78,6 +78,8 @@ select t.vaut('bail ancien, trimestre de référence inconnu : la simulation le 
 select t.vaut('une année non demandée est perdue : seule la dernière variation s''applique',
   $$select (s ->> 'nouveau_loyer_cents') || '/' || ((s ->> 'date_revision')::date = current_date - 750 + interval '2 years') from public.simuler_revision(t.id('bail_f'), 3) s$$,
   round(60000 * 145.77 / 144.51)::text || '/true');
+select t.vaut('DPE non renseigné : la révision reste possible, la réponse est franche',
+  $$select public.simuler_revision(t.id('bail_f'), 3) ->> 'possible'$$, 'true');
 select t.vaut('indice du trimestre non publié', $$select public.simuler_revision(t.id('bail_a'), 2) ->> 'code'$$, 'indice_manquant');
 select t.vaut('indice de l''année précédente manquant', $$select public.simuler_revision(t.id('bail_a'), 1) ->> 'code'$$, 'indice_manquant');
 select t.vaut('liste des révisions à faire : les baux arrivés à leur date, hors bail mobilité',

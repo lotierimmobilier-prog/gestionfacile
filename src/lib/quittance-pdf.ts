@@ -1,6 +1,9 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import type { Quittance } from "./quittance";
 
+/** Contenu d'un document A4 : un titre, des paragraphes, un tableau de montants, une mention finale. */
+export type ContenuPdf = { titre: string; paragraphes: string[]; lignes: [string, string][]; mention: string };
+
 const MARINE = rgb(1 / 255, 19 / 255, 49 / 255);
 const GRIS = rgb(85 / 255, 98 / 255, 116 / 255);
 
@@ -18,8 +21,8 @@ function couper(texte: string, police: PDFFont, taille: number, largeur: number)
 // La police standard ne connaît ni l'espace fine ni le signe moins typographique.
 const net = (t: string) => t.replace(/[  ]/g, " ").replace(/−/g, "-");
 
-/** Quittance ou reçu en PDF A4 : bailleur en haut à gauche, locataire à droite (enveloppe à fenêtre). */
-export async function quittanceEnPdf(q: Quittance, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, couleur?: string | null) {
+/** Document en PDF A4 : bailleur en haut à gauche, destinataire à droite (enveloppe à fenêtre). */
+export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, couleur?: string | null) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(q.titre); pdf.setLanguage("fr-FR");
   const page = pdf.addPage([595.28, 841.89]);
@@ -43,12 +46,15 @@ export async function quittanceEnPdf(q: Quittance, bailleur: { nom: string; adre
   ecrire(q.titre, marge, y, { police: gras, taille: 24 });
   page.drawRectangle({ x: marge, y: y - 14, width: 64, height: 3, color: accent });
   y -= 52;
-  for (const l of couper(q.texte, normal, 11.5, largeur)) { ecrire(l, marge, y, { taille: 11.5 }); y -= 18; }
+  for (const paragraphe of q.paragraphes) {
+    for (const l of couper(paragraphe, normal, 11.5, largeur)) { ecrire(l, marge, y, { taille: 11.5 }); y -= 18; }
+    y -= 8;
+  }
 
   y -= 18;
   for (const [libelle, montant] of q.lignes) {
-    const fort = libelle === "Total" || libelle === "Reste dû";
-    if (libelle === "Total") { page.drawLine({ start: { x: marge, y: y + 16 }, end: { x: marge + largeur, y: y + 16 }, thickness: 1.2, color: MARINE }); }
+    const fort = libelle.startsWith("Total") || libelle === "Reste dû";
+    if (libelle.startsWith("Total")) { page.drawLine({ start: { x: marge, y: y + 16 }, end: { x: marge + largeur, y: y + 16 }, thickness: 1.2, color: MARINE }); }
     ecrire(libelle, marge, y, { police: fort ? gras : normal, taille: 12 });
     const m = net(montant), police = fort ? gras : normal;
     ecrire(m, marge + largeur - police.widthOfTextAtSize(m, 12), y, { police, taille: 12 });
@@ -59,3 +65,7 @@ export async function quittanceEnPdf(q: Quittance, bailleur: { nom: string; adre
   ecrire(bailleur.nom, marge + largeur - gras.widthOfTextAtSize(net(bailleur.nom), 11), y - 44, { police: gras, taille: 11 });
   return pdf.save();
 }
+
+/** Quittance ou reçu en PDF. */
+export const quittanceEnPdf = (q: Quittance, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, couleur?: string | null) =>
+  documentEnPdf({ titre: q.titre, paragraphes: [q.texte], lignes: q.lignes, mention: q.mention }, bailleur, locataire, logement, couleur);

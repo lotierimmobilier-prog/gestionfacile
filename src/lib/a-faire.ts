@@ -10,6 +10,8 @@ export type EtatCompte = {
   lotsReels: number; lotsExemple: number; quota: Quota;
   joursEssai: number | null; peutGerer: boolean;
   /** Échéances en retard : une tâche par location, avec le total dû. */
+  /** Baux arrivés à leur date de révision annuelle. */
+  revisions?: number;
   retards?: { bailId: string; locataire: string; logement: string; resteCents: number; echeances: number }[];
 };
 
@@ -29,6 +31,12 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  if (etat.revisions) {
+    taches.push({ code: "revisions", ton: "info",
+      titre: etat.revisions > 1 ? `${etat.revisions} loyers à réviser` : "Un loyer à réviser",
+      detail: "La date anniversaire est passée : le calcul avec l'indice de référence des loyers est prêt.",
+      action: "Voir les révisions", href: "/revisions" });
   }
   if (etat.lotsReels === 0) {
     taches.push({ code: "premier_lot", ton: "info", titre: "Ajoutez votre premier logement",

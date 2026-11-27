@@ -192,7 +192,8 @@ begin
       'L''indice du ' || v_trim || case when v_trim = 1 then 'er' else 'e' end || ' trimestre nécessaire à cette révision n''est pas encore enregistré.');
   end if;
   v_nouveau := round(b.loyer_cents * n.valeur / a.valeur);
-  select dpe_classe into v_dpe from public.lots where id = b.lot_id;
+  -- DPE non renseigné : pas de gel (coalesce, sinon la réponse serait indéterminée).
+  select coalesce(dpe_classe, '') into v_dpe from public.lots where id = b.lot_id;
   return jsonb_build_object(
     'possible', not (v_nouveau > b.loyer_cents and v_dpe in ('F', 'G')),
     'code', case when v_nouveau > b.loyer_cents and v_dpe in ('F', 'G') then 'gel_dpe' else 'ok' end,

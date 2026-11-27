@@ -66,3 +66,48 @@ export async function terminerBail(_: Retour, f: FormData): Promise<Retour> {
   revalidatePath("/", "layout");
   return { info: "La date de sortie est enregistrée. Les loyers sont arrêtés à cette date." };
 }
+
+export async function appliquerRevision(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const trimestre = Number.parseInt(texte(f, "trimestre"), 10);
+  const { error } = await supabase.rpc("appliquer_revision", { p_bail: texte(f, "bail"), p_trimestre: Number.isFinite(trimestre) ? trimestre : null });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Le loyer est révisé. Le nouveau montant s'applique aux prochains loyers." };
+}
+
+/** Applique d'un coup toutes les révisions possibles du compte ; celles qui sont bloquées restent à traiter une à une. */
+export async function appliquerToutesLesRevisions(): Promise<Retour> {
+  const { organisation } = await contexte();
+  const supabase = await supabaseServeur();
+  const { data } = await supabase.from("revisions_a_faire").select("bail_id").eq("organisation_id", organisation.id);
+  let faites = 0, bloquees = 0;
+  for (const { bail_id } of data ?? []) {
+    const { error } = await supabase.rpc("appliquer_revision", { p_bail: bail_id, p_trimestre: null });
+    if (error) bloquees += 1; else faites += 1;
+  }
+  revalidatePath("/", "layout");
+  if (faites === 0) return { erreur: "Aucune révision n'a pu être appliquée automatiquement. Ouvrez chaque location pour voir ce qui la bloque." };
+  return { info: `${faites} révision${faites > 1 ? "s appliquées" : " appliquée"}${bloquees ? `, ${bloquees} à traiter une à une` : ""}.` };
+}
+
+export async function annulerRevision(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_revision", { p_revision: texte(f, "revision") });
+  revalidatePath("/", "layout");
+}
+
+export async function appliquerRegularisation(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("appliquer_regularisation", { p_bail: texte(f, "bail"), p_debut: texte(f, "debut"), p_fin: texte(f, "fin") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  // Retour à la fiche sans la période dans l'adresse : l'aperçu n'a plus lieu d'être, l'historique montre le résultat.
+  redirect(`/locations/${texte(f, "bail")}#charges`);
+}
+
+export async function annulerRegularisation(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_regularisation", { p_regularisation: texte(f, "regularisation") });
+  revalidatePath("/", "layout");
+}

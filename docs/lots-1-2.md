@@ -140,3 +140,23 @@ Migration `20261127000005_locations_loyers.sql`, vérifications dans `supabase/t
 
 Toute écriture sur ces tables passe par des fonctions ; le navigateur ne fait que lire.
 En cas d'erreur de saisie, les formulaires conservent ce qui a été tapé.
+
+## Lot 5 : révision, dépenses, régularisation des charges
+
+Écrans : `/biens/[id]` (fiche du logement, dont la classe du DPE), `/revisions` (révisions à faire, application une à une ou en une fois),
+`/depenses`, et deux blocs sur la fiche d'une location (révision du loyer, régularisation des charges).
+Migration `20261127000006_revision_charges.sql`, vérifications dans `supabase/tests/60_revision_charges.sql` (57).
+
+| Règle | Détail |
+|---|---|
+| Formule | nouveau loyer = loyer × IRL du trimestre de référence ÷ IRL du même trimestre de l'année précédente, arrondi au centime |
+| Trimestre de référence | Repris du dernier indice publié à l'entrée dans les lieux ; demandé à l'utilisateur s'il est inconnu |
+| Délai | Une révision par an ; une année non demandée dans les douze mois est perdue |
+| Effet | Jamais rétroactif : seuls les loyers pas encore commencés prennent le nouveau montant |
+| Gel | Aucune hausse pour un logement classé F ou G ; DPE non renseigné : pas de gel |
+| Hors champ | Bail mobilité (non révisable) ; baux commerciaux et professionnels (indices ILC et ILAT à venir) |
+| Indices | Table `indices`, IRL de métropole du 3e trimestre 2024 au 3e trimestre 2026, relevés sur Service-Public.fr ; l'administrateur enregistre les suivants |
+| Dépenses | Douze catégories ; quatre sont récupérables auprès du locataire ; annulation par contrepassation |
+| Régularisation | Charges récupérables payées sur la période − provisions appelées ; un trop-perçu est crédité au locataire, un complément est appelé ; forfait de charges exclu |
+
+Sources des règles de révision : Service-Public.fr, fiches F1311 et F13723 (consultées le 27/11/2026).

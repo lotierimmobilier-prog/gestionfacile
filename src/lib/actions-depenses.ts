@@ -1,0 +1,52 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { supabaseServeur } from "./supabase/serveur";
+import { contexte } from "./session";
+import { lireErreur } from "./erreurs";
+import { versCentimes } from "./saisie";
+import type { Retour } from "./actions-compte";
+
+const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
+
+export async function enregistrerDepense(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  const montant = versCentimes(texte(f, "montant"));
+  if (!texte(f, "libelle")) return { erreur: "Décrivez la dépense en quelques mots." };
+  if (montant === null || montant <= 0) return { erreur: "Indiquez le montant payé. Exemple : 180 ou 180,50." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date"))) return { erreur: "Indiquez la date du paiement." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("enregistrer_depense", {
+    p_org: organisation.id, p_lot: texte(f, "lot") || null, p_date: texte(f, "date"), p_libelle: texte(f, "libelle"),
+    p_fournisseur: texte(f, "fournisseur") || null, p_montant_cents: montant, p_categorie: texte(f, "categorie"),
+  });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Dépense enregistrée." };
+}
+
+export async function annulerDepense(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_depense", { p_depense: texte(f, "depense") });
+  revalidatePath("/", "layout");
+}
+
+/** Fiche du logement : les champs qui comptent pour le bail et la révision du loyer. */
+export async function enregistrerLogement(_: Retour, f: FormData): Promise<Retour> {
+  if (!texte(f, "designation")) return { erreur: "Donnez un nom à ce logement." };
+  const codePostal = texte(f, "code_postal");
+  if (codePostal && !/^\d{5}$/.test(codePostal)) return { erreur: "Le code postal comporte 5 chiffres." };
+  const surface = texte(f, "surface") ? Number(texte(f, "surface").replace(",", ".")) : null;
+  if (surface !== null && !(surface > 0 && surface < 100000)) return { erreur: "La surface n'est pas lisible. Exemple : 46 ou 46,5." };
+  const pieces = texte(f, "pieces") ? Number.parseInt(texte(f, "pieces"), 10) : null;
+  if (pieces !== null && !(pieces > 0)) return { erreur: "Le nombre de pièces n'est pas lisible." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.from("lots").update({
+    designation: texte(f, "designation"), adresse: texte(f, "adresse") || null, code_postal: codePostal || null, ville: texte(f, "ville") || null,
+    type: texte(f, "type"), meuble: f.get("meuble") === "on", surface_m2: surface, nb_pieces: pieces,
+    dpe_classe: texte(f, "dpe_classe") || null, dpe_date: texte(f, "dpe_date") || null,
+  }).eq("id", texte(f, "id"));
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Fiche du logement enregistrée." };
+}

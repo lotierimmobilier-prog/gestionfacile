@@ -279,3 +279,82 @@ test("loyers : une location, un paiement partiel donne un reçu, le solde donne 
   await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
   expect((await page.request.get(lien!)).status()).toBe(404);
 });
+
+test("révision et charges : gel d'un logement classé G, révision par l'IRL, dépense récupérable, régularisation", async ({ page }) => {
+  await inscrire(page, "Hugo", `hugo-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "T3 du Parc");
+
+  // Entrée il y a 13 mois : la date anniversaire est passée.
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 13);
+  const entree = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  await page.goto("/locations");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Bernard");
+  await page.getByLabel("Date d'entrée").fill(entree);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("507");
+  await page.getByLabel("Charges mensuelles (€)").fill("50");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  const fiche = page.url();
+
+  // Le tableau de bord annonce la révision ; la page des révisions donne le calcul.
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("Un loyer à réviser")).toBeVisible();
+  await page.getByRole("link", { name: "Voir les révisions" }).click();
+  await expect(page.getByText("Nouveau loyer hors charges")).toBeVisible();
+  await capture(page, "20-revisions");
+
+  // Logement classé G : la hausse est refusée, avec l'explication.
+  await page.goto("/biens");
+  await page.getByRole("link", { name: "T3 du Parc" }).click();
+  await page.getByLabel("Classe du DPE").selectOption("G");
+  await page.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await expect(page.getByText("Fiche du logement enregistrée.")).toBeVisible();
+  await page.goto(fiche);
+  await expect(page.getByText("Loyer gelé : ce logement est classé G")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Appliquer la révision" })).toHaveCount(0);
+  await capture(page, "21-revision-gelee");
+
+  // Reclassé D : la révision s'applique, la lettre au locataire est disponible.
+  await page.goto("/biens");
+  await page.getByRole("link", { name: "T3 du Parc" }).click();
+  await page.getByLabel("Classe du DPE").selectOption("D");
+  await page.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await expect(page.getByText("Fiche du logement enregistrée.")).toBeVisible();
+  await page.goto(fiche);
+  await page.getByRole("button", { name: "Appliquer la révision" }).click();
+  // Le bloc se met à jour : la révision appliquée apparaît dans l'historique, avec sa lettre.
+  await expect(page.getByRole("link", { name: /Lettre au locataire/ })).toBeVisible();
+  const lettre = await page.getByRole("link", { name: /Lettre au locataire/ }).getAttribute("href");
+  const pdf = await page.request.get(lettre!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  (await import("node:fs")).writeFileSync("docs/captures/exemple-lettre-revision.pdf", await pdf.body());
+  await expect(page.getByText(/La prochaine révision est possible à partir du/)).toBeVisible();
+
+  // Une taxe d'ordures ménagères de 500 € : récupérable, elle entre dans la régularisation.
+  await page.goto("/depenses");
+  await page.getByLabel("Dépense", { exact: true }).fill("Taxe d'enlèvement des ordures ménagères");
+  await page.getByLabel("Montant payé (€)").fill("500");
+  await page.getByLabel("Catégorie").selectOption("teom");
+  await page.getByLabel("Logement concerné").selectOption({ label: "T3 du Parc" });
+  await page.getByRole("button", { name: "Enregistrer la dépense" }).click();
+  await expect(page.getByText("Dépense enregistrée.")).toBeVisible();
+  await expect(page.getByText("500,00 € récupérables auprès de vos locataires")).toBeVisible();
+  await capture(page, "22-depenses");
+
+  // Douze mois de provisions à 50 € = 600 € appelés contre 500 € de charges : 100 € à rendre.
+  const fin = new Date(d); fin.setMonth(fin.getMonth() + 12); fin.setDate(0);
+  const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const aujourdhui = iso(new Date());
+  await page.goto(`${fiche}?regul_debut=${entree}&regul_fin=${aujourdhui}#charges`);
+  await expect(page.getByText("Charges récupérables payées (1 dépense)")).toBeVisible();
+  await page.goto(`${fiche}?regul_debut=${entree}&regul_fin=${iso(fin)}`);
+  await expect(page.getByText("Charges récupérables payées (0 dépense)")).toBeVisible();   // la taxe, payée aujourd'hui, est hors de cette période
+  await page.goto(`${fiche}?regul_debut=${iso(new Date(d.getFullYear(), d.getMonth() + 2, 1))}&regul_fin=${aujourdhui}`);
+  await expect(page.getByText("Trop-perçu à rendre au locataire")).toBeVisible();
+  await capture(page, "23-regularisation");
+  await page.getByRole("button", { name: "Enregistrer la régularisation" }).click();
+  await expect(page.getByText("100,00 € rendus")).toBeVisible();
+  await expect(page.getByText(/trop-perçu de charges crédité/)).toBeVisible();
+});

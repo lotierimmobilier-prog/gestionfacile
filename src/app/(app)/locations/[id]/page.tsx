@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
+import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { annulerPaiement, encaisser, terminerBail } from "@/lib/actions-locations";
 import { euros } from "@/lib/argent";
@@ -18,8 +19,12 @@ export const metadata = { title: "Location" };
 const MODES = { virement: "Virement", cheque: "Chèque", especes: "Espèces", prelevement: "Prélèvement", autre: "Autre" } as const;
 const PAYEURS = { locataire: "Le locataire", caf: "La CAF", autre: "Un autre payeur" } as const;
 
-export default async function FicheLocation({ params }: { params: Promise<{ id: string }> }) {
+export default async function FicheLocation({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ trimestre?: string; regul_debut?: string; regul_fin?: string }>;
+}) {
   const { id } = await params;
+  const requete = await searchParams;
+  const trimestre = [1, 2, 3, 4].includes(Number(requete.trimestre)) ? Number(requete.trimestre) : undefined;
   const c = await contexte();
   const supabase = await supabaseServeur();
   await supabase.rpc("generer_echeances", { p_org: c.organisation.id });
@@ -61,14 +66,14 @@ export default async function FicheLocation({ params }: { params: Promise<{ id: 
               {echeances.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1 basis-40">
-                    <h3 className="font-semibold first-letter:uppercase">{periodeLisible(x.periode_debut, x.periode_fin)}</h3>
+                    <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
                     <p className="chiffres text-sm text-zinc">
                       {euros(x.total_cents)}, dû le {dateLongue(x.date_echeance)}
                       {x.statut === "partiel" && `. Reçu ${euros(x.paye_cents)}, reste ${euros(x.reste_cents)}`}
                     </p>
                   </div>
                   <EtatEcheance statut={x.statut} enRetard={x.en_retard} />
-                  {x.paye_cents > 0 && (
+                  {x.paye_cents > 0 && x.nature === "loyer" && (
                     <a href={`/locations/${id}/document/${x.id}`} target="_blank" rel="noopener"
                       className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">
                       {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> de {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
@@ -120,10 +125,11 @@ export default async function FicheLocation({ params }: { params: Promise<{ id: 
               <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
                 <p className={`chiffres min-w-0 flex-1 basis-56 ${x.annule_le ? "text-zinc line-through" : ""}`}>
                   <span className="font-semibold">{euros(x.montant_cents)}</span>{" "}
-                  le {dateLongue(x.date_paiement)}, {MODES[x.mode as keyof typeof MODES]?.toLowerCase()}
-                  {x.payeur !== "locataire" && `, ${PAYEURS[x.payeur as keyof typeof PAYEURS]?.toLowerCase()}`}
+                  le {dateLongue(x.date_paiement)},{" "}
+                  {x.origine === "regularisation" ? "trop-perçu de charges crédité" : MODES[x.mode as keyof typeof MODES]?.toLowerCase()}
+                  {x.origine !== "regularisation" && x.payeur !== "locataire" && `, ${PAYEURS[x.payeur as keyof typeof PAYEURS]?.toLowerCase()}`}
                 </p>
-                {x.annule_le ? <Etat>Annulé{x.annulation_motif ? ` : ${x.annulation_motif}` : ""}</Etat> : gerer && (
+                {x.annule_le ? <Etat>Annulé{x.annulation_motif ? ` : ${x.annulation_motif}` : ""}</Etat> : gerer && x.origine === "encaissement" && (
                   <form action={annulerPaiement} className="flex items-center gap-2">
                     <input type="hidden" name="paiement" value={x.id} />
                     <input name="motif" aria-label={`Motif d'annulation du paiement de ${euros(x.montant_cents)}`} placeholder="Motif (chèque impayé…)" className="min-h-10 w-48 rounded-full border border-filet px-3 text-sm" />
@@ -134,6 +140,15 @@ export default async function FicheLocation({ params }: { params: Promise<{ id: 
             ))}
           </ul>
         </Partie>
+      )}
+
+      {location.statut === "actif" && !location.est_demo && (
+        <div className="grid gap-8 lg:grid-cols-2">
+          <Partie titre="Révision du loyer" id="revision"><BlocRevision bail={location} trimestre={trimestre} gerer={gerer} /></Partie>
+          <Partie titre="Régularisation des charges" id="charges">
+            <BlocRegularisation bail={location} debut={requete.regul_debut} fin={requete.regul_fin} gerer={gerer} />
+          </Partie>
+        </div>
       )}
 
       {gerer && location.statut === "actif" && !location.est_demo && (

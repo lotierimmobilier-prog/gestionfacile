@@ -38,3 +38,8 @@ export async function lireEcheances(organisationId: string, depuis?: string): Pr
   const { data } = await requete;
   return (data ?? []) as EcheanceEtat[];
 }
+
+/** Les loyers seuls, sans les échéances de régularisation des charges. */
+export async function lireLoyers(organisationId: string, depuis?: string): Promise<EcheanceEtat[]> {
+  return (await lireEcheances(organisationId, depuis)).filter((e) => e.nature === "loyer");
+}

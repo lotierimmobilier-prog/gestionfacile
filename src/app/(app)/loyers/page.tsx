@@ -3,7 +3,7 @@ import { ETATS } from "@/components/loyers";
 import { Carte, LienBouton } from "@/components/ui";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, moisAnnee } from "@/lib/dates";
-import { lireEcheances, lireLocations, nomLocataires } from "@/lib/locations";
+import { lireLocations, lireLoyers, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
 import type { EcheanceEtat } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export default async function Loyers({ searchParams }: { searchParams: Promise<{
   const demandee = Number((await searchParams).annee);
   const annee = demandee >= 2000 && demandee <= anneeCourante + 1 ? demandee : anneeCourante;
   const locations = await lireLocations(c.organisation.id);
-  const echeances = (await lireEcheances(c.organisation.id, `${annee}-01-01`)).filter((e) => e.periode_debut.startsWith(String(annee)));
+  const echeances = (await lireLoyers(c.organisation.id, `${annee}-01-01`)).filter((e) => e.periode_debut.startsWith(String(annee)));
   const parBail = new Map<string, Map<number, EcheanceEtat>>();
   for (const e of echeances) {
     if (!parBail.has(e.bail_id)) parBail.set(e.bail_id, new Map());

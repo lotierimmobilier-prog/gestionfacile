@@ -83,9 +83,9 @@ dépôt de garantie · départ du locataire · relances · honoraires · CRG et 
 fiscalité · exports.
 
 - entrée le 15 mars, 600 € + 50 € → prorata 17/31 **(fait)** ;
-- IRL 144,51 → 145,77 sur 507 € → 511,42 € ; même cas avec un DPE G → refusé ;
+- IRL 144,51 → 145,77 sur 507 € → 511,42 € ; même cas avec un DPE G → refusé **(fait)** ;
 - dépôt de 1 200 € pour 600 € hors charges en location vide → bloqué **(fait)** ;
-- 500 € de charges contre 600 € de provisions → 100 € à rembourser ;
+- 500 € de charges contre 600 € de provisions → 100 € à rembourser **(fait)** ;
 - loyer de décembre encaissé en janvier → recette de l'année suivante ;
 - paiement partiel → reçu, pas quittance **(fait)** ;
 - honoraires de 7 % HT sur 650 € encaissés dont 500 € de dépôt → assiette 150 €, honoraires 10,50 € HT ;
@@ -101,7 +101,7 @@ fiscalité · exports.
 | 2 | Grand livre : comptes, journaux, écritures, périodes, contrepassation, lettrage, soldes | **Livré (base et règles ; pas d'écran, par conception)** |
 | 3 | Référentiel : locataires, baux, parties, premiers champs de la fiche lot | **Livré en partie** : restent propriétaires, immeubles, fiche lot complète, pièces jointes, import de bail par IA |
 | 4 | Échéancier, paiements, quittances et reçus PDF, tableau de pointage | **Livré en partie** : restent l'avis d'échéance PDF, l'envoi par e-mail et la génération planifiée |
-| 5 | Dépenses, révision, régularisation, indices INSEE | À faire |
+| 5 | Dépenses, révision (unitaire et en masse), régularisation, indices | **Livré en partie** : restent la mise à jour automatique des indices, les indices ILC et ILAT, l'IRL de Corse et d'outre-mer, les charges d'immeuble, la dépense par photo |
 | 6 | Documents, modèles, état des lieux, départ en kanban, relances, **espace locataire** | À faire |
 | 6 bis | Liaison Signabail et Constatio (webhooks signés, lien de passage) | À faire, avec des évolutions dans ces deux dépôts |
 | 7 | Rapports et fiscalité, exports | À faire |

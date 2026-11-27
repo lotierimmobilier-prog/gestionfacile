@@ -31,7 +31,9 @@ export default async function TableauDeBord() {
       resteCents: siennes.reduce((s, e) => s + e.reste_cents, 0), echeances: siennes.length }] : [];
   });
 
-  const taches = listeAFaire({ retards,
+  const { count: revisions } = await supabase.from("revisions_a_faire").select("*", { count: "exact", head: true }).eq("organisation_id", c.organisation.id);
+
+  const taches = listeAFaire({ retards, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });

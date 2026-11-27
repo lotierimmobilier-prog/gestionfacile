@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Lot, StatutLot } from "@/lib/types";
 import { Etat, Plaque, numeroDePlaque } from "./ui";
@@ -20,7 +21,9 @@ export function Registre({ lots, action }: { lots: Lot[]; action?: (lot: Lot) =>
         <li key={lot.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
           <Plaque numero={numeroDePlaque(lot.adresse, i + 1)} />
           <div className="min-w-0 flex-1 basis-48">
-            <h3 className="truncate text-[17px] font-semibold leading-snug">{lot.designation}</h3>
+            <h3 className="truncate text-[17px] font-semibold leading-snug">
+              <Link href={`/biens/${lot.id}`} className="underline-offset-4 hover:text-email hover:underline">{lot.designation}</Link>
+            </h3>
             <p className="truncate text-[15px] text-zinc">{adresseDe(lot) || "Adresse à compléter"}</p>
           </div>
           {lot.est_demo && <Etat ton="marque">Exemple</Etat>}
