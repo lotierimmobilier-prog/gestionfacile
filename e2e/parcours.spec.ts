@@ -147,3 +147,35 @@ test("une page de gestion renvoie un visiteur non connecté vers la connexion", 
   await page.goto("/biens");
   await expect(page).toHaveURL(/\/connexion/);
 });
+
+test("référencement : pages publiques lisibles par les moteurs et les assistants, espace privé hors index", async ({ page, request }) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Sitemap:");
+  expect(robots).toContain("Disallow: /tableau-de-bord");
+  const plan = await (await request.get("/sitemap.xml")).text();
+  expect(plan).toContain("/guides/revision-loyer-irl");
+  const llms = await request.get("/llms.txt");
+  expect(llms.ok()).toBe(true);
+  expect(await llms.text()).toContain("# Quittancio");
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /quittancio\.fr\/?$/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /gestion locative/);
+  const blocs = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const types = blocs.map((b) => JSON.parse(b)["@type"]);
+  expect(types).toEqual(expect.arrayContaining(["WebSite", "SoftwareApplication", "FAQPage"]));
+  // Les questions des données structurées sont exactement celles affichées.
+  const faq = blocs.map((b) => JSON.parse(b)).find((b) => b["@type"] === "FAQPage");
+  for (const q of faq.mainEntity) await expect(page.getByRole("heading", { name: q.name })).toBeVisible();
+  await capture(page, "13-accueil-complet");
+
+  await page.goto("/guides/revision-loyer-irl");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Réviser un loyer avec l'IRL");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/guides\/revision-loyer-irl$/);
+  await expect(page.getByRole("link", { name: /Service-Public\.fr/ }).first()).toBeVisible();
+  await capture(page, "14-guide");
+
+  await page.goto("/connexion");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});

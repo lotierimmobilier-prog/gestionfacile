@@ -1,7 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIQUES = ["/", "/connexion", "/inscription"];
+const PUBLIQUES = ["/", "/connexion", "/inscription", "/guides", "/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
+// Pages et fichiers ouverts à tous : présentation, guides, fichiers lus par les moteurs et les assistants.
+const estPublique = (chemin: string) =>
+  PUBLIQUES.includes(chemin) || chemin.startsWith("/guides/") || /^\/(opengraph-image|icon)/.test(chemin);
 
 // Rafraîchit la session à chaque requête et ferme les pages de gestion aux
 // visiteurs non connectés. Les droits fins restent vérifiés par la base (RLS).
@@ -19,7 +22,7 @@ export async function proxy(requete: NextRequest) {
   });
   const { data } = await supabase.auth.getUser();
   const chemin = requete.nextUrl.pathname;
-  if (!data.user && !PUBLIQUES.includes(chemin)) {
+  if (!data.user && !estPublique(chemin)) {
     return NextResponse.redirect(new URL("/connexion", requete.url));
   }
   if (data.user && (chemin === "/connexion" || chemin === "/inscription")) {

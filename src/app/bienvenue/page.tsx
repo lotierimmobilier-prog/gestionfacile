@@ -6,7 +6,7 @@ import { LOTS_GRATUITS } from "@/lib/offres";
 import { LogoProduit } from "@/components/marque";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
-export const metadata = { title: "Bienvenue" };
+export const metadata = { title: "Bienvenue", robots: { index: false, follow: false } };
 
 const PROFILS = [
   { valeur: "particulier", titre: "Un particulier", texte: "Je loue un ou plusieurs logements en mon nom." },

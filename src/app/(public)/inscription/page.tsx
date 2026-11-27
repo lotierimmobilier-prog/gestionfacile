@@ -3,7 +3,11 @@ import { Formulaire } from "@/components/formulaires";
 import { Champ, classeSaisie } from "@/components/ui";
 import { inscrire } from "@/lib/actions-compte";
 
-export const metadata = { title: "Créer un compte" };
+export const metadata = {
+  title: "Créer un compte gratuit",
+  description: "Ouvrez votre compte Quittancio en trois minutes, sans carte bancaire. Gratuit jusqu'à 2 logements, sans limite de durée.",
+  alternates: { canonical: "/inscription" },
+};
 
 export default function Inscription() {
   return (

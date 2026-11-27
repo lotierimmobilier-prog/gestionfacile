@@ -140,3 +140,44 @@ describe("marque de l'agence", () => {
     expect(mentionsLegales({})).toBe("");
   });
 });
+
+import { FAQ } from "@/contenu/faq";
+import { GUIDES } from "@/contenu/guides";
+import { dateLongue } from "../dates";
+
+describe("contenus publics (référencement)", () => {
+  it("écrit une date en toutes lettres", () => {
+    expect(dateLongue("2026-11-27")).toBe("27 novembre 2026");
+    expect(dateLongue("2024-07-01")).toBe("1er juillet 2024");
+  });
+  it("chaque guide a une adresse unique, un titre et une description aux bonnes longueurs", () => {
+    expect(new Set(GUIDES.map((g) => g.slug)).size).toBe(GUIDES.length);
+    for (const g of GUIDES) {
+      expect(g.slug).toMatch(/^[a-z0-9-]+$/);
+      expect(g.titre.length, g.slug).toBeLessThanOrEqual(65);
+      expect(g.description.length, g.slug).toBeGreaterThanOrEqual(70);
+      expect(g.description.length, g.slug).toBeLessThanOrEqual(160);
+      expect(g.resume.length, g.slug).toBeLessThanOrEqual(320);
+    }
+  });
+  it("aucun guide ne se publie sans source officielle datée", () => {
+    for (const g of GUIDES) {
+      expect(g.sources.length, g.slug).toBeGreaterThan(0);
+      for (const s of g.sources) {
+        expect(s.url).toMatch(/^https:\/\/www\.(service-public\.gouv\.fr|legifrance\.gouv\.fr)\//);
+        expect(s.consulteLe).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
+    }
+  });
+  it("l'exemple chiffré du guide de révision est exact", () => {
+    expect(Math.round((50700 * 145.77) / 144.51)).toBe(51142);
+  });
+  it("chaque réponse de la foire aux questions tient seule", () => {
+    expect(new Set(FAQ.map((q) => q.question)).size).toBe(FAQ.length);
+    for (const q of FAQ) {
+      expect(q.question.endsWith("?"), q.question).toBe(true);
+      expect(q.reponse.length, q.question).toBeGreaterThanOrEqual(60);
+      expect(q.reponse, q.question).not.toMatch(/ci-dessus|ci-dessous|voir plus haut/);
+    }
+  });
+});

@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { NOM_PRODUIT } from "@/lib/produit";
+import { DESCRIPTION, DEVISE, NOM_PRODUIT, URL_SITE } from "@/lib/produit";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: NOM_PRODUIT, template: `%s · ${NOM_PRODUIT}` },
-  description: "La gestion locative simple, du premier logement au portefeuille d'une agence.",
+  metadataBase: new URL(URL_SITE),
+  title: { default: `${NOM_PRODUIT} : logiciel de gestion locative gratuit jusqu'à 2 logements`, template: `%s · ${NOM_PRODUIT}` },
+  description: DESCRIPTION,
+  applicationName: NOM_PRODUIT,
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", locale: "fr_FR", siteName: NOM_PRODUIT, url: "/", title: `${NOM_PRODUIT}. ${DEVISE}`, description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

@@ -6,6 +6,9 @@ import { mentionsLegales } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
 import { contexte } from "@/lib/session";
 
+// L'espace de gestion ne doit apparaître dans aucun index.
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function Espace({ children }: { children: React.ReactNode }) {
   const { organisation, plan, marque } = await contexte();
   const mentions = marque ? mentionsLegales(marque) : "";

@@ -3,7 +3,7 @@ import { Formulaire } from "@/components/formulaires";
 import { Champ, classeSaisie } from "@/components/ui";
 import { connecter } from "@/lib/actions-compte";
 
-export const metadata = { title: "Connexion" };
+export const metadata = { title: "Connexion", robots: { index: false, follow: true }, alternates: { canonical: "/connexion" } };
 
 export default function Connexion() {
   return (

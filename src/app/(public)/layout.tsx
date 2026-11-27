@@ -8,12 +8,20 @@ export default function PagesPubliques({ children }: { children: React.ReactNode
       <header className="flex items-center justify-between border-b-2 border-encre py-5">
         <Link href="/"><LogoProduit /></Link>
         <nav className="flex gap-5 text-[15px] font-semibold">
+          <Link href="/guides" className="hidden underline-offset-4 hover:underline sm:inline">Guides</Link>
           <Link href="/connexion" className="underline-offset-4 hover:underline">Se connecter</Link>
           <Link href="/inscription" className="text-email underline-offset-4 hover:underline">Créer un compte</Link>
         </nav>
       </header>
       <main className="flex-1 py-10 md:py-14">{children}</main>
-      <footer className="border-t border-filet py-5 text-sm text-zinc">{EDITEUR}</footer>
+      <footer className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-filet py-5 text-sm text-zinc">
+        <p>{EDITEUR}</p>
+        <nav aria-label="Pied de page" className="flex flex-wrap gap-x-5 gap-y-1">
+          <Link href="/#offres" className="hover:text-encre hover:underline">Offres</Link>
+          <Link href="/#questions" className="hover:text-encre hover:underline">Questions fréquentes</Link>
+          <Link href="/guides" className="hover:text-encre hover:underline">Guides</Link>
+        </nav>
+      </footer>
     </div>
   );
 }

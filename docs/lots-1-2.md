@@ -84,3 +84,17 @@ Réservée à l'offre Pro Agence (fonctionnalité `marque_personnalisee`), régl
 Table `organisation_marque` (migration `20261127000003_marque.sql`), vérifications dans `supabase/tests/30_marque.sql` (22).
 Erreur `GF004` : fonction non comprise dans l'offre. À la fin de l'essai, la marque reste affichée mais ne se modifie plus.
 Reste à faire dans les lots suivants : reprise de la marque sur les documents PDF, les e-mails et les espaces locataire et propriétaire.
+
+## Référencement : moteurs de recherche et assistants
+
+| Élément | Où | Rôle |
+|---|---|---|
+| Titre, description, lien canonique, Open Graph | `src/app/layout.tsx` et chaque page publique | Une page, une adresse, un résumé |
+| Plan du site et consignes aux robots | `src/app/sitemap.ts`, `src/app/robots.ts` | Pages publiques ouvertes à tous les robots, y compris ceux des assistants ; espace de gestion fermé et marqué `noindex` |
+| `llms.txt` | `src/app/llms.txt/route.ts` | Présentation factuelle du produit pour les assistants, produite à partir des mêmes sources que les pages |
+| Données structurées | `src/components/donnees-structurees.tsx` | `WebSite`, `SoftwareApplication` (seul le prix de l'offre gratuite est publié), `FAQPage`, `Article`, `BreadcrumbList` |
+| Questions fréquentes | `src/contenu/faq.ts` | Une seule source pour la page, les données structurées et `llms.txt` |
+| Guides | `src/contenu/guides.ts`, `/guides` | Réponse courte en tête, puis le détail. Un guide ne se publie pas sans source officielle datée (test) |
+
+L'adresse du site se règle par `NEXT_PUBLIC_URL_SITE` (par défaut `https://quittancio.fr`).
+La page d'accueil décrit le produit tel qu'il sera à l'ouverture (lots 3 à 7) : elle ne doit pas être mise en ligne avant.
