@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
 // Parcours du lot 1 : inscription, accueil guidé, données d'exemple, limite de
@@ -178,4 +179,35 @@ test("référencement : pages publiques lisibles par les moteurs et les assistan
 
   await page.goto("/connexion");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});
+
+test("administration : l'adresse désignée règle l'offre des comptes, les autres ne voient pas la page", async ({ page }) => {
+  // Un compte ordinaire : la page d'administration n'existe pas pour lui.
+  await inscrire(page, "Denis", `denis-${unique}@exemple.test`);
+  await page.getByLabel("2. Nom de votre compte").fill("Compte de Denis");
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await expect(page).toHaveURL(/\/tableau-de-bord/);
+  await expect(page.getByRole("link", { name: "Administration" })).toHaveCount(0);
+  const reponse = await page.goto("/admin");
+  expect(reponse?.status()).toBe(404);
+  await page.context().clearCookies();
+
+  // L'adresse est désignée côté serveur AVANT l'inscription : le droit s'ouvre à la création du compte.
+  const email = `admin-${unique}@exemple.test`;
+  execFileSync("psql", ["postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-q", "-v", `e=${email}`], { input: "select public.admin_designer(:'e');" });
+  await inscrire(page, "Jérôme", email);
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await page.getByRole("link", { name: "Administration" }).click();
+  await expect(page.getByRole("heading", { name: "Administration" })).toBeVisible();
+
+  // Le plus récent en tête : la base de recette garde les comptes des passages précédents.
+  const compte = page.getByRole("listitem").filter({ hasText: "Compte de Denis" }).first();
+  await compte.getByRole("combobox", { name: "Offre de Compte de Denis" }).selectOption("plus");
+  await compte.getByRole("button", { name: "Appliquer" }).click();
+  await expect(compte.getByText("Offre mise à jour.")).toBeVisible();
+  // Après enregistrement, la liste affiche bien la nouvelle offre.
+  await expect(compte.getByRole("combobox", { name: "Offre de Compte de Denis" })).toHaveValue("plus");
+  await page.reload();
+  await expect(compte.getByRole("combobox", { name: "Offre de Compte de Denis" })).toHaveValue("plus");
+  await page.screenshot({ path: `${CAPTURES}/15-administration.png` });
 });

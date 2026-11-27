@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Formulaire } from "@/components/formulaires";
+import { LogoProduit } from "@/components/marque";
+import { Carte, Etat } from "@/components/ui";
+import { changerOffre } from "@/lib/actions-admin";
+import { dateLongue } from "@/lib/dates";
+import { supabaseServeur } from "@/lib/supabase/serveur";
+import type { Plan, StatutAbonnement, TypeOrganisation } from "@/lib/types";
+
+export const metadata = { title: "Administration", robots: { index: false, follow: false } };
+
+type Compte = {
+  id: string; nom: string; type: TypeOrganisation; cree_le: string;
+  plan_code: string; statut: StatutAbonnement; essai_fin: string | null; lots: number; membres: number;
+};
+const TYPES: Record<TypeOrganisation, string> = { particulier: "Particulier", sci: "SCI ou indivision", agence: "Agence" };
+const STATUTS: Record<StatutAbonnement, { libelle: string; ton: "ok" | "alerte" | "neutre" | "bloquant" }> = {
+  actif: { libelle: "Actif", ton: "ok" }, essai: { libelle: "Essai", ton: "alerte" },
+  suspendu: { libelle: "Suspendu", ton: "bloquant" }, resilie: { libelle: "Résilié", ton: "neutre" },
+};
+const champ = "min-h-10 rounded-full border border-filet bg-page px-3 text-sm";
+
+export default async function Administration() {
+  const supabase = await supabaseServeur();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/connexion");
+  // Page introuvable pour qui n'administre pas : on ne révèle pas son existence.
+  const { data: admin } = await supabase.rpc("est_admin_plateforme");
+  if (!admin) notFound();
+
+  const [{ data: comptes }, { data: plans }] = await Promise.all([
+    supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom").order("ordre"),
+  ]);
+  const liste = (comptes ?? []) as Compte[];
+  const offres = (plans ?? []) as Pick<Plan, "code" | "nom">[];
+  const total = (type?: TypeOrganisation) => liste.filter((c) => !type || c.type === type).length;
+
+  return (
+    <div className="min-h-screen bg-lave">
+      <header className="bg-page">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 md:px-8">
+          <Link href="/admin"><LogoProduit /></Link>
+          <Link href="/tableau-de-bord" className="text-[15px] font-semibold text-email underline-offset-4 hover:underline">Retour à mon espace</Link>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl space-y-8 px-5 py-8 md:px-8 md:py-10">
+        <div className="px-1">
+          <h1 className="text-[44px]">Administration</h1>
+          <p className="mt-2 text-lg text-zinc">
+            {total()} compte{total() > 1 ? "s" : ""} : {total("particulier")} particulier{total("particulier") > 1 ? "s" : ""}, {total("sci")} SCI, {total("agence")} agence{total("agence") > 1 ? "s" : ""}.
+            Vous réglez ici l'offre de chaque compte ; leurs données restent privées.
+          </p>
+        </div>
+
+        {liste.length === 0 ? <Carte><p className="text-zinc">Aucun compte pour l'instant.</p></Carte> : (
+          <ul className="space-y-4">
+            {liste.map((c) => (
+              <li key={c.id}>
+                <Carte className="grid gap-x-8 gap-y-4 lg:grid-cols-[1fr_auto] lg:items-center">
+                  <div>
+                    <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl">
+                      {c.nom}<Etat ton={STATUTS[c.statut].ton}>{STATUTS[c.statut].libelle}</Etat>
+                    </h2>
+                    <p className="mt-1 text-[15px] text-zinc">
+                      {TYPES[c.type]}, {c.lots} logement{c.lots > 1 ? "s" : ""}, {c.membres} membre{c.membres > 1 ? "s" : ""}.
+                      Ouvert le {dateLongue(c.cree_le.slice(0, 10))}.
+                      {c.statut === "essai" && c.essai_fin && ` Essai jusqu'au ${dateLongue(c.essai_fin)}.`}
+                    </p>
+                  </div>
+                  <Formulaire action={changerOffre} envoyer="Appliquer" className="flex flex-wrap items-end gap-3 space-y-0!">
+                    <input type="hidden" name="organisation" value={c.id} />
+                    <label className="text-sm font-semibold">Offre
+                      <select key={c.plan_code} name="plan" defaultValue={c.plan_code} aria-label={`Offre de ${c.nom}`} className={`mt-1 block ${champ}`}>
+                        {offres.map((o) => <option key={o.code} value={o.code}>{o.nom}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm font-semibold">Statut
+                      <select key={c.statut} name="statut" defaultValue={c.statut} aria-label={`Statut de ${c.nom}`} className={`mt-1 block ${champ}`}>
+                        {Object.entries(STATUTS).map(([v, s]) => <option key={v} value={v}>{s.libelle}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm font-semibold">Fin d'essai
+                      <input key={c.essai_fin ?? "-"} type="date" name="essai_fin" defaultValue={c.essai_fin ?? ""} aria-label={`Fin d'essai de ${c.nom}`} className={`mt-1 block ${champ}`} />
+                    </label>
+                  </Formulaire>
+                </Carte>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </div>
+  );
+}

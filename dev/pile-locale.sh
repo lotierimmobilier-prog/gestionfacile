@@ -41,6 +41,8 @@ start() {
     "${R}supabase/gotrue:v2.198.0" >/dev/null
   attendre "authentification" curl -sf --noproxy '*' http://127.0.0.1:54325/health
   for f in supabase/migrations/*.sql; do echo "→ $f"; psql "$DBURL" -q -v ON_ERROR_STOP=1 < "$f"; done
+  # Administrateur de la plateforme (facultatif) : ADMIN_EMAIL=vous@exemple.fr dev/pile-locale.sh start
+  if [ -n "${ADMIN_EMAIL:-}" ]; then echo "select public.admin_designer(:'e');" | psql "$DBURL" -q -v e="$ADMIN_EMAIL" >/dev/null; echo "Administrateur désigné : $ADMIN_EMAIL"; fi
   docker run -d --name gf-rest --network $NET -p 54326:3000 \
     -e "PGRST_DB_URI=postgres://authenticator:$PW@gf-db:5432/postgres" -e PGRST_DB_SCHEMAS=public \
     -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET=$JWT "${R}postgrest/postgrest:v16.5" >/dev/null

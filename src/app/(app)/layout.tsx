@@ -5,12 +5,14 @@ import { deconnecter } from "@/lib/actions-compte";
 import { mentionsLegales } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
 import { contexte } from "@/lib/session";
+import { supabaseServeur } from "@/lib/supabase/serveur";
 
 // L'espace de gestion ne doit apparaître dans aucun index.
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function Espace({ children }: { children: React.ReactNode }) {
   const { organisation, plan, marque } = await contexte();
+  const { data: admin } = await (await supabaseServeur()).rpc("est_admin_plateforme");
   const mentions = marque ? mentionsLegales(marque) : "";
   const logoAgence = Boolean(marque?.logo_base64);
   return (
@@ -23,6 +25,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
           <div className="order-3 w-full md:order-none md:w-auto"><Navigation /></div>
           <div className="flex items-center gap-4 text-sm text-zinc">
             <span className="hidden max-w-48 truncate lg:inline">{organisation.nom}, offre {plan.nom}</span>
+            {admin && <Link href="/admin" className="font-semibold text-email underline-offset-4 hover:underline">Administration</Link>}
             <form action={deconnecter} className="inline">
               <button className="font-semibold text-encre underline-offset-4 hover:text-email hover:underline">Se déconnecter</button>
             </form>

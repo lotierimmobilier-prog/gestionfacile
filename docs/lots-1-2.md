@@ -103,3 +103,21 @@ Reste à faire dans les lots suivants : reprise de la marque sur les documents P
 
 L'adresse du site se règle par `NEXT_PUBLIC_URL_SITE` (par défaut `https://quittancio.fr`).
 La page d'accueil décrit le produit tel qu'il sera à l'ouverture (lots 3 à 7) : elle ne doit pas être mise en ligne avant.
+
+## Administration de la plateforme
+
+L'administrateur (l'éditeur) ouvre `/admin` : il voit la liste des comptes (nom, type, offre, nombre de logements et de membres)
+et règle leur offre, leur statut et la fin de leur essai. Il ne lit ni les logements, ni les écritures, ni les documents des comptes.
+Pour tout autre utilisateur, la page répond « introuvable ».
+
+Désignation, depuis le serveur uniquement (jamais depuis le navigateur, et sans adresse écrite dans le dépôt) :
+
+```sql
+select public.admin_designer('adresse@exemple.fr');   -- renvoie « actif » ou « en attente »
+select public.admin_retirer('adresse@exemple.fr');
+```
+
+Le droit ne s'ouvre qu'à un compte dont l'adresse est confirmée. Désignée avant l'inscription, l'adresse attend :
+le droit s'ouvre à la création du compte ou à la confirmation de l'adresse. En local : `ADMIN_EMAIL=… dev/pile-locale.sh start`.
+Chaque changement d'offre est tracé dans le journal d'audit au nom de l'administrateur.
+Migration `20261127000004_administration.sql`, vérifications dans `supabase/tests/40_admin.sql` (27).
