@@ -4,16 +4,16 @@ import { EDITEUR } from "@/lib/produit";
 
 export default function PagesPubliques({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-5 md:px-8">
-      <header className="flex items-center justify-between border-b-2 border-encre py-5">
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-5 md:px-10">
+      <header className="flex items-center justify-between py-6">
         <Link href="/"><LogoProduit /></Link>
-        <nav className="flex gap-5 text-[15px] font-semibold">
+        <nav className="flex items-center gap-6 text-[16px] font-medium">
           <Link href="/guides" className="hidden underline-offset-4 hover:underline sm:inline">Guides</Link>
           <Link href="/connexion" className="underline-offset-4 hover:underline">Se connecter</Link>
-          <Link href="/inscription" className="text-email underline-offset-4 hover:underline">Créer un compte</Link>
+          <Link href="/inscription" className="degrade rounded-full px-5 py-2.5 font-semibold text-white hover:brightness-110">Créer un compte</Link>
         </nav>
       </header>
-      <main className="flex-1 py-10 md:py-14">{children}</main>
+      <main className="flex-1 py-8 md:py-12">{children}</main>
       <footer className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-filet py-5 text-sm text-zinc">
         <p>{EDITEUR}</p>
         <nav aria-label="Pied de page" className="flex flex-wrap gap-x-5 gap-y-1">

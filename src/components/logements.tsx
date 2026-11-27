@@ -12,12 +12,12 @@ export const STATUTS: Record<StatutLot, { libelle: string; ton: "ok" | "alerte" 
 export const adresseDe = (lot: Pick<Lot, "adresse" | "code_postal" | "ville">) =>
   [lot.adresse, [lot.code_postal, lot.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
-/** Le registre des logements : une ligne par logement, sa plaque en tête. */
+/** La liste des logements : une ligne par logement, sa pastille en tête. */
 export function Registre({ lots, action }: { lots: Lot[]; action?: (lot: Lot) => ReactNode }) {
   return (
-    <ul>
+    <ul className="divide-y divide-filet">
       {lots.map((lot, i) => (
-        <li key={lot.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-filet py-3.5">
+        <li key={lot.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
           <Plaque numero={numeroDePlaque(lot.adresse, i + 1)} />
           <div className="min-w-0 flex-1 basis-48">
             <h3 className="truncate text-[17px] font-semibold leading-snug">{lot.designation}</h3>
@@ -32,7 +32,7 @@ export function Registre({ lots, action }: { lots: Lot[]; action?: (lot: Lot) =>
   );
 }
 
-/** Les places de l'offre : une plaque pleine par logement en gestion, une plaque « libre » par place restante. */
+/** Les places de l'offre : une pastille pleine par logement en gestion, une pastille « libre » par place restante. */
 export function Places({ lots, maximum }: { lots: Lot[]; maximum: number }) {
   const comptes = lots.filter((l) => !l.est_demo && (l.statut === "vacant" || l.statut === "loue"));
   return (

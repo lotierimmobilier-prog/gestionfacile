@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Places, Registre } from "@/components/logements";
-import { Etat, LienBouton, Partie } from "@/components/ui";
+import { Carte, Etat, LienBouton, Partie } from "@/components/ui";
 import { listeAFaire } from "@/lib/a-faire";
 import { peutGerer } from "@/lib/droits";
 import { joursEssaiRestants, offreConseillee } from "@/lib/offres";
@@ -27,11 +28,11 @@ export default async function TableauDeBord() {
   const conseil = c.plan.code === "gratuit" && offreConseillee(c.organisation.type, c.organisation.lots_annonces ?? 0) === "plus";
 
   return (
-    <div className="space-y-12">
-      <header className="flex flex-wrap items-end justify-between gap-6">
+    <div className="space-y-10">
+      <header className="flex flex-wrap items-end justify-between gap-6 px-1">
         <div className="max-w-xl">
-          <h1 className="text-5xl">Bonjour{c.prenom ? ` ${c.prenom}` : ""}.</h1>
-          <p className="mt-3 text-lg">
+          <h1 className="text-[44px]">Bonjour{c.prenom ? ` ${c.prenom}` : ""}.</h1>
+          <p className="mt-2 text-lg text-zinc">
             {enGestion.length === 0 ? "Aucun logement en gestion pour l'instant."
               : `${pluriel(enGestion.length, "logement")} en gestion, dont ${loues} loué${loues > 1 ? "s" : ""}.`}
             {joursEssai !== null && joursEssai > 7 && ` Votre essai court encore ${joursEssai} jours.`}
@@ -40,46 +41,44 @@ export default async function TableauDeBord() {
         {c.quota.maximum === null ? (
           <p className="text-zinc">Offre {c.plan.nom}. Sans limite de logements.</p>
         ) : (
-          <div>
+          <div className="flex items-center gap-4">
             <Places lots={lots} maximum={c.quota.maximum} />
-            <p className="mt-2 text-sm text-zinc">Offre {c.plan.nom} : {c.quota.utilises} sur {c.quota.maximum} logements utilisés.</p>
+            <p className="text-sm leading-snug text-zinc">Offre {c.plan.nom}<br />{c.quota.utilises} sur {c.quota.maximum} logements utilisés</p>
           </div>
         )}
       </header>
 
-      <Partie titre="À faire">
-        {taches.length === 0 ? (
-          <p className="py-4 text-zinc">Rien ne demande votre attention.</p>
-        ) : (
-          <ul>
-            {taches.map((t) => (
-              <li key={t.code} className="flex flex-col gap-3 border-b border-filet py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-                <div>
-                  <p className="flex flex-wrap items-center gap-x-3 text-[17px] font-semibold">
+      <div className="grid gap-8 lg:grid-cols-[1fr_1.15fr]">
+        <Partie titre="À faire">
+          {taches.length === 0 ? (
+            <p className="text-zinc">Rien ne demande votre attention.</p>
+          ) : (
+            <ul className="divide-y divide-filet">
+              {taches.map((t) => (
+                <li key={t.code} className="py-4 first:pt-0 last:pb-0">
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px] font-semibold">
                     {t.titre}
                     {t.ton !== "info" && <Etat ton={t.ton}>{t.ton === "bloquant" ? "Urgent" : "Bientôt"}</Etat>}
                   </p>
                   <p className="text-[15px] text-zinc">{t.detail}</p>
-                </div>
-                <LienBouton href={t.href} ton="contour" className="shrink-0">{t.action}</LienBouton>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Partie>
-
-      {lots.length > 0 && (
-        <Partie titre="Vos logements" action={<LienBouton href="/biens" ton="discret">Gérer les biens</LienBouton>}>
-          <Registre lots={lots} />
+                  <LienBouton href={t.href} ton="contour" className="mt-3 min-h-10! px-5! text-[15px]!">{t.action}</LienBouton>
+                </li>
+              ))}
+            </ul>
+          )}
         </Partie>
-      )}
+
+        <Partie titre="Vos logements" action={lots.length > 0 ? <LienBouton href="/biens" ton="discret">Gérer les biens</LienBouton> : undefined}>
+          {lots.length > 0 ? <Registre lots={lots} /> : <p className="text-zinc">Vos logements apparaîtront ici, avec leur statut.</p>}
+        </Partie>
+      </div>
 
       {conseil && (
-        <p className="max-w-2xl text-[15px] text-zinc">
+        <Carte className="text-[15px] text-zinc">
           Vous nous avez dit louer {c.organisation.lots_annonces} logements. L'offre gratuite en comprend {c.quota.maximum} :
           commencez avec ceux-là, l'offre Plus accueillera les suivants quand vous le voudrez.{" "}
-          <LienBouton href="/abonnement" ton="discret">Comparer les offres</LienBouton>
-        </p>
+          <Link href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Comparer les offres</Link>
+        </Carte>
       )}
     </div>
   );

@@ -5,7 +5,7 @@ import { NOM_PRODUIT } from "@/lib/produit";
 
 /** Logo du produit (fourni par l'éditeur). Si le nom a été changé, on l'écrit en toutes lettres. */
 export function LogoProduit({ hauteur = 34 }: { hauteur?: number }) {
-  if (NOM_PRODUIT !== "Quittancio") return <span className="etroit text-2xl text-email">{NOM_PRODUIT}</span>;
+  if (NOM_PRODUIT !== "Quittancio") return <span className="text-2xl font-bold text-encre">{NOM_PRODUIT}</span>;
   return <img src="/logo-quittancio.webp" alt="Quittancio.fr" width={1510} height={272} style={{ height: hauteur, width: "auto" }} />;
 }
 
@@ -19,5 +19,5 @@ export function LogoAgence({ marque, nom, hauteur = 40 }: { marque: Marque | nul
 export function styleDeMarque(marque: Marque | null): CSSProperties | undefined {
   if (!marque?.couleur || !couleurAcceptable(marque.couleur)) return undefined;
   const { base, fonce, pale } = declinaisons(marque.couleur);
-  return { "--color-email": base, "--color-email-fonce": fonce, "--color-email-pale": pale } as CSSProperties;
+  return { "--color-email": base, "--color-email-fonce": fonce, "--color-email-pale": pale, "--degrade-debut": fonce } as CSSProperties;
 }

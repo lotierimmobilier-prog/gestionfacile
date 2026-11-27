@@ -33,8 +33,8 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-5xl">Abonnement</h1>
-        <p className="mt-3 text-lg">
+        <h1 className="px-1 text-[44px]">Abonnement</h1>
+        <p className="mt-2 px-1 text-lg text-zinc">
           Vous êtes sur l'offre {c.plan.nom}
           {joursEssai !== null && joursEssai >= 0 && `, à l'essai encore ${joursEssai} jour${joursEssai > 1 ? "s" : ""}`}.
         </p>
@@ -46,16 +46,16 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
         </Message>
       )}
 
-      <div className="-mx-5 overflow-x-auto px-5">
+      <div className="overflow-x-auto rounded-(--radius-carte) bg-page p-5 sm:p-7">
         <table className="w-full min-w-[40rem] border-collapse text-[15px]">
           <caption className="sr-only">Barème des offres</caption>
           <thead>
             <tr className="align-bottom">
-              <th className="w-[40%] border-b-2 border-encre" />
+              <th className="w-[40%] border-b border-filet" />
               {plans.map((pl) => (
                 <th key={pl.code} scope="col"
-                  className={`border-b-2 border-encre px-3 pb-3 pt-4 text-center font-normal ${pl.code === c.plan.code ? "bg-email-pale" : ""}`}>
-                  <span className="etroit block text-2xl">{pl.nom}</span>
+                  className={`border-b border-filet px-3 pb-3 pt-4 text-center font-normal ${pl.code === c.plan.code ? "rounded-t-2xl bg-email-pale" : ""}`}>
+                  <span className="block text-2xl font-bold">{pl.nom}</span>
                   <span className="block text-sm text-zinc">{pl.edition === "pro" ? "Agences" : "Particuliers et SCI"}</span>
                   <span className="mt-2 block font-semibold">{prix(pl)}</span>
                   {pl.code === c.plan.code && <span className="mt-1 block text-sm font-semibold text-email">Votre offre</span>}
@@ -88,7 +88,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
-      <p className="text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>
+      <p className="px-1 text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>
     </div>
   );
 }

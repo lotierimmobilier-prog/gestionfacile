@@ -25,12 +25,12 @@ export default async function PageGuide({ params }: { params: Promise<{ slug: st
     <article className="max-w-3xl">
       <JsonLd donnees={donneesGuide(g)} />
       <JsonLd donnees={donneesFil([{ nom: "Accueil", chemin: "/" }, { nom: "Guides", chemin: "/guides" }, { nom: g.titre, chemin: `/guides/${g.slug}` }])} />
-      <nav aria-label="Fil d'Ariane" className="text-sm text-zinc">
-        <Link href="/guides" className="underline underline-offset-4 hover:text-email">Guides</Link>
+      <nav aria-label="Fil d'Ariane" className="text-[15px] font-semibold text-email">
+        <Link href="/guides" className="underline-offset-4 hover:underline">Guides</Link>
       </nav>
-      <h1 className="mt-4 text-5xl">{g.titre}</h1>
+      <h1 className="mt-4 text-[44px]">{g.titre}</h1>
       <p className="mt-2 text-sm text-zinc">Mis à jour le <time dateTime={g.misAJourLe}>{dateLongue(g.misAJourLe)}</time></p>
-      <p className="mt-6 border-y-2 border-encre py-5 text-lg font-medium">{g.resume}</p>
+      <p className="mt-6 rounded-(--radius-carte) bg-lave p-6 text-xl font-medium leading-normal">{g.resume}</p>
 
       {g.sections.map((s) => (
         <section key={s.titre} className="mt-10">
@@ -53,7 +53,7 @@ export default async function PageGuide({ params }: { params: Promise<{ slug: st
         <p className="mt-4 text-[15px] text-zinc">Ce guide informe ; il ne remplace pas un conseil juridique adapté à votre situation.</p>
       </section>
 
-      <section className="mt-12 border-t-2 border-encre pt-6">
+      <section className="mt-12 rounded-(--radius-carte) bg-lave p-7">
         <p className="text-lg">Quittancio applique ces règles pour vous, gratuitement jusqu'à 2 logements.</p>
         <LienBouton href="/inscription" className="mt-4">Créer mon compte gratuit</LienBouton>
       </section>

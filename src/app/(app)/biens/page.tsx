@@ -21,11 +21,11 @@ export default async function Biens() {
   const s = c.quota.utilises > 1 ? "s" : "";
 
   return (
-    <div className="space-y-12">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-10">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <h1 className="text-5xl">Biens</h1>
-          <p className="mt-3 text-lg">
+          <h1 className="text-[44px]">Biens</h1>
+          <p className="mt-2 text-lg text-zinc">
             {quota.illimite ? `${c.quota.utilises} logement${s} en gestion.`
               : `${c.quota.utilises} logement${s} sur les ${c.quota.maximum} de votre offre ${c.plan.nom}.`}
           </p>
@@ -33,9 +33,9 @@ export default async function Biens() {
         {exemple && gerer && <form action={supprimerExemple}><Bouton ton="contour">Supprimer l'exemple</Bouton></form>}
       </header>
 
-      <Partie titre="Registre des logements">
+      <Partie titre="Vos logements">
         {lots.length === 0 ? (
-          <div className="flex items-center gap-5 border-b border-filet py-6">
+          <div className="flex items-center gap-5">
             <Plaque libre />
             <p className="max-w-lg">
               <strong className="block">Aucun logement pour l'instant</strong>
@@ -47,10 +47,10 @@ export default async function Biens() {
             <form action={changerStatut} className="flex basis-full items-center gap-2 sm:basis-auto">
               <input type="hidden" name="id" value={lot.id} />
               <label className="sr-only" htmlFor={`statut-${lot.id}`}>Statut</label>
-              <select id={`statut-${lot.id}`} name="statut" defaultValue={lot.statut} className="min-h-9 rounded-[5px] border border-zinc bg-page px-2 text-sm">
+              <select id={`statut-${lot.id}`} name="statut" defaultValue={lot.statut} className="min-h-10 rounded-full border border-filet bg-page px-3 text-sm">
                 {Object.entries(STATUTS).map(([v, st]) => <option key={v} value={v}>{st.libelle}</option>)}
               </select>
-              <button className="text-sm font-semibold text-email underline underline-offset-4">Enregistrer</button>
+              <button className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Enregistrer</button>
             </form>
           )} />
         )}
@@ -59,7 +59,7 @@ export default async function Biens() {
       {gerer && (
         <Partie titre="Ajouter un logement" id="ajouter">
           {quota.atteint ? (
-            <div className="max-w-xl py-4">
+            <div className="max-w-xl">
               <p>
                 Votre offre {c.plan.nom} comprend {c.quota.maximum} logements et vous les utilisez tous.
                 Un logement vendu ou sorti de gestion libère une place.
@@ -67,7 +67,7 @@ export default async function Biens() {
               <LienBouton href="/abonnement?motif=limite" className="mt-4">Voir les offres</LienBouton>
             </div>
           ) : (
-            <Formulaire action={ajouterLot} envoyer="Ajouter ce logement" className="max-w-xl pt-5">
+            <Formulaire action={ajouterLot} envoyer="Ajouter ce logement" className="max-w-xl">
               <Champ libelle="Désignation" aide="Le nom que vous donnez à ce logement pour le reconnaître : « T2 rue des Lilas », « Garage n° 4 »… Il figurera sur vos documents.">
                 <input name="designation" required maxLength={120} placeholder="T2 rue des Lilas" className={classeSaisie} />
               </Champ>

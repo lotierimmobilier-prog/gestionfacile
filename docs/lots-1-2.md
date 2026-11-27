@@ -8,7 +8,7 @@ supabase/tests/        00_stub_supabase.sql · 01_outils.sql · 10_socle.sql · 
 dev/                   pile-locale.sh (Postgres Supabase, GoTrue, PostgREST, Kong) · kong.yml
 src/lib/               produit · argent · types · droits · offres · erreurs · a-faire · session
                        actions-compte · actions-biens · supabase/serveur · __tests__/regles.test.ts
-src/components/        ui (Bouton, Plaque, Partie, Champ avec aide, Etat, Message) · logements (Registre, Places) · formulaires · navigation
+src/components/        ui (Bouton, Carte, Partie, Plaque, Signature, Champ avec aide, Etat, Message) · logements (Registre, Places) · formulaires · navigation
 src/app/(public)/      accueil · connexion · inscription
 src/app/bienvenue/     accueil guidé en trois questions
 src/app/(app)/         tableau-de-bord · biens · abonnement · parametres
@@ -55,14 +55,19 @@ Erreurs métier : `GF010` déséquilibre, `GF011` écriture validée intouchable
 | Règles TypeScript | `npm test` | 24 : montants, rôles, quota, essai, erreurs, liste « À faire », contraste et mentions légales |
 | Bout en bout | `npm run test:e2e` | 4 parcours : particulier jusqu'au blocage du 3e lot, agence à l'essai, téléphone, accès refusé sans connexion |
 
-## Charte : la plaque et le registre
+## Charte « Signature »
 
-Deux objets du métier portent l'identité : la **plaque de numéro en émail bleu**, qui désigne chaque logement
-(le numéro est lu dans l'adresse), et la **ligne de registre** : les listes sont des lignes réglées, pas des cartes.
-Fond blanc, encre marine `#011331`, une seule couleur (le bleu du logo, `#0476c0`) ; rouge et vert réservés aux états.
-Une seule famille de caractères, l'Archivo : étroite et grasse pour les titres et les plaques, normale pour le texte.
-Les places de l'offre gratuite se voient : une plaque pleine par logement, une plaque « libre » par place restante.
-Les offres se comparent dans un barème (tableau), comme chez Signabail. Les jetons sont dans `src/app/globals.css`.
+Direction choisie par l'éditeur le 27/11/2026 parmi trois maquettes ; elle découle du logo.
+
+- Une seule famille de caractères, l'Outfit : ronde et géométrique comme les lettres du logo.
+- Deux couleurs du logo : le marine `#011331` (texte) et le bleu `#0476c0` (actions). Le bouton principal porte leur dégradé.
+- Boutons en pilule, cartes blanches très arrondies posées sur un fond bleu très pâle `#f3f8fc`.
+- Le trait de signature du logo souligne le titre d'ouverture et signe la quittance d'illustration, nulle part ailleurs.
+- Vert, rouge et ambre ne servent qu'aux états, en pastilles.
+- Chaque logement porte une pastille avec son numéro de voie ; les places de l'offre gratuite se voient (pastilles pleines ou « libre »).
+- Pour une agence, sa couleur remplace le bleu et le départ du dégradé.
+
+Les jetons sont dans `src/app/globals.css`, les composants dans `src/components/ui.tsx`.
 
 ## Nom et logo
 

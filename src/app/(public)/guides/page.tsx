@@ -13,11 +13,11 @@ export default function Guides() {
   return (
     <div className="max-w-3xl">
       <JsonLd donnees={donneesFil([{ nom: "Accueil", chemin: "/" }, { nom: "Guides", chemin: "/guides" }])} />
-      <h1 className="text-5xl">Guides du bailleur</h1>
-      <p className="mt-4 text-lg">Les règles du bail d'habitation, expliquées simplement. Chaque guide cite sa source officielle et la date à laquelle nous l'avons consultée.</p>
-      <ul className="mt-10 border-t-2 border-encre">
+      <h1 className="text-[44px]">Guides du bailleur</h1>
+      <p className="mt-3 text-lg text-zinc">Les règles du bail d'habitation, expliquées simplement. Chaque guide cite sa source officielle et la date à laquelle nous l'avons consultée.</p>
+      <ul className="mt-8 grid gap-4">
         {GUIDES.map((g) => (
-          <li key={g.slug} className="border-b border-filet py-5">
+          <li key={g.slug} className="rounded-(--radius-carte) bg-lave p-6">
             <h2 className="text-2xl"><Link href={`/guides/${g.slug}`} className="underline-offset-4 hover:text-email hover:underline">{g.titre}</Link></h2>
             <p className="mt-2 text-zinc">{g.description}</p>
             <p className="mt-1 text-sm text-zinc">Mis à jour le <time dateTime={g.misAJourLe}>{dateLongue(g.misAJourLe)}</time></p>

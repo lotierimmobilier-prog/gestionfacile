@@ -116,8 +116,8 @@ test("une agence démarre à l'essai, sans limite de lots, et ne voit pas les bi
   await expect(page.getByText("Personnalisation enregistrée.")).toBeVisible();
   await expect(page.getByRole("banner").getByRole("img", { name: "Agence de recette" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toContainText("Agence de recette, SAS. SIRET 123 456 789 00011.");
-  const couleur = await page.getByRole("button", { name: "Enregistrer la personnalisation" }).evaluate((b) => getComputedStyle(b).backgroundColor);
-  expect(couleur).toBe("rgb(122, 31, 61)");
+  const couleur = await page.getByRole("button", { name: "Enregistrer la personnalisation" }).evaluate((b) => getComputedStyle(b).backgroundImage);
+  expect(couleur).toContain("rgb(122, 31, 61)"); // le dégradé du bouton se termine sur la couleur de l'agence
   await page.goto("/biens");
   await capture(page, "11-agence-personnalisee");
 

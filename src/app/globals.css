@@ -1,54 +1,59 @@
 @import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/outfit";
 
-/* Charte — « la plaque et le registre ».
-   Le sujet : des logements à une adresse, et le registre où le bailleur tient
-   ses comptes. Deux objets du métier portent l'identité :
-     - la plaque de numéro en émail bleu, qui désigne chaque logement ;
-     - la ligne de registre : les listes sont des lignes réglées, pas des cartes.
-   Fond blanc, encre marine et bleu repris du logo (#011331, #0476c0) : une seule couleur. Le rouge du
-   tampon et le vert de l'acquit ne servent qu'aux états.
-   Une seule famille, l'Archivo : étroite et grasse pour les titres et les
-   plaques, à largeur normale pour le texte. */
+/* Charte « Signature », tirée du logo Quittancio.
+   - Une seule famille, l'Outfit : ronde et géométrique comme les lettres du logo.
+   - Deux couleurs du logo : le marine (texte) et le bleu (actions). Le bouton
+     principal reprend leur dégradé.
+   - Formes généreusement arrondies : boutons en pilule, cartes blanches posées
+     sur un fond bleu très pâle.
+   - Le trait de signature du logo souligne les titres d'ouverture, et lui seul.
+   Vert, rouge et ambre ne servent qu'aux états. */
 @theme {
   --color-page: #ffffff;
-  --color-zinc-pale: #f1f3f5;
-  --color-filet: #d5dae0;
-  --color-zinc: #5d6875;
+  --color-lave: #f3f8fc;
+  --color-zinc-pale: #eef3f8;
+  --color-filet: #e3eaf2;
+  --color-zinc: #556274;
   --color-encre: #011331;
   --color-email: #0476c0;
   --color-email-fonce: #035b95;
   --color-email-pale: #e6f1f9;
   --color-tampon: #b3261e;
   --color-tampon-pale: #fbeceb;
-  --color-acquit: #1b6e45;
-  --color-acquit-pale: #e7f3ec;
+  --color-acquit: #17804f;
+  --color-acquit-pale: #e6f4ec;
   --color-ambre: #8a5300;
   --color-ambre-pale: #fcf2df;
-  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-sans: "Outfit Variable", system-ui, sans-serif;
+  --radius-carte: 20px;
+}
+
+:root {
+  /* Départ du dégradé des boutons : le marine du logo ; la couleur d'une agence le remplace. */
+  --degrade-debut: #011331;
 }
 
 body {
   background: var(--color-page);
   color: var(--color-encre);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.5;
 }
 
-/* Titres : la lettre étroite des plaques de rue. */
 h1, h2, .etroit {
-  font-stretch: 75%;
   font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.1;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
 }
 
 .chiffres { font-variant-numeric: tabular-nums; }
+.degrade { background-image: linear-gradient(100deg, var(--degrade-debut), var(--color-email)); }
 
 ::selection { background: var(--color-email); color: #fff; }
 
 :focus-visible {
-  outline: 2px solid var(--color-email);
+  outline: 3px solid color-mix(in srgb, var(--color-email) 55%, white);
   outline-offset: 2px;
 }

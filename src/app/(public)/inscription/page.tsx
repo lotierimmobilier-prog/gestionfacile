@@ -11,9 +11,9 @@ export const metadata = {
 
 export default function Inscription() {
   return (
-    <div className="max-w-md">
-      <h1 className="text-5xl">Créer un compte</h1>
-      <p className="mt-3 text-lg">Trois minutes suffisent. Aucune carte bancaire n'est demandée.</p>
+    <div className="mx-auto max-w-md rounded-(--radius-carte) bg-lave p-7 sm:p-9">
+      <h1 className="text-4xl">Créer un compte</h1>
+      <p className="mt-2 text-zinc">Trois minutes suffisent. Aucune carte bancaire n'est demandée.</p>
       <Formulaire action={inscrire} envoyer="Créer mon compte" className="mt-8">
         <div className="grid gap-4 sm:grid-cols-2">
           <Champ libelle="Prénom"><input name="prenom" autoComplete="given-name" required className={classeSaisie} /></Champ>
@@ -26,7 +26,7 @@ export default function Inscription() {
           <input name="mot_de_passe" type="password" autoComplete="new-password" minLength={10} required className={classeSaisie} />
         </Champ>
       </Formulaire>
-      <p className="mt-6 text-[15px] text-zinc">Déjà inscrit ? <Link href="/connexion" className="font-semibold text-email underline underline-offset-4">Se connecter</Link></p>
+      <p className="mt-6 text-[15px] text-zinc">Déjà inscrit ? <Link href="/connexion" className="font-semibold text-email underline-offset-4 hover:underline">Se connecter</Link></p>
     </div>
   );
 }

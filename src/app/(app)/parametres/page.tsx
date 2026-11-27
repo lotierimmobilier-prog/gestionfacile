@@ -29,12 +29,12 @@ export default async function Parametres() {
   ];
 
   return (
-    <div className="space-y-12">
-      <h1 className="text-5xl">Paramètres</h1>
+    <div className="space-y-10">
+      <h1 className="px-1 text-[44px]">Paramètres</h1>
       <Partie titre="Votre compte">
         <dl>
           {fiche.map(([libelle, valeur]) => (
-            <div key={libelle} className="flex flex-wrap justify-between gap-x-6 border-b border-filet py-3">
+            <div key={libelle} className="flex flex-wrap justify-between gap-x-6 border-b border-filet py-3 first:pt-0 last:border-0 last:pb-0">
               <dt className="text-zinc">{libelle}</dt><dd className="font-semibold">{valeur}</dd>
             </div>
           ))}
@@ -42,16 +42,16 @@ export default async function Parametres() {
       </Partie>
       {personnalisable && proprietaire ? (
         <Partie titre="Personnalisation de l'agence">
-          <p className="max-w-2xl py-3 text-[15px] text-zinc">
+          <p className="max-w-2xl pb-5 text-[15px] text-zinc">
             Votre couleur et votre logo habillent votre espace. Vos informations légales figurent en pied de page ;
             elles seront reprises sur vos documents et dans les espaces de vos propriétaires et locataires.
           </p>
           <Formulaire action={enregistrerMarque} envoyer="Enregistrer la personnalisation" className="max-w-2xl space-y-8">
             <fieldset className="space-y-4">
-              <legend className="etroit text-xl">Identité visuelle</legend>
+              <legend className="text-xl font-bold">Identité visuelle</legend>
               <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
                 <Champ libelle="Couleur de l'agence" aide="Elle remplace le bleu sur les boutons, les liens et les plaques. Choisissez une teinte soutenue : le texte blanc doit rester lisible dessus.">
-                  <input name="couleur" type="color" defaultValue={m?.couleur ?? "#0476c0"} className="h-11 w-24 cursor-pointer rounded-[5px] border border-zinc bg-page p-1" />
+                  <input name="couleur" type="color" defaultValue={m?.couleur ?? "#0476c0"} className="h-12 w-24 cursor-pointer rounded-[14px] border border-filet bg-page p-1" />
                 </Champ>
                 <label className="flex items-center gap-2 pb-2.5 text-[15px]">
                   <input type="checkbox" name="couleur_origine" defaultChecked={!m?.couleur} className="h-4 w-4 accent-email" />
@@ -59,7 +59,7 @@ export default async function Parametres() {
                 </label>
               </div>
               <Champ libelle="Logo" aide="Image PNG, JPEG ou WebP de 200 Ko au plus, de préférence sur fond blanc ou transparent. Il remplace le logo en haut de votre espace.">
-                <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="block w-full text-[15px] file:mr-3 file:rounded-[5px] file:border file:border-encre file:bg-page file:px-3 file:py-2 file:font-semibold" />
+                <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="block w-full text-[15px] file:mr-3 file:rounded-full file:border-0 file:bg-email-pale file:px-4 file:py-2.5 file:font-semibold file:text-email" />
               </Champ>
               {m?.logo_base64 && (
                 <div className="flex flex-wrap items-center gap-4">
@@ -70,7 +70,7 @@ export default async function Parametres() {
             </fieldset>
 
             <fieldset className="space-y-4">
-              <legend className="etroit text-xl">Société</legend>
+              <legend className="text-xl font-bold">Société</legend>
               <Champ libelle="Raison sociale"><input name="raison_sociale" defaultValue={m?.raison_sociale ?? ""} className={classeSaisie} /></Champ>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Champ libelle="Forme juridique" aide="Par exemple SAS, SARL, EURL."><input name="forme_juridique" defaultValue={m?.forme_juridique ?? ""} className={classeSaisie} /></Champ>
@@ -89,7 +89,7 @@ export default async function Parametres() {
             </fieldset>
 
             <fieldset className="space-y-4">
-              <legend className="etroit text-xl">Carte professionnelle et garanties</legend>
+              <legend className="text-xl font-bold">Carte professionnelle et garanties</legend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Champ libelle="Numéro de carte professionnelle" aide="Votre carte portant la mention « Gestion immobilière »."><input name="carte_pro_numero" defaultValue={m?.carte_pro_numero ?? ""} className={classeSaisie} /></Champ>
                 <Champ libelle="Délivrée par" aide="La chambre de commerce et d'industrie qui a délivré la carte."><input name="carte_pro_delivree_par" defaultValue={m?.carte_pro_delivree_par ?? ""} className={classeSaisie} /></Champ>
@@ -105,7 +105,7 @@ export default async function Parametres() {
           </Formulaire>
         </Partie>
       ) : c.organisation.type !== "agence" ? (
-        <p className="max-w-2xl text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
+        <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
       <Partie titre="Équipe">
         <ul>
