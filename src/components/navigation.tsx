@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileText, KeyRound, Landmark, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
+import { Building2, CreditCard, FileText, KeyRound, Landmark, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
 
 const ENTREES = [
   { href: "/tableau-de-bord", libelle: "Accueil", Icone: LayoutDashboard },
@@ -19,6 +19,7 @@ const ENTREES_PRO = [
   { href: "/mandats", libelle: "Mandats", Icone: ScrollText },
   { href: "/crg", libelle: "CRG", Icone: FileText },
   { href: "/banque", libelle: "Banque", Icone: Landmark },
+  { href: "/assurances", libelle: "GLI", Icone: ShieldCheck },
 ];
 
 /** Menu principal : une icône et son libellé. En haut sur ordinateur, en bas d'écran sur téléphone. */
@@ -32,7 +33,7 @@ export function Navigation({ pro = false }: { pro?: boolean }) {
         const actif = chemin.startsWith(href);
         return (
           <Link key={href} href={href} aria-current={actif ? "page" : undefined}
-            className={`flex min-w-[4.4rem] flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium md:flex-none md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:py-2.5 md:text-[15px] ${
+            className={`flex min-w-[4.4rem] flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium md:flex-none md:flex-row md:gap-2 md:rounded-full md:px-3 md:py-2.5 md:text-[15px] ${
               actif ? "text-email md:bg-email-pale md:font-semibold" : "text-zinc hover:text-encre md:hover:bg-zinc-pale"}`}>
             <Icone className="h-5 w-5 md:h-[18px] md:w-[18px]" aria-hidden="true" />
             {libelle}

@@ -31,7 +31,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
               </form>
             </div>
           </div>
-          <div className="md:-mx-3.5 md:pb-3"><Navigation pro={plan.edition === "pro"} /></div>
+          <div className="md:-mx-3 md:pb-3"><Navigation pro={plan.edition === "pro"} /></div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-12 pt-8 md:px-8 md:pt-10">{children}</main>

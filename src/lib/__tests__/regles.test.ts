@@ -323,6 +323,11 @@ describe("compte rendu de gestion", () => {
     const c = composerCrg({ ...base, depensesCents: 900000, netCents: -775424, reversementCents: 0 });
     expect(c.lignes.at(-1)).toEqual(["Total : solde débiteur, reporté", "−7 754,24 €"]);
   });
+  it("cotisation GLI : une ligne de plus, seulement s'il y en a une", () => {
+    const c = composerCrg({ ...base, gliCents: 2150, netCents: 80426, reversementCents: 80426 });
+    expect(c.lignes.at(-2)).toEqual(["Garantie des loyers impayés", "−21,50 €"]);
+    expect(composerCrg(base).lignes).toHaveLength(5);
+  });
   it("taux à décimales écrit à la française", () => {
     expect(composerCrg({ ...base, tauxHonoraires: 5.5 }).lignes[1][0]).toBe("Honoraires de gestion (5,5 % HT)");
   });

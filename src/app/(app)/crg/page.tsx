@@ -67,7 +67,7 @@ export default async function ComptesRendus({ searchParams }: { searchParams: Pr
             <div className="mt-6 max-w-2xl space-y-5 border-t border-filet pt-6">
               <h3 className="text-xl font-semibold">{nom(mandat.proprietaires)}, {periodeLisible(debut!, fin!)}</h3>
               <dl className="chiffres grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5">
-                {lignesCrg({ encaisseCents: s.encaisse_cents, honorairesHtCents: s.honoraires_ht_cents, tvaCents: s.tva_cents, depensesCents: s.depenses_cents,
+                {lignesCrg({ encaisseCents: s.encaisse_cents, honorairesHtCents: s.honoraires_ht_cents, tvaCents: s.tva_cents, depensesCents: s.depenses_cents, gliCents: s.gli_cents,
                   netCents: s.net_cents, tauxHonoraires: s.taux_honoraires, tauxTva: s.taux_tva }).map(([libelle, montant], i, toutes) => (
                   <div key={libelle} className={`col-span-2 grid grid-cols-subgrid ${i === toutes.length - 1 ? "border-t border-filet pt-2 font-semibold" : ""}`}>
                     <dt className={i === toutes.length - 1 ? "" : "text-zinc"}>{libelle}</dt><dd className="text-right">{montant}</dd>

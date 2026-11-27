@@ -468,6 +468,25 @@ test("agence : mandat, dépôt de garantie hors honoraires, compte rendu de gest
   await page.goto("/loyers");
   await expect(page.getByText("Aucun retard.")).toBeVisible();
 
+  // GLI : contrat, adhésion d'une location, cotisation du mois (2,5 % de 860 € = 21,50 €), paiement à l'assureur.
+  await page.getByRole("link", { name: "GLI" }).click();
+  await page.getByLabel("Assureur").fill("Assureur Recette");
+  await page.getByLabel("Numéro du contrat").fill("GLI-2026-001");
+  await page.getByLabel("Taux de cotisation (%)").fill("2,5");
+  await page.getByRole("button", { name: "Enregistrer le contrat" }).click();
+  await expect(page.getByRole("heading", { name: "Assureur Recette, contrat GLI-2026-001" })).toBeVisible();
+  await page.getByLabel("Location à couvrir, contrat GLI-2026-001").selectOption({ label: "Martin, Appartement Dupont" });
+  await page.getByRole("button", { name: "Couvrir cette location" }).click();
+  await expect(page.getByText("21,50 € par mois")).toBeVisible();
+  await page.getByRole("button", { name: "Calculer la cotisation" }).click();
+  await expect(page.getByText("Cotisation à régler à l'assureur")).toBeVisible();
+  await capture(page, "28-gli-cotisation");
+  await page.getByRole("button", { name: "Établir la cotisation" }).click();
+  await expect(page.getByText("À payer")).toBeVisible();
+  await page.getByRole("button", { name: "Marquer payée" }).click();
+  await expect(page.getByText("Payée", { exact: true })).toBeVisible();
+  await capture(page, "29-gli");
+
   // Un compte particulier n'a ni mandats ni CRG.
   await page.context().clearCookies();
   await inscrire(page, "Jean", `jean-${unique}@exemple.test`);

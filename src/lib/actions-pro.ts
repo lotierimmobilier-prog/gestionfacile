@@ -63,3 +63,53 @@ export async function encaisserDepot(_: Retour, f: FormData): Promise<Retour> {
   revalidatePath("/", "layout");
   return { info: "Dépôt de garantie enregistré." };
 }
+
+export async function creerContratGli(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  if (!texte(f, "assureur") || !texte(f, "numero")) return { erreur: "Indiquez l'assureur et le numéro du contrat." };
+  const tauxGli = Number(texte(f, "taux").replace(",", "."));
+  if (!(tauxGli > 0 && tauxGli <= 10)) return { erreur: "Le taux de cotisation se situe entre 0 et 10 %. Exemple : 2,5." };
+  if (!DATE.test(texte(f, "date_debut"))) return { erreur: "Indiquez la date d'effet du contrat." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("creer_contrat_gli", { p_org: organisation.id, p_assureur: texte(f, "assureur"), p_numero: texte(f, "numero"), p_taux: tauxGli, p_date_debut: texte(f, "date_debut") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Contrat enregistré." };
+}
+
+export async function adhererGli(_: Retour, f: FormData): Promise<Retour> {
+  if (!texte(f, "bail")) return { erreur: "Choisissez la location à couvrir." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("adherer_gli", { p_bail: texte(f, "bail"), p_contrat: texte(f, "contrat"), p_date: texte(f, "date") || aujourdhuiParis() });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Location couverte." };
+}
+
+export async function resilierGli(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("resilier_gli", { p_bail: texte(f, "bail"), p_date: aujourdhuiParis() });
+  revalidatePath("/", "layout");
+}
+
+export async function validerCotisationGli(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("valider_cotisation_gli", { p_contrat: texte(f, "contrat"), p_mois: texte(f, "mois") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect("/assurances");
+}
+
+export async function payerCotisationGli(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("payer_cotisation_gli", { p_cotisation: texte(f, "cotisation"), p_date: texte(f, "date") || aujourdhuiParis() });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Cotisation payée." };
+}
+
+export async function annulerCotisationGli(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_cotisation_gli", { p_cotisation: texte(f, "cotisation") });
+  revalidatePath("/", "layout");
+}

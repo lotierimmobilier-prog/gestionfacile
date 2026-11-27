@@ -198,3 +198,17 @@ Migration `20261127000008_sepa.sql`, vérifications dans `supabase/tests/80_sepa
 
 Les fichiers n'ont pas été validés contre le schéma officiel ni testés auprès d'une banque : à faire avec votre banque avant toute utilisation réelle.
 La transmission directe (EBICS) et l'import des relevés (CAMT) restent à faire.
+
+## Édition Pro : garantie des loyers impayés (GLI)
+
+Écran `/assurances` : contrat (assureur, numéro, taux), locations couvertes, cotisation du mois, cotisations établies et leur paiement.
+Migration `20261127000009_gli.sql`, vérifications dans `supabase/tests/90_gli.sql` (27).
+
+| Règle | Détail |
+|---|---|
+| Cotisation | Taux du contrat × loyer charges comprises appelé dans le mois, pour chaque bail couvert à la fin du mois |
+| Une par mois | Une cotisation par contrat et par mois ; elle s'annule tant qu'elle n'est pas payée |
+| Comptabilité | Établie : 404 propriétaire (logement sous mandat) ou 616 (logement de l'agence) → 401 assureur. Payée : 401 → 5121 ou 512, chacun pour sa part |
+| Compte rendu de gestion | La cotisation d'un logement sous mandat vient en déduction du net reversé au propriétaire |
+
+Restent à faire : la déclaration et le suivi des sinistres, le bordereau destiné à l'assureur, le virement SEPA de la cotisation.

@@ -19,7 +19,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const document = composerCrg({
     numero: crg.numero, mandatNumero: crg.mandats.numero, proprietaire, periodeDebut: crg.periode_debut, periodeFin: crg.periode_fin, faitLe: aujourdhuiParis(),
     encaisseCents: crg.encaisse_cents, depotsGarantieCents: crg.depots_garantie_cents, honorairesHtCents: crg.honoraires_ht_cents, tvaCents: crg.tva_cents,
-    depensesCents: crg.depenses_cents, netCents: crg.net_cents, reversementCents: crg.reversement_cents,
+    depensesCents: crg.depenses_cents, gliCents: crg.gli_cents, netCents: crg.net_cents, reversementCents: crg.reversement_cents,
     tauxHonoraires: Number(crg.detail.taux_honoraires), tauxTva: Number(crg.detail.taux_tva), encaissements: crg.detail.encaissements, depenses: crg.detail.depenses,
   });
   const pdf = await documentEnPdf(document, agence, proprietaire, adresseDe(p), c.marque?.couleur);

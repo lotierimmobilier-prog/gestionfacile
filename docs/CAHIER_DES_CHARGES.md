@@ -107,9 +107,9 @@ fiscalité · exports.
 | 7 | Rapports et fiscalité, exports | À faire |
 | 8 | Abonnement Stripe, essai | À faire |
 | 9 | Pro : mandats, honoraires, CRG, reversements | **Livré en partie** : restent le quittancement en masse, les acomptes, les honoraires par lot, l'envoi du CRG au propriétaire |
-| 10 | Banque : DSP2, CAMT.054, SEPA, rapprochement, pointe de trésorerie, double validation | À faire |
+| 10 | Banque : SEPA (prélèvements et virements XML) | **Livré en partie** : restent DSP2, CAMT, EBICS, rapprochement, pointe de trésorerie, double validation |
 | 11 | Pro : fournisseurs, pile de factures, doublons, blocage si débiteur | À faire |
-| 12 | Pro : assurances pour compte, répartition d'immeuble, contentieux, FEC | À faire |
+| 12 | Pro : GLI pour compte (contrat, adhésions, cotisation mensuelle, paiement) | **Livré en partie** : restent sinistres, PNO, vacance locative, répartition d'immeuble, contentieux, FEC |
 | 13 | Espace propriétaire, publipostage, recommandé électronique, facturation électronique | À faire |
 | 14 | Reprise de données (ancien logiciel d'agence, CSV), passerelle « confier ma gestion » | À faire |
 

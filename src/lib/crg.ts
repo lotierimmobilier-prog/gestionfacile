@@ -11,24 +11,26 @@ export type DetailCrg = {
 export type Crg = {
   id: string; mandat_id: string; numero: number; periode_debut: string; periode_fin: string;
   encaisse_cents: number; depots_garantie_cents: number; honoraires_ht_cents: number; tva_cents: number;
-  depenses_cents: number; net_cents: number; reversement_cents: number; statut: "valide" | "annule";
+  depenses_cents: number; gli_cents: number; net_cents: number; reversement_cents: number; statut: "valide" | "annule";
   detail: DetailCrg & { taux_honoraires: number; taux_tva: number };
 };
 export type SimulationCrg = DetailCrg & {
   encaisse_cents: number; depots_garantie_cents: number; honoraires_ht_cents: number; tva_cents: number;
-  depenses_cents: number; net_cents: number; reversement_cents: number; taux_honoraires: number; taux_tva: number;
+  depenses_cents: number; gli_cents: number; net_cents: number; reversement_cents: number; taux_honoraires: number; taux_tva: number;
 };
 
 export const taux = (t: number) => String(Number(t)).replace(".", ",");
 
 /** Les lignes chiffrées du compte rendu, communes à l'écran et au PDF. */
 export function lignesCrg(c: { encaisseCents: number; honorairesHtCents: number; tvaCents: number; depensesCents: number; netCents: number;
-  tauxHonoraires: number; tauxTva: number }): [string, string][] {
+  tauxHonoraires: number; tauxTva: number; gliCents?: number }): [string, string][] {
+  const gli: [string, string][] = c.gliCents ? [["Garantie des loyers impayés", euros(-c.gliCents)]] : [];
   return [
     ["Loyers et charges encaissés", euros(c.encaisseCents)],
     [`Honoraires de gestion (${taux(c.tauxHonoraires)} % HT)`, euros(-c.honorairesHtCents)],
     [`TVA sur honoraires (${taux(c.tauxTva)} %)`, euros(-c.tvaCents)],
     ["Dépenses payées pour votre compte", euros(-c.depensesCents)],
+    ...gli,
     c.netCents >= 0 ? ["Total à vous reverser", euros(c.netCents)] : ["Total : solde débiteur, reporté", euros(c.netCents)],
   ];
 }
@@ -36,7 +38,7 @@ export function lignesCrg(c: { encaisseCents: number; honorairesHtCents: number;
 export function composerCrg(c: DetailCrg & {
   numero: number; mandatNumero: number; proprietaire: string; periodeDebut: string; periodeFin: string; faitLe: string;
   encaisseCents: number; depotsGarantieCents: number; honorairesHtCents: number; tvaCents: number; depensesCents: number;
-  netCents: number; reversementCents: number; tauxHonoraires: number; tauxTva: number;
+  netCents: number; reversementCents: number; tauxHonoraires: number; tauxTva: number; gliCents?: number;
 }): Courrier {
   const periode = periodeLisible(c.periodeDebut, c.periodeFin);
   const paragraphes = [
