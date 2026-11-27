@@ -1,0 +1,39 @@
+// Le tableau de bord dit quoi faire : liste priorisée, une action par ligne.
+// Les lots suivants y ajouteront loyers en retard, révisions, régularisations…
+import { etatQuota } from "./offres";
+import type { Quota } from "./types";
+
+export type Tache = { code: string; titre: string; detail: string; action: string; href: string; ton: "info" | "alerte" | "bloquant" };
+
+export type EtatCompte = {
+  lotsReels: number; lotsExemple: number; quota: Quota;
+  joursEssai: number | null; peutGerer: boolean;
+};
+
+export function listeAFaire(etat: EtatCompte): Tache[] {
+  if (!etat.peutGerer) return [];
+  const taches: Tache[] = [];
+  if (etat.joursEssai !== null && etat.joursEssai < 0) {
+    taches.push({ code: "essai_termine", ton: "bloquant", titre: "Votre période d'essai est terminée",
+      detail: "Vos données restent consultables. Choisissez une offre pour continuer à les modifier.",
+      action: "Voir les offres", href: "/abonnement" });
+  } else if (etat.joursEssai !== null && etat.joursEssai <= 7) {
+    taches.push({ code: "essai_fin_proche", ton: "alerte",
+      titre: etat.joursEssai === 0 ? "Votre essai se termine aujourd'hui" : `Votre essai se termine dans ${etat.joursEssai} jour${etat.joursEssai > 1 ? "s" : ""}`,
+      detail: "Choisissez votre offre pour ne rien interrompre.", action: "Voir les offres", href: "/abonnement" });
+  }
+  if (etat.lotsReels === 0) {
+    taches.push({ code: "premier_lot", ton: "info", titre: "Ajoutez votre premier logement",
+      detail: "Une désignation et une adresse suffisent pour commencer.", action: "Ajouter un logement", href: "/biens#ajouter" });
+  }
+  if (etat.lotsExemple > 0) {
+    taches.push({ code: "exemple", ton: "info", titre: "Des données d'exemple sont chargées",
+      detail: "Elles ne comptent pas dans votre offre. Supprimez-les quand vous n'en avez plus besoin.",
+      action: "Voir mes biens", href: "/biens" });
+  }
+  if (etat.lotsReels > 0 && etatQuota(etat.quota).atteint) {
+    taches.push({ code: "limite", ton: "info", titre: "Vous utilisez tous les lots de votre offre",
+      detail: "Pour ajouter un logement, passez à l'offre supérieure.", action: "Voir les offres", href: "/abonnement" });
+  }
+  return taches;
+}

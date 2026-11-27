@@ -1,0 +1,10 @@
+# Passerelle de la pile locale : une seule adresse (port 54321) devant
+# l'authentification et l'API, comme chez Supabase.
+_format_version: "2.1"
+services:
+  - name: auth
+    url: http://gf-auth:9999/
+    routes: [{ name: auth, paths: ["/auth/v1/"], strip_path: true }]
+  - name: rest
+    url: http://gf-rest:3000/
+    routes: [{ name: rest, paths: ["/rest/v1/"], strip_path: true }]

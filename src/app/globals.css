@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque";
+
+/* Charte : même famille que Signabail et Constatio (papier clair, encre sombre,
+   titres en Bricolage Grotesque, texte en Inter, vouvoiement), avec sa propre
+   couleur de marque. Une seule couleur d'accent ; l'or n'habille que les filets. */
+@theme {
+  --color-fond: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-creux: #eceae3;
+  --color-encre: #18222d;
+  --color-discret: #5a6572;
+  --color-trait: #dad7ce;
+  --color-marque: #1e3a5f;
+  --color-marque-fonce: #152a45;
+  --color-marque-pale: #e8eef5;
+  --color-or: #a89064;
+  --color-ok: #1d6b3f;
+  --color-ok-pale: #e8f4ec;
+  --color-alerte: #8a5300;
+  --color-alerte-pale: #fdf3e1;
+  --color-bloquant: #a11d21;
+  --color-bloquant-pale: #fbecec;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-titre: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-fond);
+  color: var(--color-encre);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-titre);
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-or);
+  outline-offset: 2px;
+  border-radius: 6px;
+}

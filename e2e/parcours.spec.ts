@@ -1,0 +1,116 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Parcours du lot 1 : inscription, accueil guidé, données d'exemple, limite de
+// lots de l'offre gratuite, cloisonnement entre comptes. Les captures servent de
+// démonstration des écrans (docs/captures/lot-1).
+const CAPTURES = "docs/captures/lot-1";
+const unique = Date.now();
+const capture = (page: Page, nom: string) => page.screenshot({ path: `${CAPTURES}/${nom}.png`, fullPage: true });
+
+async function inscrire(page: Page, prenom: string, email: string) {
+  await page.goto("/inscription");
+  await page.getByLabel("Prénom").fill(prenom);
+  await page.getByLabel("Nom", { exact: true }).fill("Recette");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill("phrase de passe de recette");
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/bienvenue/);
+}
+
+async function ajouterLogement(page: Page, designation: string) {
+  await page.goto("/biens");
+  await page.getByLabel("Désignation").fill(designation);
+  await page.getByLabel("Adresse", { exact: true }).fill("3 rue de la Paix");
+  await page.getByLabel("Code postal").fill("69001");
+  await page.getByLabel("Ville").fill("Lyon");
+  await page.getByRole("button", { name: "Ajouter ce logement" }).click();
+  await expect(page.getByRole("heading", { name: designation })).toBeVisible();
+}
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+test("un particulier s'inscrit, découvre l'exemple, puis bute sur le 3e lot", async ({ page }) => {
+  await page.goto("/");
+  await capture(page, "01-accueil-public");
+  await page.goto("/inscription");
+  await capture(page, "02-inscription");
+
+  await inscrire(page, "Alice", `alice-${unique}@exemple.test`);
+  await page.getByLabel("3. Combien de logements louez-vous ?").fill("3");
+  await capture(page, "03-bienvenue");
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+
+  await expect(page).toHaveURL(/\/tableau-de-bord/);
+  await expect(page.getByRole("heading", { name: "Bonjour Alice" })).toBeVisible();
+  await expect(page.getByText("Ajoutez votre premier logement")).toBeVisible();
+  await expect(page.getByText("Des données d'exemple sont chargées")).toBeVisible();
+  await expect(page.getByText("0 sur 2")).toBeVisible();
+  await capture(page, "04-tableau-de-bord");
+
+  await page.goto("/biens");
+  await expect(page.getByText("Exemple — Appartement T2")).toBeVisible();
+  await capture(page, "05-biens-exemple");
+
+  await ajouterLogement(page, "T2 rue des Lilas");
+  await ajouterLogement(page, "Studio Croix-Rousse");
+  await expect(page.getByText("2 logements sur les 2 de votre offre Gratuit")).toBeVisible();
+  // La limite est atteinte : le formulaire laisse place à l'incitation.
+  await expect(page.getByRole("button", { name: "Ajouter ce logement" })).toHaveCount(0);
+  await capture(page, "06-biens-limite-atteinte");
+
+  await page.getByRole("link", { name: "Voir les offres" }).click();
+  await expect(page).toHaveURL(/\/abonnement\?motif=limite/);
+  await expect(page.getByText("Pour en ajouter, passez à l'offre supérieure")).toBeVisible();
+  await capture(page, "07-abonnement");
+
+  // Un logement vendu libère une place.
+  await page.goto("/biens");
+  const carte = page.getByRole("listitem").filter({ hasText: "Studio Croix-Rousse" });
+  await carte.getByLabel("Statut").selectOption("vendu");
+  await carte.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("1 logement sur les 2 de votre offre Gratuit")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajouter ce logement" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Supprimer l'exemple" }).click();
+  await expect(page.getByText("Exemple — Appartement T2")).toHaveCount(0);
+
+  await page.goto("/parametres");
+  await expect(page.getByText("Alice Recette (vous)")).toBeVisible();
+  await capture(page, "08-parametres");
+});
+
+test("une agence démarre à l'essai, sans limite de lots, et ne voit pas les biens d'un autre compte", async ({ page }) => {
+  await inscrire(page, "Chloé", `chloe-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence de recette");
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+
+  await expect(page.getByText("Votre essai court encore 30 jours")).toBeVisible();
+  await expect(page.getByText("Sans limite")).toBeVisible();
+  await page.goto("/biens");
+  await expect(page.getByText("Aucun logement pour l'instant")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "T2 rue des Lilas" })).toHaveCount(0);
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await capture(page, "09-agence-biens-vide");
+  for (const nom of ["Lot 1", "Lot 2", "Lot 3"]) await ajouterLogement(page, nom);
+  await expect(page.getByText("3 logements en gestion")).toBeVisible();
+});
+
+test("sur téléphone : le menu passe en bas et le tableau de bord reste lisible", async ({ browser }) => {
+  const contexte = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" });
+  const page = await contexte.newPage();
+  await inscrire(page, "Bruno", `bruno-${unique}@exemple.test`);
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Biens", exact: true })).toBeVisible();
+  const deborde = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(deborde).toBe(false);
+  await capture(page, "10-telephone-tableau-de-bord");
+  await contexte.close();
+});
+
+test("une page de gestion renvoie un visiteur non connecté vers la connexion", async ({ page }) => {
+  await page.goto("/biens");
+  await expect(page).toHaveURL(/\/connexion/);
+});
