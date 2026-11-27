@@ -59,15 +59,17 @@ Erreurs métier : `GF010` déséquilibre, `GF011` écriture validée intouchable
 
 Deux objets du métier portent l'identité : la **plaque de numéro en émail bleu**, qui désigne chaque logement
 (le numéro est lu dans l'adresse), et la **ligne de registre** : les listes sont des lignes réglées, pas des cartes.
-Fond blanc, encre bleu nuit, une seule couleur (bleu émail `#1B3F94`) ; rouge et vert réservés aux états.
+Fond blanc, encre marine `#011331`, une seule couleur (le bleu du logo, `#0476c0`) ; rouge et vert réservés aux états.
 Une seule famille de caractères, l'Archivo : étroite et grasse pour les titres et les plaques, normale pour le texte.
 Les places de l'offre gratuite se voient : une plaque pleine par logement, une plaque « libre » par place restante.
 Les offres se comparent dans un barème (tableau), comme chez Signabail. Les jetons sont dans `src/app/globals.css`.
 
 ## Nom et logo
 
-Le produit s'appelle **Quittancio**. Le logo reprend la plaque : un « Q » sur plaque d'émail, suivi de « uittancio ».
-Fichiers : `public/logo-quittancio.svg`, `public/logo-quittancio-blanc.svg` (fonds sombres), `src/app/icon.svg` (icône du site).
+Le produit s'appelle **Quittancio**. Le logo est celui fourni par l'éditeur le 27/11/2026.
+Fichiers : `public/logo-quittancio.webp` (le mot seul, pour les en-têtes), `public/logo-quittancio-complet.webp`
+(avec la devise et la signature), `src/app/icon.png` (le Q seul, icône du site).
+L'encre marine `#011331` et le bleu `#0476c0` de l'interface sont repris du logo.
 
 ## Personnalisation des agences
 

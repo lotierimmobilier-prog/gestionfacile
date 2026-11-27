@@ -1,12 +1,12 @@
-/* eslint-disable @next/next/no-img-element -- logos en SVG local ou en données : next/image n'apporte rien ici. */
+/* eslint-disable @next/next/no-img-element -- logos servis tels quels ou en données : next/image n'apporte rien ici. */
 import type { CSSProperties } from "react";
 import { couleurAcceptable, declinaisons, type Marque } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
 
-/** Logo du produit : la plaque « Q » suivie de « uittancio ». Si le nom a été changé, on l'écrit en toutes lettres. */
-export function LogoProduit({ hauteur = 32 }: { hauteur?: number }) {
+/** Logo du produit (fourni par l'éditeur). Si le nom a été changé, on l'écrit en toutes lettres. */
+export function LogoProduit({ hauteur = 34 }: { hauteur?: number }) {
   if (NOM_PRODUIT !== "Quittancio") return <span className="etroit text-2xl text-email">{NOM_PRODUIT}</span>;
-  return <img src="/logo-quittancio.svg" alt="Quittancio" height={hauteur} style={{ height: hauteur, width: "auto" }} />;
+  return <img src="/logo-quittancio.webp" alt="Quittancio.fr" width={1510} height={272} style={{ height: hauteur, width: "auto" }} />;
 }
 
 /** Logo déposé par l'agence, s'il existe. */

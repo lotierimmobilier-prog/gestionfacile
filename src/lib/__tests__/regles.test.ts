@@ -117,6 +117,7 @@ describe("marque de l'agence", () => {
     expect(contrasteSurBlanc("#000000")).toBeCloseTo(21, 1);
     expect(contrasteSurBlanc("#ffffff")).toBeCloseTo(1, 1);
     expect(contrasteSurBlanc("#1b3f94")).toBeGreaterThan(4.5);
+    expect(contrasteSurBlanc("#0476c0")).toBeGreaterThan(4.5); // le bleu du logo, couleur par défaut
   });
   it("accepte une couleur lisible, refuse une couleur trop claire ou mal écrite", () => {
     expect(couleurAcceptable("#1b3f94")).toBe(true);

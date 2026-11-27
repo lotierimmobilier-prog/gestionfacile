@@ -6,7 +6,7 @@
    ses comptes. Deux objets du métier portent l'identité :
      - la plaque de numéro en émail bleu, qui désigne chaque logement ;
      - la ligne de registre : les listes sont des lignes réglées, pas des cartes.
-   Fond blanc, encre bleu nuit, une seule couleur (le bleu émail). Le rouge du
+   Fond blanc, encre marine et bleu repris du logo (#011331, #0476c0) : une seule couleur. Le rouge du
    tampon et le vert de l'acquit ne servent qu'aux états.
    Une seule famille, l'Archivo : étroite et grasse pour les titres et les
    plaques, à largeur normale pour le texte. */
@@ -15,10 +15,10 @@
   --color-zinc-pale: #f1f3f5;
   --color-filet: #d5dae0;
   --color-zinc: #5d6875;
-  --color-encre: #1a2233;
-  --color-email: #1b3f94;
-  --color-email-fonce: #142f70;
-  --color-email-pale: #e9eef8;
+  --color-encre: #011331;
+  --color-email: #0476c0;
+  --color-email-fonce: #035b95;
+  --color-email-pale: #e6f1f9;
   --color-tampon: #b3261e;
   --color-tampon-pale: #fbeceb;
   --color-acquit: #1b6e45;

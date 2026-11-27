@@ -51,7 +51,7 @@ export default async function Parametres() {
               <legend className="etroit text-xl">Identité visuelle</legend>
               <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
                 <Champ libelle="Couleur de l'agence" aide="Elle remplace le bleu sur les boutons, les liens et les plaques. Choisissez une teinte soutenue : le texte blanc doit rester lisible dessus.">
-                  <input name="couleur" type="color" defaultValue={m?.couleur ?? "#1b3f94"} className="h-11 w-24 cursor-pointer rounded-[5px] border border-zinc bg-page p-1" />
+                  <input name="couleur" type="color" defaultValue={m?.couleur ?? "#0476c0"} className="h-11 w-24 cursor-pointer rounded-[5px] border border-zinc bg-page p-1" />
                 </Champ>
                 <label className="flex items-center gap-2 pb-2.5 text-[15px]">
                   <input type="checkbox" name="couleur_origine" defaultChecked={!m?.couleur} className="h-4 w-4 accent-email" />
