@@ -4,6 +4,7 @@ import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
 import { BlocDepart } from "@/components/depart";
+import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, revoquerAccesLocataire } from "@/lib/actions-locations";
@@ -48,8 +49,14 @@ export default async function FicheLocation({ params, searchParams }: {
   const { data: espaceOuvert } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "espace_locataire" });
   const { data: acces } = await supabase.from("acces_locataires_visibles").select("created_at").eq("bail_id", id).maybeSingle();
   const relanceDue = due as RelanceDue | null;
+  const { data: traces } = await supabase.from("envois_emails").select("id, objet, destinataire, statut, created_at").eq("bail_id", id).order("created_at", { ascending: false }).limit(5);
+  const envois = (traces ?? []) as { id: string; objet: string; destinataire: string; statut: "envoye" | "echec"; created_at: string }[];
   const relances = (rel ?? []) as Relance[];
   const echeances = (e ?? []) as EcheanceEtat[];
+  const documentsEnvoyables = [
+    ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
+    ...relances.map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
+  ];
   const paiements = (p ?? []) as Paiement[];
   const du = echeances.filter((x) => x.en_retard || (x.statut !== "paye" && x.date_echeance <= aujourdhuiParis())).reduce((s, x) => s + x.reste_cents, 0);
   const gerer = peutGerer(c.role);
@@ -228,6 +235,35 @@ export default async function FicheLocation({ params, searchParams }: {
             <BlocRegularisation bail={location} debut={requete.regul_debut} fin={requete.regul_fin} gerer={gerer} />
           </Partie>
         </div>
+      )}
+
+      {!location.est_demo && (documentsEnvoyables.length > 0 || envois.length > 0) && (
+        <Partie titre="Envoyer par e-mail" id="envoi">
+          {gerer && documentsEnvoyables.length > 0 && (
+            <Formulaire action={envoyerDocument} envoyer="Envoyer au locataire" className="max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <p className="text-[15px] text-zinc">Le document part en pièce jointe, à votre nom. Si le locataire répond, sa réponse arrive dans votre messagerie.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Champ libelle="Document à envoyer">
+                  <select name="document" required className={classeSaisie}>
+                    {documentsEnvoyables.map((d) => <option key={d.valeur} value={d.valeur}>{d.libelle}</option>)}
+                  </select>
+                </Champ>
+                <Champ libelle="Adresse e-mail du locataire"><input name="destinataire" type="email" required defaultValue={location.locataires.find((l) => l.email)?.email ?? ""} className={classeSaisie} /></Champ>
+              </div>
+            </Formulaire>
+          )}
+          {envois.length > 0 && (
+            <ul className={`divide-y divide-filet text-[15px] ${gerer && documentsEnvoyables.length > 0 ? "mt-6 border-t border-filet pt-4" : ""}`}>
+              {envois.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                  <p className="min-w-0 flex-1 basis-56"><span className="font-semibold">{e.objet}</span>, à {e.destinataire}, le {dateLongue(e.created_at.slice(0, 10))}</p>
+                  <Etat ton={e.statut === "envoye" ? "ok" : "bloquant"}>{e.statut === "envoye" ? "Envoyé" : "Non parti"}</Etat>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Partie>
       )}
 
       {!location.est_demo && (

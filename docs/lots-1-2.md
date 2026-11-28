@@ -300,3 +300,23 @@ dépôts de garantie exclus. Les dépenses sans logement sont montrées à part 
 
 À VALIDER PAR UN FISCALISTE : seuils, abattements et numéros de ligne repris de mémoire ; règle de rattachement d'un
 logement au meublé (type du bail en cours dans l'année) ; traitement des régularisations de charges.
+
+## Envoi des documents par e-mail
+
+Migration `20261127000015_envois_emails.sql`, vérifications `supabase/tests/99_envois_emails.sql` (14).
+
+Sur la fiche d'une location, le bloc « Envoyer par e-mail » fait partir une quittance, un reçu ou une lettre de relance
+en pièce jointe PDF. Le message part de la boîte du produit, au nom du bailleur (« Nom via Quittancio ») ; l'adresse de
+réponse est celle du bailleur. Chaque tentative, réussie ou non, laisse une trace (`envois_emails`) qui ne se modifie
+ni ne se supprime ; les cinq dernières s'affichent sur la fiche.
+
+**Réglage** (variables d'environnement, jamais dans le dépôt) : `SMTP_UTILISATEUR` (l'adresse de la boîte),
+`SMTP_MOT_DE_PASSE`, et au besoin `SMTP_HOTE` (défaut `smtp.hostinger.com`), `SMTP_PORT` (défaut 465, connexion
+chiffrée) et `COURRIEL_EXPEDITEUR`. Sans ce réglage, l'envoi est refusé avec un message clair. En développement,
+`COURRIELS_DOSSIER` dépose les messages dans un dossier au lieu de les envoyer : c'est ce que vérifient les parcours.
+
+**À faire à la mise en ligne** : régler SPF, DKIM et DMARC du domaine chez Hostinger, sans quoi les messages finissent
+en indésirables ; brancher aussi les e-mails de connexion de Supabase (confirmation, mot de passe oublié) sur ce SMTP.
+
+Restent : envois automatiques (offre Plus), envoi du décompte de sortie, de la lettre de révision et du lien de l'espace
+locataire.

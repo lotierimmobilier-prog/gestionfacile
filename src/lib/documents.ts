@@ -1,0 +1,51 @@
+import "server-only";
+import { adresseDe } from "@/components/logements";
+import { aujourdhuiParis } from "./dates";
+import { lireLocation, nomLocataires } from "./locations";
+import { composerQuittance } from "./quittance";
+import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
+import { composerRelance, type Relance } from "./relances";
+import { contexte } from "./session";
+import { supabaseServeur } from "./supabase/serveur";
+import type { EcheanceEtat } from "./types";
+
+// Fabrique des documents PDF d'une location, commune au téléchargement et à l'envoi par e-mail.
+// Les règles d'accès de la base s'appliquent : un document d'un autre compte est introuvable.
+async function cadre(bailId: string) {
+  const c = await contexte();
+  const supabase = await supabaseServeur();
+  const location = await lireLocation(bailId);
+  if (!location) return null;
+  const { data: org } = await supabase.from("organisations").select("nom, adresse, code_postal, ville").eq("id", c.organisation.id).maybeSingle();
+  const bailleur = { nom: c.marque?.raison_sociale || org?.nom || c.organisation.nom, adresse: adresseDe(c.marque?.adresse ? c.marque : (org ?? { adresse: null, code_postal: null, ville: null })) };
+  return { c, supabase, location, bailleur, locataire: nomLocataires(location), logement: adresseDe(location.lot) || location.lot.designation };
+}
+
+export async function pdfQuittance(bailId: string, echeanceId: string) {
+  const k = await cadre(bailId);
+  if (!k) return null;
+  const { data } = await k.supabase.from("echeances_etat").select("*").eq("id", echeanceId).eq("bail_id", bailId).maybeSingle();
+  const e = data as EcheanceEtat | null;
+  if (!e || e.paye_cents <= 0 || e.nature !== "loyer") return null;
+  const q = composerQuittance({
+    bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, periodeDebut: e.periode_debut, periodeFin: e.periode_fin,
+    loyerCents: e.loyer_cents, chargesCents: e.charges_cents, payeCents: e.paye_cents, statut: e.statut,
+    modeCharges: k.location.mode_charges, faitLe: aujourdhuiParis(),
+  });
+  return { ...k, echeance: e, nomFichier: q.nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, k.locataire, k.logement, k.c.marque?.couleur) };
+}
+
+export async function pdfRelance(bailId: string, relanceId: string) {
+  const k = await cadre(bailId);
+  if (!k) return null;
+  const { data } = await k.supabase.from("relances").select("*").eq("id", relanceId).eq("bail_id", bailId).maybeSingle();
+  const r = data as Relance | null;
+  if (!r) return null;
+  const lettre = composerRelance({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, niveau: r.niveau, resteCents: r.reste_cents, impayeDepuis: r.impaye_depuis, faitLe: r.date_relance,
+    modele: r.modele_corps ? { titre: r.modele_titre ?? "", corps: r.modele_corps } : null });
+  return { ...k, relance: r, titre: lettre.titre, nomFichier: lettre.nomFichier, pdf: await documentEnPdf(lettre, k.bailleur, k.locataire, k.logement, k.c.marque?.couleur) };
+}
+
+export const reponsePdf = (pdf: Uint8Array, nomFichier: string) => new Response(Buffer.from(pdf), {
+  headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${nomFichier}"`, "cache-control": "private, no-store" },
+});

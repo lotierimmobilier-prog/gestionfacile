@@ -59,6 +59,7 @@ start() {
   printf 'NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$(jeton anon)" > .env.local
   # Clé de chiffrement des IBAN, propre à cette machine de développement.
   printf 'CLE_CHIFFREMENT=%s\n' "$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')" >> .env.local
+  printf 'COURRIELS_DOSSIER=.courriels\n' >> .env.local
   echo "Pile locale prête. Variables écrites dans .env.local ; lancez « npm run dev »."
 }
 

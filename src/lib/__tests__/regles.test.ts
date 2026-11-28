@@ -576,3 +576,33 @@ describe("aide à la déclaration des revenus locatifs", () => {
     expect(csv.startsWith("﻿Numéro;Date")).toBe(true);
   });
 });
+
+import { adresseValable, courrielQuittance, courrielRelance, nomExpediteur, reglageSmtp } from "../courriel";
+
+describe("envoi des documents par e-mail", () => {
+  it("quittance ou reçu : l'objet dit le document et la période", () => {
+    const q = courrielQuittance({ bailleur: "Alice Martin", logement: "12 rue des Lilas, 69003 Lyon", periodeDebut: "2026-11-01", periodeFin: "2026-11-30", quittance: true });
+    expect(q.objet).toBe("Votre quittance de loyer, novembre 2026");
+    expect(q.texte).toContain("12 rue des Lilas, 69003 Lyon");
+    expect(q.texte).toContain("Cordialement,\nAlice Martin");
+    expect(courrielQuittance({ bailleur: "A", logement: "L", periodeDebut: "2026-11-01", periodeFin: "2026-11-30", quittance: false }).objet).toBe("Votre reçu de paiement, novembre 2026");
+  });
+  it("relance : l'objet reprend le titre de la lettre, le message donne la somme", () => {
+    const r = courrielRelance({ bailleur: "Alice Martin", logement: "12 rue des Lilas", titre: "Rappel de loyer", resteCents: 65000 });
+    expect(r.objet).toBe("Rappel de loyer");
+    expect(r.texte).toContain("650,00 €");
+  });
+  it("l'adresse du destinataire est vérifiée", () => {
+    expect(adresseValable("camille.durand@exemple.fr")).toBe(true);
+    for (const a of ["", "camille", "a@b", "a b@c.fr", "a@b.fr\nBcc: x@y.fr"]) expect(adresseValable(a)).toBe(false);
+  });
+  it("le nom d'expéditeur ne peut pas casser un en-tête", () => {
+    expect(nomExpediteur('Agence "Dupont"\r\nBcc: x@y.fr <z>')).toBe("Agence Dupont Bcc: x@y.fr z via Quittancio");
+  });
+  it("réglage SMTP : Hostinger et le port 465 par défaut, rien sans identifiants", () => {
+    expect(reglageSmtp({})).toBeNull();
+    expect(reglageSmtp({ SMTP_UTILISATEUR: "bonjour@exemple.fr" })).toBeNull();
+    expect(reglageSmtp({ SMTP_UTILISATEUR: "bonjour@exemple.fr", SMTP_MOT_DE_PASSE: "x" })).toEqual({ hote: "smtp.hostinger.com", port: 465, utilisateur: "bonjour@exemple.fr", motDePasse: "x", expediteur: "bonjour@exemple.fr" });
+    expect(reglageSmtp({ SMTP_UTILISATEUR: "u", SMTP_MOT_DE_PASSE: "x", SMTP_PORT: "587", SMTP_HOTE: "smtp.autre.fr", COURRIEL_EXPEDITEUR: "bonjour@exemple.fr" })).toMatchObject({ hote: "smtp.autre.fr", port: 587, expediteur: "bonjour@exemple.fr" });
+  });
+});

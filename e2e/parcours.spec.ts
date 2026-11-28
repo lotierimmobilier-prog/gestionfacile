@@ -668,3 +668,42 @@ test("rapports : bilan de l'année, micro-foncier ou réel, export réservé aux
   expect(csv.status()).toBe(200);
   expect(await csv.text()).toContain("Numéro;Date;Journal;Compte");
 });
+
+test("e-mail : la quittance part au locataire avec sa pièce jointe, et l'envoi est tracé", async ({ page }) => {
+  const fs = await import("node:fs");
+  fs.rmSync(".courriels", { recursive: true, force: true });
+  await inscrire(page, "Zoé", `zoe-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "T2 des Lilas");
+  const d = new Date(); d.setDate(1);
+  await page.goto("/locations");
+  await page.getByLabel("Prénom du locataire").fill("Camille");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+  await page.getByLabel("Date d'entrée").fill(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Envoyer par e-mail" })).toHaveCount(0);   // rien à envoyer tant que rien n'est payé
+  await page.getByLabel("Montant reçu (€)").fill("600");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+
+  // Sans adresse valable, rien ne part.
+  await page.getByLabel("Adresse e-mail du locataire").fill("camille");
+  await page.getByRole("button", { name: "Envoyer au locataire" }).click();
+  await expect(page.getByText("Indiquez l'adresse e-mail du locataire.")).toBeVisible();
+  expect(fs.existsSync(".courriels")).toBe(false);
+
+  await page.getByLabel("Adresse e-mail du locataire").fill("camille.durand@exemple.test");
+  await page.getByRole("button", { name: "Envoyer au locataire" }).click();
+  await expect(page.getByText("E-mail envoyé à camille.durand@exemple.test.")).toBeVisible();
+  await expect(page.getByText("Envoyé", { exact: true })).toBeVisible();
+  await capture(page, "36-envoi-email");
+  const messages = fs.readdirSync(".courriels").map((f) => JSON.parse(fs.readFileSync(`.courriels/${f}`, "utf8")));
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toMatchObject({ a: "camille.durand@exemple.test", de: "Zoé Recette via Quittancio", repondreA: `zoe-${unique}@exemple.test` });
+  expect(messages[0].objet).toMatch(/^Votre quittance de loyer, /);
+  expect(messages[0].piece).toMatch(/\.pdf$/);
+  expect(messages[0].octets).toBeGreaterThan(1000);
+});
