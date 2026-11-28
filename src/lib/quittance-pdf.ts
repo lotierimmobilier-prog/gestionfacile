@@ -1,10 +1,12 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { blocAdresse } from "./adresse-postale";
 import type { Quittance } from "./quittance";
 
 /** Contenu d'un document A4 : un titre, des paragraphes, un tableau de montants, une mention finale. */
 export type ContenuPdf = { titre: string; paragraphes: string[]; lignes: [string, string][]; mention: string };
 
 const MARINE = rgb(1 / 255, 19 / 255, 49 / 255);
+const NOIR = rgb(0, 0, 0), MM = 72 / 25.4;
 const GRIS = rgb(85 / 255, 98 / 255, 116 / 255);
 
 /** Coupe un texte en lignes qui tiennent dans la largeur donnée. */
@@ -21,7 +23,7 @@ function couper(texte: string, police: PDFFont, taille: number, largeur: number)
 // La police standard ne connaît ni l'espace fine ni le signe moins typographique.
 const net = (t: string) => t.replace(/[  ]/g, " ").replace(/−/g, "-");
 
-/** Document en PDF A4 : bailleur en haut à gauche, destinataire à droite (enveloppe à fenêtre). */
+/** Document en PDF A4, à la norme de courrier AFNOR : il se plie en trois dans une enveloppe à fenêtre. */
 export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, couleur?: string | null) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(q.titre); pdf.setLanguage("fr-FR");
@@ -31,21 +33,23 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
   const accent = couleur && /^#[0-9a-f]{6}$/i.test(couleur)
     ? rgb(parseInt(couleur.slice(1, 3), 16) / 255, parseInt(couleur.slice(3, 5), 16) / 255, parseInt(couleur.slice(5, 7), 16) / 255)
     : rgb(4 / 255, 118 / 255, 192 / 255);
-  const marge = 56, largeur = 595.28 - 2 * marge;
+  const marge = 20 * MM, largeur = 595.28 - 2 * marge;
   const ecrire = (t: string, x: number, y: number, o: { police?: PDFFont; taille?: number; couleur?: ReturnType<typeof rgb> } = {}) =>
     page.drawText(net(t), { x, y, font: o.police ?? normal, size: o.taille ?? 11, color: o.couleur ?? MARINE });
 
+  // Mise en page de lettre (AFNOR NF Z 11-001) : expéditeur en haut à gauche, destinataire dans la
+  // fenêtre d'une enveloppe DL (fenêtre de 100 × 45 mm, à 20 mm du bord droit et 45 mm du haut).
+  // Le bloc commence à 100 mm du bord gauche et 50 mm du haut, pour rester lisible si la feuille glisse.
   let y = 785;
   ecrire(bailleur.nom, marge, y, { police: gras, taille: 12 });
-  for (const l of couper(bailleur.adresse, normal, 10.5, 220)) { y -= 15; ecrire(l, marge, y, { taille: 10.5, couleur: GRIS }); }
-  let yd = 700;
-  ecrire(locataire, 330, yd, { police: gras, taille: 12 });
-  for (const l of couper(logement, normal, 10.5, 210)) { yd -= 15; ecrire(l, 330, yd, { taille: 10.5, couleur: GRIS }); }
+  for (const l of couper(bailleur.adresse, normal, 10.5, 190)) { y -= 15; ecrire(l, marge, y, { taille: 10.5, couleur: GRIS }); }
+  let yd = 841.89 - 50 * MM - 11;
+  for (const l of blocAdresse(locataire, logement)) { ecrire(l, 100 * MM, yd, { taille: 11, couleur: NOIR }); yd -= 14; }
 
-  y = 600;
-  ecrire(q.titre, marge, y, { police: gras, taille: 24 });
+  y = 560;
+  ecrire(q.titre, marge, y, { police: gras, taille: 22 });
   page.drawRectangle({ x: marge, y: y - 14, width: 64, height: 3, color: accent });
-  y -= 52;
+  y -= 48;
   for (const paragraphe of q.paragraphes) {
     for (const l of couper(paragraphe, normal, 11.5, largeur)) { ecrire(l, marge, y, { taille: 11.5 }); y -= 18; }
     y -= 8;

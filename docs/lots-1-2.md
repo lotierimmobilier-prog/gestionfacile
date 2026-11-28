@@ -263,3 +263,13 @@ modifier le modèle ensuite ne réécrit pas une lettre déjà faite. Un compte 
 modèles en base, mais ses nouvelles relances reprennent le texte d'origine.
 
 À étendre ensuite aux autres courriers (lettre de révision, décompte de sortie).
+
+## Courriers à la norme AFNOR
+
+Tous les PDF (quittance, reçu, lettre de révision, relance, décompte de sortie, compte rendu de gestion) passent par
+`documentEnPdf` et suivent la mise en page de lettre NF Z 11-001 : marges de 20 mm, expéditeur en haut à gauche,
+destinataire dans la fenêtre d'une enveloppe DL (bloc à 100 mm du bord gauche et 50 mm du haut), feuille pliée en trois.
+Le bloc adresse (`src/lib/adresse-postale.ts`) suit NF Z 10-011 : six lignes au plus, 38 caractères par ligne,
+pas de ponctuation dans la voie, code postal et commune en capitales sans accent sur la dernière ligne.
+
+À vérifier : cotes prises de mémoire de la norme, à contrôler sur son texte ou par un essai d'impression sous enveloppe.

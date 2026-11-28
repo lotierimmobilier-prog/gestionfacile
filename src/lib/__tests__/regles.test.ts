@@ -502,3 +502,21 @@ describe("modèles de courriers", () => {
     expect(composerRelance({ ...base, niveau: 3, modele: null }).titre).toBe("Mise en demeure de payer");
   });
 });
+
+import { blocAdresse } from "../adresse-postale";
+
+describe("bloc adresse d'un courrier (AFNOR NF Z 10-011)", () => {
+  it("nom, voie sans ponctuation, puis code postal et commune en capitales sans accent", () => {
+    expect(blocAdresse("Mme Camille Durand", "12, rue des Lilas, 69003 Lyon")).toEqual(["Mme Camille Durand", "12 rue des Lilas", "69003 LYON"]);
+    expect(blocAdresse("M. Hugo Petit", "Bât. B, 3 allée de l'Église, 42000 Saint-Étienne")).toEqual(["M. Hugo Petit", "Bât B", "3 allée de l'Église", "42000 SAINT ETIENNE"]);
+  });
+  it("jamais plus de 38 caractères par ligne ni plus de six lignes, la commune reste la dernière", () => {
+    const b = blocAdresse("Mme Camille Durand et M. Alexandre de la Rochefoucauld-Montmorency", "Résidence A, Bâtiment B, Escalier C, Étage D, Porte E, 12 rue des Lilas, 69003 Lyon");
+    expect(b.length).toBe(6);
+    expect(b.every((l) => l.length <= 38)).toBe(true);
+    expect(b[5]).toBe("69003 LYON");
+  });
+  it("une adresse sans code postal reste telle quelle", () => {
+    expect(blocAdresse("Léa Martin", "Appartement Dupont")).toEqual(["Léa Martin", "Appartement Dupont"]);
+  });
+});
