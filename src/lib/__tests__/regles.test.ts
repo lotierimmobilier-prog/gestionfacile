@@ -115,6 +115,12 @@ describe("liste « À faire »", () => {
     expect(t.map((x) => x.code)).toEqual(["revisions"]);
     expect(t[0]).toMatchObject({ titre: "3 loyers à réviser", href: "/revisions" });
   });
+  it("départ ouvert : le dépôt à restituer est rappelé, en urgence si le délai est dépassé", () => {
+    const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 },
+      departs: [{ bailId: "b1", locataire: "Léa Martin", dateLimite: "2026-12-31", enRetard: false }, { bailId: "b2", locataire: "Tom Roux", dateLimite: "2026-10-31", enRetard: true }] });
+    expect(t[0]).toMatchObject({ code: "depart_b1", ton: "alerte", detail: "À rendre au plus tard le 31 décembre 2026.", href: "/locations/b1#depart" });
+    expect(t[1]).toMatchObject({ code: "depart_b2", ton: "bloquant", etiquette: "En retard" });
+  });
   it("un lecteur n'a pas d'action de gestion à faire", () => {
     expect(listeAFaire({ ...base, peutGerer: false })).toEqual([]);
   });
@@ -430,5 +436,38 @@ describe("lettres de relance", () => {
     expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("mets en demeure");
     expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("huit jours");
     expect(composerRelance({ ...base, niveau: 3 }).nomFichier).toBe("mise-en-demeure-2026-11-27.pdf");
+  });
+});
+
+import { composerDecompte } from "../depart";
+
+describe("décompte de sortie", () => {
+  const base = {
+    bailleur: "Alice Martin", locataire: "Mme Léa Martin", logement: "1 rue A, 69001 Lyon", faitLe: "2026-11-28",
+    decompte: { depot_cents: 60000, avance_cents: 0, impayes_cents: 15000, retenues_cents: 20000, mois_retard: 0, majoration_cents: 0,
+      restitution_cents: 25000, reste_du_cents: 0, date_sortie: "2026-10-31", date_limite: "2026-12-31", edl_conforme: false, date_restitution: "2026-11-28",
+      retenues: [{ libelle: "Remplacement d'une vitre", montant_cents: 12000 }, { libelle: "Nettoyage", montant_cents: 8000 }] },
+  };
+  it("détaille le dépôt, les impayés, chaque retenue, et le montant rendu", () => {
+    const d = composerDecompte(base);
+    expect(d.titre).toBe("Décompte de sortie");
+    expect(d.lignes).toEqual([
+      ["Dépôt de garantie versé", "600,00 €"], ["Loyers et charges restant dus", "−150,00 €"],
+      ["Remplacement d'une vitre", "−120,00 €"], ["Nettoyage", "−80,00 €"], ["Total restitué", "250,00 €"],
+    ]);
+    expect(d.paragraphes.join(" ")).toContain("31 octobre 2026");
+    expect(d.nomFichier).toBe("decompte-sortie-2026-10-31.pdf");
+  });
+  it("retenues supérieures au dépôt : rien n'est rendu, le reste dû est annoncé", () => {
+    const d = composerDecompte({ ...base, decompte: { ...base.decompte, impayes_cents: 65000, retenues_cents: 0, retenues: [], restitution_cents: 0, reste_du_cents: 5000 } });
+    expect(d.lignes.at(-1)).toEqual(["Total restant dû par le locataire", "50,00 €"]);
+  });
+  it("restitution en retard : la majoration est ajoutée et expliquée", () => {
+    const d = composerDecompte({ ...base, decompte: { ...base.decompte, impayes_cents: 0, retenues_cents: 0, retenues: [], mois_retard: 2, majoration_cents: 10000, restitution_cents: 70000 } });
+    expect(d.lignes).toContainEqual(["Majoration pour restitution tardive (2 mois)", "100,00 €"]);
+  });
+  it("loyers payés d'avance : rendus avec le dépôt", () => {
+    const d = composerDecompte({ ...base, decompte: { ...base.decompte, impayes_cents: 0, avance_cents: 30000, retenues_cents: 0, retenues: [], restitution_cents: 90000 } });
+    expect(d.lignes).toContainEqual(["Loyers payés d'avance", "300,00 €"]);
   });
 });

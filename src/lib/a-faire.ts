@@ -1,6 +1,7 @@
 // Le tableau de bord dit quoi faire : liste priorisée, une action par ligne.
 // Les lots suivants y ajouteront loyers en retard, révisions, régularisations…
 import { euros } from "./argent";
+import { dateLongue } from "./dates";
 import { etatQuota } from "./offres";
 import type { Quota } from "./types";
 
@@ -10,6 +11,8 @@ export type EtatCompte = {
   lotsReels: number; lotsExemple: number; quota: Quota;
   joursEssai: number | null; peutGerer: boolean;
   /** Échéances en retard : une tâche par location, avec le total dû. */
+  /** Départs ouverts : dépôts de garantie à restituer. */
+  departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
   /** Baux arrivés à leur date de révision annuelle. */
   revisions?: number;
   retards?: { bailId: string; locataire: string; logement: string; resteCents: number; echeances: number }[];
@@ -31,6 +34,12 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  for (const d of etat.departs ?? []) {
+    taches.push({ code: `depart_${d.bailId}`, ton: d.enRetard ? "bloquant" : "alerte", etiquette: d.enRetard ? "En retard" : "Délai légal",
+      titre: `${d.locataire} : dépôt de garantie à restituer`,
+      detail: d.enRetard ? `Le délai est dépassé depuis le ${dateLongue(d.dateLimite)} : une majoration s'ajoute chaque mois.` : `À rendre au plus tard le ${dateLongue(d.dateLimite)}.`,
+      action: "Voir le départ", href: `/locations/${d.bailId}#depart` });
   }
   if (etat.revisions) {
     taches.push({ code: "revisions", ton: "info",

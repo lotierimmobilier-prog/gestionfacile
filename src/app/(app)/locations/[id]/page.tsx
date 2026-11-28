@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
+import { BlocDepart } from "@/components/depart";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
-import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, encaisser, enregistrerRelance, terminerBail } from "@/lib/actions-locations";
+import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
+import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, revoquerAccesLocataire } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
@@ -44,6 +45,8 @@ export default async function FicheLocation({ params, searchParams }: {
     supabase.rpc("relance_a_faire", { p_bail: id }),
     supabase.from("relances").select("*").eq("bail_id", id).order("created_at", { ascending: false }),
   ]);
+  const { data: espaceOuvert } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "espace_locataire" });
+  const { data: acces } = await supabase.from("acces_locataires_visibles").select("created_at").eq("bail_id", id).maybeSingle();
   const relanceDue = due as RelanceDue | null;
   const relances = (rel ?? []) as Relance[];
   const echeances = (e ?? []) as EcheanceEtat[];
@@ -80,7 +83,7 @@ export default async function FicheLocation({ params, searchParams }: {
               {echeances.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1 basis-40">
-                    <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
+                    <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : x.nature === "remboursement" ? "Loyers payés d'avance, remboursés" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
                     <p className="chiffres text-sm text-zinc">
                       {euros(x.total_cents)}, dû le {dateLongue(x.date_echeance)}
                       {x.statut === "partiel" && `. Reçu ${euros(x.paye_cents)}, reste ${euros(x.reste_cents)}`}
@@ -227,15 +230,30 @@ export default async function FicheLocation({ params, searchParams }: {
         </div>
       )}
 
-      {gerer && location.statut === "actif" && !location.est_demo && (
-        <Carte className="max-w-2xl">
-          <h2 className="text-xl">Le locataire s'en va ?</h2>
-          <p className="mt-1 text-[15px] text-zinc">Indiquez sa date de sortie : les loyers s'arrêtent à cette date, le dernier est calculé au prorata.</p>
-          <Formulaire action={terminerBail} envoyer="Enregistrer la sortie" className="mt-4 flex flex-wrap items-end gap-4 space-y-0!">
-            <input type="hidden" name="bail" value={id} />
-            <Champ libelle="Date de sortie"><input name="date_fin" type="date" required min={location.date_debut} defaultValue={location.date_fin ?? ""} className={classeSaisie} /></Champ>
-          </Formulaire>
-        </Carte>
+      {!location.est_demo && (
+        <Partie titre="Départ du locataire" id="depart"><BlocDepart bail={location} gerer={gerer} /></Partie>
+      )}
+
+      {espaceOuvert && !location.est_demo && (
+        <Partie titre="Espace du locataire" id="espace">
+          <p className="max-w-2xl text-[15px] text-zinc">
+            Un lien personnel permet au locataire de consulter ses loyers et de télécharger ses quittances, sans compte ni mot de passe.
+            {acces ? ` Un lien est actif depuis le ${dateLongue(acces.created_at.slice(0, 10))}.` : " Aucun lien n'est actif."}
+          </p>
+          {gerer && (
+            <div className="mt-4 flex flex-wrap items-start gap-4">
+              <Formulaire action={creerAccesLocataire} envoyer={acces ? "Créer un nouveau lien" : "Créer le lien d'accès"} className="max-w-2xl break-all">
+                <input type="hidden" name="bail" value={id} />
+              </Formulaire>
+              {acces && (
+                <form action={revoquerAccesLocataire}>
+                  <input type="hidden" name="bail" value={id} />
+                  <button className="min-h-12 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Désactiver le lien</button>
+                </form>
+              )}
+            </div>
+          )}
+        </Partie>
       )}
     </div>
   );

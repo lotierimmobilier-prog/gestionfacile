@@ -227,3 +227,23 @@ Migration `20261127000010_relances.sql`, vérifications dans `supabase/tests/95_
 Le retard se compte depuis le plus ancien loyer impayé. Un niveau ne s'envoie qu'une fois par impayé ; après la mise en demeure,
 plus rien n'est proposé. Une relance enregistrée ne se modifie ni ne se supprime. Les délais sont fixes pour l'instant.
 Les textes des lettres sont à faire relire avant tout usage contentieux.
+
+## Lot 6, deuxième partie : départ du locataire et espace locataire
+
+Migration `20261127000011_depart_espace.sql`, vérifications `supabase/tests/96_depart_espace.sql` (38).
+
+**Départ.** Il s'ouvre depuis la fiche de la location (date de remise des clés, état des lieux conforme ou non).
+Les loyers s'arrêtent à cette date, le dernier au prorata ; un loyer payé d'avance devient un remboursement.
+Le délai de restitution du dépôt de garantie est d'un mois si l'état des lieux de sortie est conforme, de deux mois sinon ;
+passé ce délai, 10 % du loyer mensuel hors charges s'ajoutent par mois de retard commencé (loi du 6 juillet 1989, art. 22).
+Les retenues se saisissent ligne par ligne ; le décompte (dépôt, impayés, retenues, majoration, solde) se lit à l'écran
+et en PDF (`/locations/{id}/decompte`). La clôture fige le décompte, passe les écritures et ne s'annule pas.
+La page `/departs` range les départs en trois colonnes (en retard, en cours, clôturés) et le tableau de bord rappelle
+chaque dépôt à restituer.
+
+**Espace locataire** (offres Plus et Pro). Un lien personnel, sans compte ni mot de passe : `/espace/{jeton}`.
+Le jeton n'est montré qu'une fois à sa création ; seule son empreinte est gardée. Créer un nouveau lien ou le désactiver
+rend l'ancien inutilisable. Le locataire y voit son solde, ses échéances, et télécharge ses quittances et reçus.
+La page est hors index (balise et `robots.txt`) ; une adresse inconnue ou désactivée répond 404.
+
+À valider : formulation du décompte de sortie ; traitement du dépôt de garantie sous mandat lors de la restitution.

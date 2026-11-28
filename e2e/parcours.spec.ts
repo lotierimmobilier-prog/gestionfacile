@@ -507,3 +507,79 @@ test("agence : mandat, dépôt de garantie hors honoraires, compte rendu de gest
   expect((await page.goto("/crg"))?.status()).toBe(404);
   expect((await page.request.get(lien!)).status()).toBe(404);
 });
+
+test("départ et espace locataire : lien personnel, quittance, retenues, décompte de sortie, clôture", async ({ page, browser }) => {
+  await inscrire(page, "Nora", `nora-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Nora");
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Studio des Tilleuls");
+
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  const entree = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  await page.goto("/locations");
+  await page.getByLabel("Prénom du locataire").fill("Hugo");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Petit");
+  await page.getByLabel("Date d'entrée").fill(entree);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByLabel("Charges mensuelles (€)").fill("50");
+  await page.getByLabel("Dépôt de garantie (€)").fill("600");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  const fiche = page.url();
+  await page.getByLabel("Montant reçu (€)").fill("650");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+
+  // Le lien du locataire n'est affiché qu'une fois.
+  await page.getByRole("button", { name: "Créer le lien d'accès" }).click();
+  const message = await page.getByText(/Lien à transmettre au locataire/).textContent();
+  const lien = message!.match(/\/espace\/[A-Za-z0-9_-]+/)![0];
+  await capture(page, "30-espace-lien");
+
+  // Le locataire ouvre son espace sans compte, et télécharge sa quittance.
+  const visiteur = await (await browser.newContext({ locale: "fr-FR", timezoneId: "Europe/Paris" })).newPage();
+  await visiteur.goto(`http://127.0.0.1:3000${lien}`);
+  await expect(visiteur.getByRole("heading", { name: "Bonjour Hugo Petit." })).toBeVisible();
+  await expect(visiteur.getByText("650,00 € à régler.")).toBeVisible();
+  await visiteur.screenshot({ path: `${CAPTURES}/31-espace-locataire.png`, fullPage: true });
+  const quittance = await visiteur.request.get(`http://127.0.0.1:3000${await visiteur.getByRole("link", { name: /^Quittance/ }).first().getAttribute("href")}`);
+  expect(quittance.status()).toBe(200);
+  expect(quittance.headers()["content-type"]).toBe("application/pdf");
+  expect((await visiteur.goto("http://127.0.0.1:3000/espace/jeton-invente"))?.status()).toBe(404);
+
+  // Départ : remise des clés aujourd'hui, une retenue, le décompte, puis la clôture.
+  await page.goto(fiche);
+  const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  await page.getByLabel("Remise des clés le").fill(aujourdhui);
+  await page.getByLabel("État des lieux de sortie").selectOption("non");
+  await page.getByRole("button", { name: "Ouvrir le départ" }).click();
+  await expect(page.getByText("En cours", { exact: true })).toBeVisible();
+  await page.getByLabel("Libellé de la retenue 1").fill("Remplacement d'une vitre");
+  await page.getByLabel("Montant de la retenue 1 (€)").fill("120");
+  await page.getByRole("button", { name: "Enregistrer les retenues" }).click();
+  await expect(page.getByText("Retenues enregistrées. Le décompte est mis à jour.")).toBeVisible();
+  await expect(page.locator("dl").getByText("Remplacement d'une vitre")).toBeVisible();
+  await capture(page, "32-depart-decompte");
+  const pdf = await page.request.get(`${fiche}/decompte`);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  (await import("node:fs")).writeFileSync("docs/captures/exemple-decompte.pdf", await pdf.body());
+
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("Hugo Petit : dépôt de garantie à restituer")).toBeVisible();
+  await page.goto(fiche);
+  await page.getByRole("button", { name: /^Clôturer/ }).click();
+  await expect(page.getByText("Clôturé", { exact: true })).toBeVisible();
+  await page.goto("/departs");
+  await expect(page.getByRole("heading", { name: "Clôturés" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hugo Petit" })).toBeVisible();
+  await capture(page, "33-departs");
+
+  // Le lien désactivé ne donne plus rien.
+  await page.goto(fiche);
+  await page.getByRole("button", { name: "Désactiver le lien" }).click();
+  await expect(page.getByText("Aucun lien n'est actif.")).toBeVisible();
+  expect((await visiteur.goto(`http://127.0.0.1:3000${lien}`))?.status()).toBe(404);
+});

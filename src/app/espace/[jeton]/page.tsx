@@ -1,0 +1,74 @@
+import { notFound } from "next/navigation";
+import { adresseDe } from "@/components/logements";
+import { EtatEcheance } from "@/components/loyers";
+import { Carte, Partie } from "@/components/ui";
+import { euros } from "@/lib/argent";
+import { dateLongue, periodeLisible } from "@/lib/dates";
+import { declinaisons, couleurAcceptable } from "@/lib/marque";
+import { NOM_PRODUIT } from "@/lib/produit";
+import { supabaseServeur } from "@/lib/supabase/serveur";
+import type { EcheanceEtat } from "@/lib/types";
+import type { CSSProperties } from "react";
+
+export const metadata = { title: "Espace locataire", robots: { index: false, follow: false } };
+
+export type Espace = {
+  bailleur: { nom: string; adresse: string | null; code_postal: string | null; ville: string | null; couleur: string | null };
+  locataire: string; logement: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null };
+  loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; solde_cents: number; echeances: EcheanceEtat[];
+};
+
+// Espace du locataire : ouvert par son lien personnel, sans compte ni mot de passe.
+export default async function EspaceLocataire({ params }: { params: Promise<{ jeton: string }> }) {
+  const { jeton } = await params;
+  const supabase = await supabaseServeur();
+  const { data } = await supabase.rpc("espace_locataire", { p_jeton: jeton });
+  const e = data as Espace | null;
+  if (!e) notFound();
+  const couleur = e.bailleur.couleur && couleurAcceptable(e.bailleur.couleur) ? declinaisons(e.bailleur.couleur) : null;
+  const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce } as CSSProperties) : undefined;
+  const loyers = e.echeances.filter((x) => x.nature !== "remboursement");
+
+  return (
+    <div style={style} className="min-h-screen bg-lave">
+      <main className="mx-auto max-w-3xl space-y-8 px-5 py-10">
+        <header className="px-1">
+          <p className="text-[15px] font-semibold text-email">{e.bailleur.nom}</p>
+          <h1 className="mt-2 text-[40px]">Bonjour {e.locataire}.</h1>
+          <p className="mt-2 text-lg text-zinc">{[e.logement.designation, adresseDe(e.logement)].filter(Boolean).join(", ")}</p>
+        </header>
+
+        <Carte>
+          <p className="text-lg">
+            {e.solde_cents > 0 ? <><span className="font-semibold text-tampon">{euros(e.solde_cents)} à régler.</span> Contactez votre bailleur en cas de difficulté.</>
+              : <span className="font-semibold text-acquit">Vos loyers sont à jour.</span>}
+          </p>
+          <p className="chiffres mt-1 text-[15px] text-zinc">
+            Loyer mensuel : {euros(e.loyer_cents)}{e.charges_cents > 0 && ` + ${euros(e.charges_cents)} de ${e.mode_charges === "forfait" ? "forfait de charges" : "provision pour charges"}`}.
+          </p>
+        </Carte>
+
+        <Partie titre="Vos loyers et quittances">
+          <ul className="divide-y divide-filet">
+            {loyers.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
+                <div className="min-w-0 flex-1 basis-40">
+                  <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
+                  <p className="chiffres text-sm text-zinc">{euros(x.total_cents)}, dû le {dateLongue(x.date_echeance)}</p>
+                </div>
+                <EtatEcheance statut={x.statut} enRetard={x.en_retard} />
+                {x.paye_cents > 0 && x.nature === "loyer" && (
+                  <a href={`/espace/${jeton}/quittance/${x.id}`} target="_blank" rel="noopener"
+                    className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">
+                    {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> de {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Partie>
+        <p className="px-1 text-sm text-zinc">Cet espace vous est personnel : ne transmettez pas son adresse. Géré avec {NOM_PRODUIT}.</p>
+      </main>
+    </div>
+  );
+}

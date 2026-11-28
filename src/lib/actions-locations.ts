@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServeur } from "./supabase/serveur";
@@ -118,4 +119,55 @@ export async function enregistrerRelance(_: Retour, f: FormData): Promise<Retour
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
   redirect(`/locations/${texte(f, "bail")}#relances`);
+}
+
+export async function ouvrirDepart(_: Retour, f: FormData): Promise<Retour> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date_sortie"))) return { erreur: "Indiquez la date de remise des clés." };
+  if (!["oui", "non"].includes(texte(f, "edl_conforme"))) return { erreur: "Indiquez si l'état des lieux de sortie est conforme à celui d'entrée." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("ouvrir_depart", { p_bail: texte(f, "bail"), p_date_sortie: texte(f, "date_sortie"), p_edl_conforme: texte(f, "edl_conforme") === "oui" });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect(`/locations/${texte(f, "bail")}#depart`);
+}
+
+/** Enregistre les retenues saisies (les lignes vides sont ignorées). */
+export async function enregistrerRetenues(_: Retour, f: FormData): Promise<Retour> {
+  const retenues: { libelle: string; montant_cents: number }[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const libelle = texte(f, `libelle_${i}`), montant = texte(f, `montant_${i}`);
+    if (!libelle && !montant) continue;
+    const centimes = versCentimes(montant);
+    if (!libelle || centimes === null || centimes <= 0) return { erreur: "Chaque retenue a un libellé et un montant. Exemple : « Remplacement d'une vitre », 120." };
+    retenues.push({ libelle, montant_cents: centimes });
+  }
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("enregistrer_retenues", { p_depart: texte(f, "depart"), p_retenues: retenues });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Retenues enregistrées. Le décompte est mis à jour." };
+}
+
+export async function cloturerDepart(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("cloturer_depart", { p_depart: texte(f, "depart"), p_date: texte(f, "date") || aujourdhuiParis() });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect(`/locations/${texte(f, "bail")}#depart`);
+}
+
+/** Crée le lien d'accès du locataire. Il n'est montré qu'ici, une fois : seule son empreinte est gardée. */
+export async function creerAccesLocataire(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.rpc("creer_acces_locataire", { p_bail: texte(f, "bail") });
+  if (error) return { erreur: lireErreur(error).message };
+  const origine = (await headers()).get("origin") ?? "";
+  revalidatePath("/", "layout");
+  return { info: `Lien à transmettre au locataire (il ne sera plus affiché) : ${origine}/espace/${data}` };
+}
+
+export async function revoquerAccesLocataire(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("revoquer_acces_locataire", { p_bail: texte(f, "bail") });
+  revalidatePath("/", "layout");
 }

@@ -33,7 +33,12 @@ export default async function TableauDeBord() {
 
   const { count: revisions } = await supabase.from("revisions_a_faire").select("*", { count: "exact", head: true }).eq("organisation_id", c.organisation.id);
 
-  const taches = listeAFaire({ retards, revisions: revisions ?? 0,
+  const { data: ouverts } = await supabase.from("departs").select("bail_id, date_limite").eq("organisation_id", c.organisation.id).eq("statut", "ouvert");
+  const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const departs = (ouverts ?? []).map((d) => ({ bailId: d.bail_id as string, dateLimite: d.date_limite as string, enRetard: (d.date_limite as string) < aujourdhui,
+    locataire: nomLocataires(locations.find((l) => l.id === d.bail_id) ?? { locataires: [] }) }));
+
+  const taches = listeAFaire({ retards, departs, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
