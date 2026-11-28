@@ -4,7 +4,7 @@ import { URL_SITE } from "@/lib/produit";
 // Les pages publiques sont ouvertes à tous les robots, y compris ceux des assistants
 // (GPTBot, ClaudeBot, PerplexityBot, Google-Extended…) : nous voulons y être cités.
 // L'espace de gestion, lui, n'a rien à faire dans un index.
-const PRIVE = ["/tableau-de-bord", "/biens", "/locations", "/loyers", "/depenses", "/mandats", "/crg", "/banque", "/departs", "/espace", "/assurances", "/revisions", "/abonnement", "/parametres", "/bienvenue", "/connexion", "/admin"];
+const PRIVE = ["/tableau-de-bord", "/biens", "/locations", "/loyers", "/depenses", "/mandats", "/crg", "/banque", "/departs", "/modeles", "/espace", "/assurances", "/revisions", "/abonnement", "/parametres", "/bienvenue", "/connexion", "/admin"];
 
 export default function robots(): MetadataRoute.Robots {
   return { rules: [{ userAgent: "*", allow: "/", disallow: PRIVE }], sitemap: `${URL_SITE}/sitemap.xml`, host: URL_SITE };

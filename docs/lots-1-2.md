@@ -247,3 +247,19 @@ rend l'ancien inutilisable. Le locataire y voit son solde, ses échéances, et t
 La page est hors index (balise et `robots.txt`) ; une adresse inconnue ou désactivée répond 404.
 
 À valider : formulation du décompte de sortie ; traitement du dépôt de garantie sous mandat lors de la restitution.
+
+## Lot 6, troisième partie : modèles de courriers personnalisés
+
+Migration `20261127000012_modeles_documents.sql`, vérifications `supabase/tests/97_modeles_documents.sql` (18).
+Offres Plus et Pro. Page `/modeles`, ouverte depuis les paramètres.
+
+Un compte peut réécrire le titre et le texte de ses trois lettres de relance. Le texte est libre ; une ligne vide
+sépare deux paragraphes ; les variables `{{locataire}}`, `{{logement}}`, `{{montant}}`, `{{depuis}}`, `{{bailleur}}`
+et `{{date}}` sont remplacées dans chaque lettre. `{{montant}}` est obligatoire et une variable inconnue est refusée
+(GF071), à l'écran comme en base. « Revenir au texte d'origine » supprime le modèle du compte.
+
+Une relance enregistrée garde le texte qui avait cours ce jour-là (`relances.modele_titre`, `modele_corps`) :
+modifier le modèle ensuite ne réécrit pas une lettre déjà faite. Un compte revenu à l'offre gratuite garde ses
+modèles en base, mais ses nouvelles relances reprennent le texte d'origine.
+
+À étendre ensuite aux autres courriers (lettre de révision, décompte de sortie).

@@ -583,3 +583,39 @@ test("départ et espace locataire : lien personnel, quittance, retenues, décomp
   await expect(page.getByText("Aucun lien n'est actif.")).toBeVisible();
   expect((await visiteur.goto(`http://127.0.0.1:3000${lien}`))?.status()).toBe(404);
 });
+
+test("modèles de courriers : une agence réécrit sa relance, un compte gratuit lit le texte d'origine", async ({ page }) => {
+  await inscrire(page, "Maud", `maud-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Maud");
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await page.goto("/parametres");
+  await page.getByRole("link", { name: "Voir les modèles" }).click();
+  await expect(page.getByRole("heading", { name: "Modèles de courriers" })).toBeVisible();
+  await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(3);
+
+  // Sans le montant, le modèle est refusé et la saisie reste à l'écran.
+  const texte = page.getByLabel("Texte de la lettre, relance simple");
+  await texte.fill("Bonjour, pensez à votre loyer.");
+  await page.getByRole("button", { name: "Enregistrer ce modèle" }).first().click();
+  await expect(page.getByText("Le texte doit contenir {{montant}}")).toBeVisible();
+  await expect(texte).toHaveValue("Bonjour, pensez à votre loyer.");
+
+  await page.getByLabel("Titre de la lettre, relance simple").fill("Petit rappel");
+  await texte.fill("Il reste {{montant}} à régler pour le logement situé {{logement}}.\n\nMerci d'avance, {{bailleur}}");
+  await page.getByRole("button", { name: "Enregistrer ce modèle" }).first().click();
+  await expect(page.getByText("Texte personnalisé", { exact: true })).toHaveCount(1);
+  await capture(page, "34-modeles");
+  await page.getByRole("button", { name: /Revenir au texte d'origine/ }).click();
+  await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(3);
+  await expect(page.getByLabel("Titre de la lettre, relance simple")).toHaveValue("Rappel de loyer");
+
+  // Offre gratuite : lecture seule, avec le chemin vers les offres.
+  await page.context().clearCookies();
+  await inscrire(page, "Rémi", `remi-${unique}@exemple.test`);
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await page.goto("/modeles");
+  await expect(page.getByText("Le réécrire fait partie des offres Plus et Pro Agence.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enregistrer ce modèle" })).toHaveCount(0);
+  await expect(page.getByText("Il s'agit sans doute d'un oubli.", { exact: false })).toBeVisible();
+});

@@ -1,6 +1,6 @@
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
-import { Champ, Partie, classeSaisie } from "@/components/ui";
+import { Champ, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, estProprietaire } from "@/lib/droits";
 import { contexte } from "@/lib/session";
@@ -107,6 +107,11 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
+      <Partie titre="Modèles de courriers">
+        <p className="max-w-2xl text-[15px] text-zinc">Les lettres de relance partent avec un texte prêt à l'emploi. Vous pouvez le réécrire à votre façon.</p>
+        <LienBouton href="/modeles" ton="contour" className="mt-4">Voir les modèles</LienBouton>
+      </Partie>
+
       <Partie titre="Équipe">
         <ul>
           {(membres ?? []).map((m) => (

@@ -471,3 +471,34 @@ describe("décompte de sortie", () => {
     expect(d.lignes).toContainEqual(["Loyers payés d'avance", "300,00 €"]);
   });
 });
+
+import { MODELES_ORIGINE, defautModele, remplirModele, variablesInconnues } from "../modeles";
+
+describe("modèles de courriers", () => {
+  const base = { bailleur: "Alice Martin", locataire: "Mme Camille Durand", logement: "12 rue des Lilas, 69003 Lyon", resteCents: 130000, impayeDepuis: "2026-10-01", faitLe: "2026-11-27" };
+  it("les variables sont remplacées, une ligne vide sépare deux paragraphes", () => {
+    expect(remplirModele("Bonjour {{locataire}},\nvous devez {{montant}}.\n\n\nCordialement, {{bailleur}}", { locataire: "Léa", montant: "10,00 €", bailleur: "Alice" }))
+      .toEqual(["Bonjour Léa, vous devez 10,00 €.", "Cordialement, Alice"]);
+  });
+  it("une variable inconnue est signalée et laissée telle quelle", () => {
+    expect(variablesInconnues("{{montant}} {{banque}} {{banque}} {{iban}}")).toEqual(["banque", "iban"]);
+    expect(remplirModele("{{banque}}", {})).toEqual(["{{banque}}"]);
+  });
+  it("un modèle sans montant, sans titre ou avec une variable inconnue est refusé", () => {
+    expect(defautModele({ titre: "Rappel", corps: "Pensez à votre loyer." })).toContain("{{montant}}");
+    expect(defautModele({ titre: " ", corps: "{{montant}}" })).toContain("titre");
+    expect(defautModele({ titre: "Rappel", corps: "{{montant}} {{banque}}" })).toContain("{{banque}}");
+    expect(defautModele({ titre: "Rappel", corps: "x".repeat(4001) + "{{montant}}" })).toContain("4 000");
+    expect(defautModele({ titre: "Rappel", corps: "Vous devez {{montant}}." })).toBeNull();
+  });
+  it("les textes d'origine sont eux-mêmes des modèles valables", () => {
+    for (const m of Object.values(MODELES_ORIGINE)) expect(defautModele(m)).toBeNull();
+  });
+  it("une relance reprend le modèle du compte, sinon le texte d'origine", () => {
+    const l = composerRelance({ ...base, niveau: 3, modele: { titre: "Dernier avis", corps: "Réglez {{montant}} dus depuis le {{depuis}}.\n\n{{bailleur}}, le {{date}}" } });
+    expect(l.titre).toBe("Dernier avis");
+    expect(l.paragraphes).toEqual(["Mme Camille Durand,", "Réglez 1 300,00 € dus depuis le 1er octobre 2026.", "Alice Martin, le 27 novembre 2026"]);
+    expect(l.nomFichier).toBe("mise-en-demeure-2026-11-27.pdf");
+    expect(composerRelance({ ...base, niveau: 3, modele: null }).titre).toBe("Mise en demeure de payer");
+  });
+});

@@ -18,7 +18,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const { data: org } = await supabase.from("organisations").select("nom, adresse, code_postal, ville").eq("id", c.organisation.id).maybeSingle();
   const bailleur = { nom: c.marque?.raison_sociale || org?.nom || c.organisation.nom, adresse: adresseDe(c.marque?.adresse ? c.marque : (org ?? { adresse: null, code_postal: null, ville: null })) };
   const logement = adresseDe(location.lot) || location.lot.designation;
-  const lettre = composerRelance({ bailleur: bailleur.nom, locataire: nomLocataires(location), logement, niveau: r.niveau, resteCents: r.reste_cents, impayeDepuis: r.impaye_depuis, faitLe: r.date_relance });
+  const lettre = composerRelance({ bailleur: bailleur.nom, locataire: nomLocataires(location), logement, niveau: r.niveau, resteCents: r.reste_cents, impayeDepuis: r.impaye_depuis, faitLe: r.date_relance,
+    modele: r.modele_corps ? { titre: r.modele_titre ?? "", corps: r.modele_corps } : null });
   const pdf = await documentEnPdf(lettre, bailleur, nomLocataires(location), logement, c.marque?.couleur);
   return new Response(Buffer.from(pdf), {
     headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${lettre.nomFichier}"`, "cache-control": "private, no-store" },
