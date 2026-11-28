@@ -561,6 +561,11 @@ test("départ et espace locataire : lien personnel, quittance, retenues, décomp
   await page.getByRole("button", { name: "Enregistrer les retenues" }).click();
   await expect(page.getByText("Retenues enregistrées. Le décompte est mis à jour.")).toBeVisible();
   await expect(page.locator("dl").getByText("Remplacement d'une vitre")).toBeVisible();
+  await page.getByLabel("Nouvelle adresse du locataire").fill("5 rue Neuve");
+  await page.getByLabel("Code postal", { exact: true }).fill("69002");
+  await page.getByLabel("Ville du locataire").fill("Lyon");
+  await page.getByRole("button", { name: "Enregistrer l'adresse" }).click();
+  await expect(page.getByText("Adresse enregistrée.")).toBeVisible();
   await capture(page, "32-depart-decompte");
   const pdf = await page.request.get(`${fiche}/decompte`);
   expect(pdf.status()).toBe(200);
@@ -618,4 +623,48 @@ test("modèles de courriers : une agence réécrit sa relance, un compte gratuit
   await expect(page.getByText("Le réécrire fait partie des offres Plus et Pro Agence.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Enregistrer ce modèle" })).toHaveCount(0);
   await expect(page.getByText("Il s'agit sans doute d'un oubli.", { exact: false })).toBeVisible();
+});
+
+test("rapports : bilan de l'année, micro-foncier ou réel, export réservé aux offres payantes", async ({ page }) => {
+  await inscrire(page, "Lucie", `lucie-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await page.getByRole("link", { name: "Rapports" }).click();
+  await expect(page.getByText(/Aucun loyer encaissé ni dépense enregistrée/)).toBeVisible();
+
+  await ajouterLogement(page, "T2 des Lilas");
+  const d = new Date(); d.setDate(1);
+  const entree = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  await page.goto("/locations");
+  await page.getByLabel("Prénom du locataire").fill("Camille");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+  await page.getByLabel("Date d'entrée").fill(entree);
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByLabel("Charges mensuelles (€)").fill("50");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  await page.getByLabel("Montant reçu (€)").fill("650");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Rapports" }).click();
+  await expect(page.getByRole("heading", { name: "Location nue : revenus fonciers" })).toBeVisible();
+  await expect(page.getByText("Revenu imposable : 420,00 €")).toBeVisible();      // 600 € moins 30 %
+  await expect(page.getByText("Loyers bruts encaissés")).toBeVisible();
+  await expect(page.getByText("Revenu imposable le plus bas")).toHaveCount(1);
+  await capture(page, "35-rapports");
+  // Offre gratuite : pas d'export, ni par l'écran ni par l'adresse.
+  await expect(page.getByText("L'export des écritures fait partie des offres Plus et Pro Agence.")).toBeVisible();
+  expect((await page.request.get(`/rapports/export?annee=${d.getFullYear()}`)).status()).toBe(403);
+
+  // Une agence à l'essai télécharge ses écritures.
+  await page.context().clearCookies();
+  await inscrire(page, "Sami", `sami-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Sami");
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await page.goto("/rapports");
+  const csv = await page.request.get((await page.getByRole("link", { name: /Télécharger les écritures/ }).getAttribute("href"))!);
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).toContain("Numéro;Date;Journal;Compte");
 });

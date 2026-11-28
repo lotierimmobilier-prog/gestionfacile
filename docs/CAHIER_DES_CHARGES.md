@@ -104,7 +104,7 @@ fiscalité · exports.
 | 5 | Dépenses, révision (unitaire et en masse), régularisation, indices | **Livré en partie** : restent la mise à jour automatique des indices, les indices ILC et ILAT, l'IRL de Corse et d'outre-mer, les charges d'immeuble, la dépense par photo |
 | 6 | Relances d'impayés (trois niveaux, lettres PDF), départ du locataire (retenues, décompte de sortie, restitution du dépôt), espace locataire par lien personnel, modèles de courriers personnalisés | **En grande partie livré** : restent l'état des lieux (lien Constatio), l'envoi par e-mail et la signature |
 | 6 bis | Liaison Signabail et Constatio (webhooks signés, lien de passage) | À faire, avec des évolutions dans ces deux dépôts |
-| 7 | Rapports et fiscalité, exports | À faire |
+| 7 | Rapports et fiscalité, exports | **Commencé** : bilan annuel par logement, aide à la déclaration (micro-foncier, réel 2044, micro-BIC), export des écritures en CSV. Restent : SCI et indivision, export FEC, récapitulatif PDF |
 | 8 | Abonnement Stripe, essai | À faire |
 | 9 | Pro : mandats, honoraires, CRG, reversements | **Livré en partie** : restent le quittancement en masse, les acomptes, les honoraires par lot, l'envoi du CRG au propriétaire |
 | 10 | Banque : SEPA (prélèvements et virements XML) | **Livré en partie** : restent DSP2, CAMT, EBICS, rapprochement, pointe de trésorerie, double validation |

@@ -520,3 +520,59 @@ describe("bloc adresse d'un courrier (AFNOR NF Z 10-011)", () => {
     expect(blocAdresse("Léa Martin", "Appartement Dupont")).toEqual(["Léa Martin", "Appartement Dupont"]);
   });
 });
+
+import { calculerFoncier, calculerMeuble, ecrituresEnCsv, parametre, totauxDepenses, type Bilan, type ParametreFiscal } from "../fiscal";
+
+describe("aide à la déclaration des revenus locatifs", () => {
+  const P: ParametreFiscal[] = [
+    { code: "micro_foncier_plafond_cents", a_partir_de: 2020, valeur: 1500000, reference: "" },
+    { code: "micro_foncier_abattement_pct", a_partir_de: 2020, valeur: 30, reference: "" },
+    { code: "micro_bic_plafond_cents", a_partir_de: 2023, valeur: 7770000, reference: "" },
+    { code: "micro_bic_abattement_pct", a_partir_de: 2023, valeur: 50, reference: "" },
+    { code: "frais_gestion_forfait_cents", a_partir_de: 2020, valeur: 2000, reference: "" },
+  ];
+  const lot = (o: Partial<Bilan["lots"][number]>) => ({ lot_id: "l", designation: "A", meuble: false, loyers_cents: 0, charges_cents: 0, depenses: {}, ...o });
+  const bilan = (lots: Bilan["lots"]): Bilan => ({ annee: 2026, lots, depenses_sans_logement: {} });
+
+  it("un seuil s'applique à partir de son année, le plus récent l'emporte", () => {
+    const p = [...P, { code: "micro_foncier_plafond_cents", a_partir_de: 2027, valeur: 1800000, reference: "" }];
+    expect(parametre(p, "micro_foncier_plafond_cents", 2026)).toBe(1500000);
+    expect(parametre(p, "micro_foncier_plafond_cents", 2028)).toBe(1800000);
+    expect(parametre(p, "micro_foncier_plafond_cents", 2019)).toBeNull();
+  });
+  it("location nue, peu de charges : le micro-foncier retient 70 % des loyers et reste le plus favorable", () => {
+    const f = calculerFoncier(bilan([lot({ loyers_cents: 720000, charges_cents: 60000, depenses: { taxe_fonciere: 80000, teom: 15000 } })]), P)!;
+    expect(f.recettesCents).toBe(720000);                     // les charges reçues du locataire ne sont pas des recettes
+    expect(f.micro).toMatchObject({ possible: true, imposableCents: 504000 });
+    expect(f.reel.lignes).toEqual([{ ligne: "222", libelle: "Autres frais de gestion (forfait par local, 1 local)", cents: 2000 }, { ligne: "227", libelle: "Taxes foncières", cents: 80000 }]);
+    expect(f.reel.resultatCents).toBe(638000);                // la TEOM, récupérable, n'est pas déduite
+    expect(f.plusFavorable).toBe("micro");
+  });
+  it("de gros travaux : le régime réel passe devant, et peut donner un déficit", () => {
+    const f = calculerFoncier(bilan([lot({ loyers_cents: 720000, depenses: { travaux: 900000, interets_emprunt: 100000 } })]), P)!;
+    expect(f.reel.resultatCents).toBe(720000 - 900000 - 100000 - 2000);
+    expect(f.plusFavorable).toBe("reel");
+  });
+  it("au-delà de 15 000 € de loyers, le micro-foncier n'est plus possible", () => {
+    const f = calculerFoncier(bilan([lot({ loyers_cents: 900000 }), lot({ loyers_cents: 600001 })]), P)!;
+    expect(f.micro.possible).toBe(false);
+    expect(f.plusFavorable).toBe("reel");
+    expect(calculerFoncier(bilan([lot({ loyers_cents: 1500000 })]), P)!.micro.possible).toBe(true);
+  });
+  it("meublé : les charges reçues comptent dans les recettes, abattement de 50 %", () => {
+    const m = calculerMeuble(bilan([lot({ meuble: true, loyers_cents: 600000, charges_cents: 60000, depenses: { assurance: 20000, non_deductible: 5000 } })]), P)!;
+    expect(m.recettesCents).toBe(660000);
+    expect(m.micro).toMatchObject({ possible: true, imposableCents: 330000 });
+    expect(m.chargesCents).toBe(20000);
+    expect(calculerFoncier(bilan([lot({ meuble: true, loyers_cents: 1 })]), P)).toBeNull();
+    expect(calculerMeuble(bilan([lot({ loyers_cents: 1 })]), P)).toBeNull();
+  });
+  it("dépenses d'un logement : la part récupérable est mise à part", () => {
+    expect(totauxDepenses({ travaux: 20000, teom: 15000, entretien_recuperable: 5000 })).toEqual({ total: 40000, recuperable: 20000, proprietaire: 20000 });
+  });
+  it("export : point-virgule, virgule décimale, date française, guillemets si besoin", () => {
+    const csv = ecrituresEnCsv([{ numero: 3, date_ecriture: "2026-01-05", journal: "BQ", compte: "512", compte_libelle: "Banque", libelle: "Loyer ; janvier", piece: null, debit_cents: 65000, credit_cents: 0 }]);
+    expect(csv.split("\r\n")[1]).toBe('3;05/01/2026;BQ;512;Banque;"Loyer ; janvier";;650,00;0,00');
+    expect(csv.startsWith("﻿Numéro;Date")).toBe(true);
+  });
+});

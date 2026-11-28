@@ -171,3 +171,11 @@ export async function revoquerAccesLocataire(f: FormData) {
   await supabase.rpc("revoquer_acces_locataire", { p_bail: texte(f, "bail") });
   revalidatePath("/", "layout");
 }
+
+export async function enregistrerAdresseDepart(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("enregistrer_adresse_depart", { p_depart: texte(f, "depart"), p_adresse: texte(f, "adresse"), p_code_postal: texte(f, "code_postal"), p_ville: texte(f, "ville") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Adresse enregistrée. Le décompte de sortie partira à cette adresse." };
+}

@@ -11,6 +11,7 @@ export type Decompte = {
 export type Depart = {
   id: string; bail_id: string; date_sortie: string; edl_conforme: boolean; date_limite: string;
   retenues: Decompte["retenues"]; statut: "ouvert" | "cloture"; restitution_cents: number | null; restitue_le: string | null;
+  nouvelle_adresse: string | null; nouveau_code_postal: string | null; nouvelle_ville: string | null;
 };
 
 /** Les lignes chiffrées du décompte, communes à l'écran et au PDF. */

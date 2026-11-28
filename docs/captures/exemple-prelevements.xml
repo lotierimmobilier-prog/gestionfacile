@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.008.001.02">
 <CstmrDrctDbtInitn>
-<GrpHdr><MsgId>PRLV-2-2026-11-28</MsgId><CreDtTm>2026-11-28T19:12:36</CreDtTm><NbOfTxs>1</NbOfTxs><CtrlSum>450.00</CtrlSum><InitgPty><Nm>Agence Ines</Nm></InitgPty></GrpHdr>
+<GrpHdr><MsgId>PRLV-2-2026-11-28</MsgId><CreDtTm>2026-11-28T19:38:02</CreDtTm><NbOfTxs>1</NbOfTxs><CtrlSum>450.00</CtrlSum><InitgPty><Nm>Agence Ines</Nm></InitgPty></GrpHdr>
 <PmtInf><PmtInfId>PRLV-2-2026-11-28</PmtInfId><PmtMtd>DD</PmtMtd><NbOfTxs>1</NbOfTxs><CtrlSum>450.00</CtrlSum>
 <PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl><LclInstrm><Cd>CORE</Cd></LclInstrm><SeqTp>RCUR</SeqTp></PmtTpInf>
 <ReqdColltnDt>2026-11-28</ReqdColltnDt>
 <Cdtr><Nm>Agence Ines</Nm></Cdtr><CdtrAcct><Id><IBAN>FR7630006000011234567890189</IBAN></Id></CdtrAcct><CdtrAgt><FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId></CdtrAgt><ChrgBr>SLEV</ChrgBr>
 <CdtrSchmeId><Id><PrvtId><Othr><Id>FR12ZZZ123456</Id><SchmeNm><Prtry>SEPA</Prtry></SchmeNm></Othr></PrvtId></Id></CdtrSchmeId>
-<DrctDbtTxInf><PmtId><EndToEndId>PRLV-2-2026-11-28-46cf13bb</EndToEndId></PmtId><InstdAmt Ccy="EUR">450.00</InstdAmt>
-<DrctDbtTx><MndtRltdInf><MndtId>QT-8EDC698BE650</MndtId><DtOfSgntr>2026-11-28</DtOfSgntr></MndtRltdInf></DrctDbtTx>
+<DrctDbtTxInf><PmtId><EndToEndId>PRLV-2-2026-11-28-b3194057</EndToEndId></PmtId><InstdAmt Ccy="EUR">450.00</InstdAmt>
+<DrctDbtTx><MndtRltdInf><MndtId>QT-566FF6E5DE4B</MndtId><DtOfSgntr>2026-11-28</DtOfSgntr></MndtRltdInf></DrctDbtTx>
 <DbtrAgt><FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId></DbtrAgt><Dbtr><Nm>Leroy</Nm></Dbtr><DbtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></DbtrAcct>
 <RmtInf><Ustrd>Loyer, echeances au 28/11/2026</Ustrd></RmtInf></DrctDbtTxInf>
 </PmtInf>

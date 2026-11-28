@@ -93,10 +93,19 @@ select t.lignes('révocation du lien', $$select public.revoquer_acces_locataire(
 select t.role('anon');
 select t.vaut('le lien révoqué ne donne plus rien', $$select public.espace_locataire((select v from t.memo where cle = 'jeton')) is null$$, 'true');
 
+-- Nouvelle adresse du locataire parti ---------------------------------------------------------
+select t.connecter(t.id('alice'));
+select t.refuse('un code postal incomplet', $$select public.enregistrer_adresse_depart(t.id('depart_a'), '5 rue Neuve', '6900', 'Lyon')$$, 'GF080');
+select public.enregistrer_adresse_depart(t.id('depart_a'), ' 5 rue Neuve ', '69002', 'Lyon');
+select t.vaut('la nouvelle adresse est gardée, même après la clôture', $$select statut || ' ' || nouvelle_adresse || ' ' || nouveau_code_postal from public.departs where id = t.id('depart_a')$$, 'cloture 5 rue Neuve 69002');
+select public.enregistrer_adresse_depart(t.id('depart_a'), '', '', '');
+select t.vaut('elle s''efface en la vidant', $$select nouvelle_adresse is null from public.departs where id = t.id('depart_a')$$, 'true');
+
 -- Cloisonnement, rôles, offre -----------------------------------------------------------------
 select t.connecter(t.id('bruno'));
 select t.vaut('un autre compte ne voit ni départs ni accès', $$select (select count(*) from public.departs) + (select count(*) from public.acces_locataires_visibles)$$, '0');
 select t.refuse('ni n''ouvre un départ chez Alice', $$select public.ouvrir_depart(t.id('bail_c'), current_date, true)$$, '42501');
+select t.refuse('ni ne change l''adresse d''un locataire d''Alice', $$select public.enregistrer_adresse_depart(t.id('depart_a'), 'x', '69001', 'Lyon')$$, '42501');
 select t.refuse('ni ne crée un accès à un bail d''Alice', $$select public.creer_acces_locataire(t.id('bail_c'))$$, '42501');
 with l as (insert into public.lots (organisation_id, designation) values (t.id('org_bruno'), 'Z') returning id)
 insert into t.ids select 'bail_z', public.creer_location(t.id('org_bruno'), l.id, '{"nom":"Zed"}', jsonb_build_object('type', 'vide', 'date_debut', current_date, 'loyer_cents', 100)) from l;
@@ -104,3 +113,4 @@ select t.refuse('l''espace locataire fait partie des offres payantes', $$select 
 select t.connecter(t.id('denis'));
 select t.vaut('le lecteur consulte les départs', $$select count(*) from public.departs$$, '2');
 select t.refuse('mais n''en clôture pas', $$select public.cloturer_depart(t.id('depart_b'), current_date)$$, '42501');
+select t.refuse('ni ne change la nouvelle adresse', $$select public.enregistrer_adresse_depart(t.id('depart_b'), 'x', '69001', 'Lyon')$$, '42501');

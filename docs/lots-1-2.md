@@ -273,3 +273,30 @@ Le bloc adresse (`src/lib/adresse-postale.ts`) suit NF Z 10-011 : six lignes au 
 pas de ponctuation dans la voie, code postal et commune en capitales sans accent sur la dernière ligne.
 
 À vérifier : cotes prises de mémoire de la norme, à contrôler sur son texte ou par un essai d'impression sous enveloppe.
+
+## Nouvelle adresse du locataire parti
+
+Migration `20261127000013_adresse_depart.sql`. Sur la fiche du départ, la nouvelle adresse du locataire se saisit et se
+corrige, même après la clôture. Le décompte de sortie est adressé là ; sans elle, il porte l'adresse du logement quitté.
+
+## Lot 7, première partie : rapports et aide à la déclaration
+
+Migration `20261127000014_bilan_fiscal.sql`, vérifications `supabase/tests/98_bilan_fiscal.sql` (17). Page `/rapports`.
+
+**Bilan annuel** (`bilan_annuel`). Par logement : loyers encaissés, charges reçues, dépenses par catégorie. Compte ce qui
+est encaissé dans l'année, pas ce qui était dû. Chaque paiement est rapproché des loyers qu'il solde, du plus ancien au
+plus récent, pour séparer le loyer des charges ; un trop-perçu compte comme loyer payé d'avance. Paiements annulés et
+dépôts de garantie exclus. Les dépenses sans logement sont montrées à part et n'entrent pas dans les calculs.
+
+**Aide à la déclaration** (`src/lib/fiscal.ts`).
+- Location nue : micro-foncier (abattement, si les loyers ne dépassent pas le plafond) comparé au régime réel, présenté
+  par ligne de la déclaration 2044 (211, 221, 222, 223, 224, 227, 229, 250). Le régime au revenu imposable le plus bas
+  est signalé, à titre indicatif.
+- Location meublée : recettes charges comprises, micro-BIC ; le régime réel est renvoyé à un expert-comptable.
+- Seuils et abattements en table `parametres_fiscaux`, datés par année de revenus.
+
+**Export comptable** (offres Plus et Pro) : `/rapports/export?annee=` donne les écritures validées en CSV
+(point-virgule, virgule décimale).
+
+À VALIDER PAR UN FISCALISTE : seuils, abattements et numéros de ligne repris de mémoire ; règle de rattachement d'un
+logement au meublé (type du bail en cours dans l'année) ; traitement des régularisations de charges.

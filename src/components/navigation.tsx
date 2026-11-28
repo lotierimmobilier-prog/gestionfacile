@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileText, KeyRound, Landmark, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
+import { BarChart3, Building2, CreditCard, FileText, KeyRound, Landmark, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
 
 const ENTREES = [
   { href: "/tableau-de-bord", libelle: "Accueil", Icone: LayoutDashboard },
@@ -10,6 +10,7 @@ const ENTREES = [
   { href: "/locations", libelle: "Locations", Icone: KeyRound },
   { href: "/loyers", libelle: "Loyers", Icone: Wallet },
   { href: "/depenses", libelle: "Dépenses", Icone: Receipt },
+  { href: "/rapports", libelle: "Rapports", Icone: BarChart3 },
   { href: "/abonnement", libelle: "Offre", Icone: CreditCard },
   { href: "/parametres", libelle: "Paramètres", Icone: Settings },
 ];
@@ -25,7 +26,7 @@ const ENTREES_PRO = [
 /** Menu principal : une icône et son libellé. En haut sur ordinateur, en bas d'écran sur téléphone. */
 export function Navigation({ pro = false }: { pro?: boolean }) {
   const chemin = usePathname();
-  const entrees = pro ? [...ENTREES.slice(0, 5), ...ENTREES_PRO, ...ENTREES.slice(5)] : ENTREES;
+  const entrees = pro ? [...ENTREES.slice(0, 6), ...ENTREES_PRO, ...ENTREES.slice(6)] : ENTREES;
   return (
     <nav aria-label="Menu principal"
       className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-filet bg-page px-1 pb-1 md:static md:overflow-visible md:gap-1 md:border-0 md:bg-transparent md:p-0">

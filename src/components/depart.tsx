@@ -1,6 +1,6 @@
 import { Formulaire } from "@/components/formulaires";
 import { Champ, Etat, Message, classeSaisie } from "@/components/ui";
-import { cloturerDepart, enregistrerRetenues, ouvrirDepart } from "@/lib/actions-locations";
+import { cloturerDepart, enregistrerAdresseDepart, enregistrerRetenues, ouvrirDepart } from "@/lib/actions-locations";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { lignesDecompte, type Decompte, type Depart } from "@/lib/depart";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -61,6 +61,18 @@ export async function BlocDepart({ bail, gerer }: { bail: Bail; gerer: boolean }
         )}
         <a href={`/locations/${bail.id}/decompte`} target="_blank" rel="noopener"
           className="inline-flex rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Décompte de sortie<span className="sr-only"> (PDF)</span></a>
+        {gerer && (
+          <Formulaire action={enregistrerAdresseDepart} envoyer="Enregistrer l'adresse" className="border-t border-filet pt-5">
+            <input type="hidden" name="depart" value={depart.id} />
+            <Champ libelle="Nouvelle adresse du locataire" aide="Le décompte de sortie est adressé ici. Sans elle, il porte l'adresse du logement quitté.">
+              <input name="adresse" maxLength={200} defaultValue={depart.nouvelle_adresse ?? ""} placeholder="5 rue Neuve" className={classeSaisie} />
+            </Champ>
+            <div className="grid grid-cols-[8rem_1fr] gap-3">
+              <Champ libelle="Code postal"><input name="code_postal" inputMode="numeric" pattern="[0-9]{5}" defaultValue={depart.nouveau_code_postal ?? ""} className={classeSaisie} /></Champ>
+              <Champ libelle="Ville du locataire"><input name="ville" maxLength={100} defaultValue={depart.nouvelle_ville ?? ""} className={classeSaisie} /></Champ>
+            </div>
+          </Formulaire>
+        )}
       </div>
 
       {gerer && depart.statut === "ouvert" && (
