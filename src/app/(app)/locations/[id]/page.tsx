@@ -7,8 +7,8 @@ import { BlocDepart } from "@/components/depart";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, revoquerAccesLocataire } from "@/lib/actions-locations";
-import { LIBELLE_RELANCE, type Relance, type RelanceDue } from "@/lib/relances";
+import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, noterRecommande, revoquerAccesLocataire } from "@/lib/actions-locations";
+import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
@@ -53,9 +53,11 @@ export default async function FicheLocation({ params, searchParams }: {
   const envois = (traces ?? []) as { id: string; objet: string; destinataire: string; statut: "envoye" | "echec"; created_at: string }[];
   const relances = (rel ?? []) as Relance[];
   const echeances = (e ?? []) as EcheanceEtat[];
+  const { data: postes } = await supabase.from("relances_recommandes").select("relance_id, poste_le, numero").in("relance_id", relances.map((r) => r.id));
+  const recommandes = new Map((postes ?? []).map((x) => [x.relance_id as string, x as { poste_le: string; numero: string | null }]));
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
-    ...relances.map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
+    ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
   ];
   const paiements = (p ?? []) as Paiement[];
   const du = echeances.filter((x) => x.en_retard || (x.statut !== "paye" && x.date_echeance <= aujourdhuiParis())).reduce((s, x) => s + x.reste_cents, 0);
@@ -181,7 +183,7 @@ export default async function FicheLocation({ params, searchParams }: {
                 <span className="text-zinc">{relanceDue.jours_retard} jours de retard, {euros(relanceDue.reste_cents)} à réclamer.</span>
               </p>
               {gerer && (
-                <Formulaire action={enregistrerRelance} envoyer="Préparer la lettre de relance" className="mt-3">
+                <Formulaire action={enregistrerRelance} envoyer={relanceDue.niveau === NIVEAU_RECOMMANDE ? "Préparer la mise en demeure" : "Préparer la lettre de relance"} className="mt-3">
                   <input type="hidden" name="bail" value={id} />
                 </Formulaire>
               )}
@@ -194,8 +196,21 @@ export default async function FicheLocation({ params, searchParams }: {
                   <p className="chiffres min-w-0 flex-1 basis-56">
                     <span className="font-semibold">{LIBELLE_RELANCE[r.niveau]}</span> du {dateLongue(r.date_relance)}, pour {euros(r.reste_cents)}
                   </p>
+                  {r.automatique && <Etat ton="neutre">Automatique</Etat>}
                   <a href={`/locations/${id}/relance/${r.id}`} target="_blank" rel="noopener"
                     className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Lettre de relance<span className="sr-only"> du {dateLongue(r.date_relance)} (PDF)</span></a>
+                  {r.niveau === NIVEAU_RECOMMANDE && (recommandes.has(r.id) ? (
+                    <p className="basis-full text-[15px] text-zinc">Postée en recommandé le {dateLongue(recommandes.get(r.id)!.poste_le)}{recommandes.get(r.id)!.numero && `, n° ${recommandes.get(r.id)!.numero}`}.</p>
+                  ) : gerer && (
+                    <Formulaire action={noterRecommande} envoyer="Noter le recommandé" className="basis-full rounded-2xl bg-lave p-4">
+                      <input type="hidden" name="relance" value={r.id} />
+                      <p className="text-[15px]"><strong>À poster en lettre recommandée avec avis de réception.</strong> Imprimez la lettre, signez-la, puis notez ici son dépôt.</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Champ libelle="Déposée à La Poste le"><input name="date" type="date" required min={r.date_relance} max={aujourdhuiParis()} defaultValue={aujourdhuiParis()} className={classeSaisie} /></Champ>
+                        <Champ libelle="Numéro du recommandé" aide="Il figure sur la preuve de dépôt. Facultatif."><input name="numero" maxLength={40} className={classeSaisie} /></Champ>
+                      </div>
+                    </Formulaire>
+                  ))}
                 </li>
               ))}
             </ul>

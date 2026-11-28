@@ -60,6 +60,8 @@ start() {
   # Clé de chiffrement des IBAN, propre à cette machine de développement.
   printf 'CLE_CHIFFREMENT=%s\n' "$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')" >> .env.local
   printf 'COURRIELS_DOSSIER=.courriels\n' >> .env.local
+  # Passage quotidien des relances automatiques : clé de service et secret d'appel, propres à cette machine.
+  printf 'SUPABASE_SERVICE_ROLE_KEY=%s\nCRON_SECRET=secret-local-de-developpement\n' "$(jeton service_role)" >> .env.local
   echo "Pile locale prête. Variables écrites dans .env.local ; lancez « npm run dev »."
 }
 

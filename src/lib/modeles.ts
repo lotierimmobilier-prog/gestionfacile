@@ -6,7 +6,7 @@ export const VARIABLES: Record<string, string> = {
   depuis: "date du plus ancien impayé", bailleur: "votre nom ou celui de l'agence", date: "date de la lettre",
 };
 export type Modele = { titre: string; corps: string };
-export const CODES_MODELES = ["relance_1", "relance_2", "relance_3"] as const;
+export const CODES_MODELES = ["relance_1", "relance_2", "relance_3", "relance_4"] as const;
 export type CodeModele = (typeof CODES_MODELES)[number];
 
 export const MODELES_ORIGINE: Record<CodeModele, Modele & { libelle: string; fichier: string }> = {
@@ -16,7 +16,10 @@ export const MODELES_ORIGINE: Record<CodeModele, Modele & { libelle: string; fic
   relance_2: { libelle: "Seconde relance", fichier: "second-rappel-loyer", titre: "Second rappel de loyer", corps:
     "Malgré mon précédent rappel, le loyer du logement situé {{logement}} reste impayé. Vous devez à ce jour {{montant}}, le plus ancien impayé datant du {{depuis}}.\n\n" +
     "Je vous demande de régler cette somme sans délai. Si vous traversez une difficulté passagère, prenez contact avec moi rapidement : un échéancier peut être convenu." },
-  relance_3: { libelle: "Mise en demeure", fichier: "mise-en-demeure", titre: "Mise en demeure de payer", corps:
+  relance_3: { libelle: "Dernier rappel", fichier: "dernier-rappel-loyer", titre: "Dernier rappel avant mise en demeure", corps:
+    "Mes deux rappels sont restés sans réponse. Vous restez devoir {{montant}} pour le logement situé {{logement}}, le plus ancien impayé datant du {{depuis}}.\n\n" +
+    "Je vous demande de régler cette somme dès réception. Sans paiement ni nouvelle de votre part, je vous adresserai une mise en demeure par lettre recommandée." },
+  relance_4: { libelle: "Mise en demeure", fichier: "mise-en-demeure", titre: "Mise en demeure de payer", corps:
     "Mes précédents rappels sont restés sans effet. Vous restez devoir {{montant}} au titre des loyers et charges du logement situé {{logement}}, le plus ancien impayé datant du {{depuis}}.\n\n" +
     "Par la présente, je vous mets en demeure de régler cette somme dans un délai de huit jours à compter de la réception de ce courrier.\n\n" +
     "À défaut, je me verrai dans l'obligation d'engager les démarches prévues par le bail et par la loi pour en obtenir le recouvrement." },

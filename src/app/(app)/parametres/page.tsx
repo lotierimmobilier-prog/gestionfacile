@@ -1,8 +1,9 @@
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
-import { Champ, LienBouton, Partie, classeSaisie } from "@/components/ui";
+import { reglerRelancesAuto } from "@/lib/actions-locations";
+import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerMarque } from "@/lib/actions-marque";
-import { LIBELLE_ROLE, estProprietaire } from "@/lib/droits";
+import { LIBELLE_ROLE, estProprietaire, peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Role } from "@/lib/types";
@@ -15,6 +16,12 @@ export default async function Parametres() {
   const c = await contexte();
   const supabase = await supabaseServeur();
   const { data: membres } = await supabase.from("organisation_membres").select("user_id, role").eq("organisation_id", c.organisation.id);
+  const [{ data: niveaux }, { data: relancesAutoOuvertes }, { data: reglage }] = await Promise.all([
+    supabase.from("relances_niveaux").select("niveau, jours, libelle, recommande").order("niveau"),
+    supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "envois_automatiques" }),
+    supabase.from("reglages_relances").select("automatique").eq("organisation_id", c.organisation.id).maybeSingle(),
+  ]);
+  const relancesAuto = reglage?.automatique ?? false;
   const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
   const m = c.marque;
   const proprietaire = estProprietaire(c.role);
@@ -107,6 +114,29 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
+      <Partie titre="Relances de loyers impayés" id="relances">
+        <ol className="grid max-w-3xl gap-x-6 gap-y-2 text-[15px] sm:grid-cols-2">
+          {(niveaux ?? []).map((n) => (
+            <li key={n.niveau} className="flex gap-3"><span className="chiffres w-12 shrink-0 font-semibold">J+{n.jours}</span>
+              <span>{n.libelle}{n.recommande ? ", à poster en lettre recommandée" : ", par e-mail"}</span></li>
+          ))}
+        </ol>
+        <p className="mt-3 max-w-2xl text-sm text-zinc">Les jours se comptent depuis la date d'échéance du plus ancien loyer impayé. Chaque relance s'arrête dès que le locataire a payé.</p>
+        {relancesAutoOuvertes && peutGerer(c.role) ? (
+          <Formulaire key={String(relancesAuto)} action={reglerRelancesAuto} envoyer="Enregistrer" className="mt-5 max-w-2xl border-t border-filet pt-5">
+            <input type="hidden" name="org" value={c.organisation.id} />
+            <p><Etat ton={relancesAuto ? "ok" : "neutre"}>{relancesAuto ? "Envoi automatique activé" : "Envoi automatique désactivé"}</Etat></p>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="actif" defaultChecked={relancesAuto} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Envoyer les relances automatiquement</span><br />
+                <span className="text-[15px] text-zinc">Chaque matin, les trois premières relances partent par e-mail au locataire. La mise en demeure vous est envoyée, prête à imprimer et à poster en recommandé.</span></span>
+            </label>
+          </Formulaire>
+        ) : !relancesAutoOuvertes ? (
+          <p className="mt-4 max-w-2xl text-[15px] text-zinc">Aujourd'hui, vous préparez chaque relance d'un clic depuis la fiche de la location. L'envoi automatique fait partie des offres Plus et Pro Agence. <a href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</a></p>
+        ) : null}
+      </Partie>
+
       <Partie titre="Modèles de courriers">
         <p className="max-w-2xl text-[15px] text-zinc">Les lettres de relance partent avec un texte prêt à l'emploi. Vous pouvez le réécrire à votre façon.</p>
         <LienBouton href="/modeles" ton="contour" className="mt-4">Voir les modèles</LienBouton>

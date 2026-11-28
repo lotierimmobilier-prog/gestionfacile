@@ -419,12 +419,12 @@ import { composerRelance, LIBELLE_RELANCE } from "../relances";
 
 describe("lettres de relance", () => {
   const base = { bailleur: "Alice Martin", locataire: "Mme Camille Durand", logement: "12 rue des Lilas, 69003 Lyon", resteCents: 130000, impayeDepuis: "2026-10-01", faitLe: "2026-11-27" };
-  it("trois niveaux, trois titres", () => {
-    expect([1, 2, 3].map((n) => composerRelance({ ...base, niveau: n }).titre)).toEqual(["Rappel de loyer", "Second rappel de loyer", "Mise en demeure de payer"]);
-    expect(LIBELLE_RELANCE[3]).toBe("Mise en demeure");
+  it("quatre niveaux, quatre titres", () => {
+    expect([1, 2, 3, 4].map((n) => composerRelance({ ...base, niveau: n }).titre)).toEqual(["Rappel de loyer", "Second rappel de loyer", "Dernier rappel avant mise en demeure", "Mise en demeure de payer"]);
+    expect(LIBELLE_RELANCE[4]).toBe("Mise en demeure");
   });
   it("chaque lettre donne le montant dû et la date du plus ancien impayé", () => {
-    for (const n of [1, 2, 3]) {
+    for (const n of [1, 2, 3, 4]) {
       const l = composerRelance({ ...base, niveau: n });
       expect(l.paragraphes.join(" ")).toContain("1 300,00 €");
       expect(l.paragraphes.join(" ")).toContain("1er octobre 2026");
@@ -433,9 +433,12 @@ describe("lettres de relance", () => {
   });
   it("le ton monte d'un niveau à l'autre, la mise en demeure fixe un délai", () => {
     expect(composerRelance({ ...base, niveau: 1 }).paragraphes.join(" ")).toContain("sans doute d'un oubli");
-    expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("mets en demeure");
-    expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("huit jours");
-    expect(composerRelance({ ...base, niveau: 3 }).nomFichier).toBe("mise-en-demeure-2026-11-27.pdf");
+    expect(composerRelance({ ...base, niveau: 3 }).paragraphes.join(" ")).toContain("lettre recommandée");
+    expect(composerRelance({ ...base, niveau: 4 }).paragraphes.join(" ")).toContain("mets en demeure");
+    expect(composerRelance({ ...base, niveau: 4 }).paragraphes.join(" ")).toContain("huit jours");
+    expect(composerRelance({ ...base, niveau: 4 }).nomFichier).toBe("mise-en-demeure-2026-11-27.pdf");
+    expect(composerRelance({ ...base, niveau: 4 }).mention).toBe("Fait le 27 novembre 2026. Lettre recommandée avec avis de réception.");
+    expect(composerRelance({ ...base, niveau: 3 }).mention).toBe("Fait le 27 novembre 2026.");
   });
 });
 
@@ -495,11 +498,11 @@ describe("modèles de courriers", () => {
     for (const m of Object.values(MODELES_ORIGINE)) expect(defautModele(m)).toBeNull();
   });
   it("une relance reprend le modèle du compte, sinon le texte d'origine", () => {
-    const l = composerRelance({ ...base, niveau: 3, modele: { titre: "Dernier avis", corps: "Réglez {{montant}} dus depuis le {{depuis}}.\n\n{{bailleur}}, le {{date}}" } });
+    const l = composerRelance({ ...base, niveau: 4, modele: { titre: "Dernier avis", corps: "Réglez {{montant}} dus depuis le {{depuis}}.\n\n{{bailleur}}, le {{date}}" } });
     expect(l.titre).toBe("Dernier avis");
     expect(l.paragraphes).toEqual(["Mme Camille Durand,", "Réglez 1 300,00 € dus depuis le 1er octobre 2026.", "Alice Martin, le 27 novembre 2026"]);
     expect(l.nomFichier).toBe("mise-en-demeure-2026-11-27.pdf");
-    expect(composerRelance({ ...base, niveau: 3, modele: null }).titre).toBe("Mise en demeure de payer");
+    expect(composerRelance({ ...base, niveau: 4, modele: null }).titre).toBe("Mise en demeure de payer");
   });
 });
 

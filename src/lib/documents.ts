@@ -35,15 +35,21 @@ export async function pdfQuittance(bailId: string, echeanceId: string) {
   return { ...k, echeance: e, nomFichier: q.nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, k.locataire, k.logement, k.c.marque?.couleur) };
 }
 
+/** Lettre de relance, à partir de données déjà lues : sert aussi au passage automatique, sans session. */
+export async function fabriquerRelance(d: { bailleur: { nom: string; adresse: string }; locataire: string; logement: string; relance: Relance; couleur?: string | null }) {
+  const r = d.relance;
+  const lettre = composerRelance({ bailleur: d.bailleur.nom, locataire: d.locataire, logement: d.logement, niveau: r.niveau, resteCents: r.reste_cents, impayeDepuis: r.impaye_depuis, faitLe: r.date_relance,
+    modele: r.modele_corps ? { titre: r.modele_titre ?? "", corps: r.modele_corps } : null });
+  return { titre: lettre.titre, nomFichier: lettre.nomFichier, pdf: await documentEnPdf(lettre, d.bailleur, d.locataire, d.logement, d.couleur) };
+}
+
 export async function pdfRelance(bailId: string, relanceId: string) {
   const k = await cadre(bailId);
   if (!k) return null;
   const { data } = await k.supabase.from("relances").select("*").eq("id", relanceId).eq("bail_id", bailId).maybeSingle();
   const r = data as Relance | null;
   if (!r) return null;
-  const lettre = composerRelance({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, niveau: r.niveau, resteCents: r.reste_cents, impayeDepuis: r.impaye_depuis, faitLe: r.date_relance,
-    modele: r.modele_corps ? { titre: r.modele_titre ?? "", corps: r.modele_corps } : null });
-  return { ...k, relance: r, titre: lettre.titre, nomFichier: lettre.nomFichier, pdf: await documentEnPdf(lettre, k.bailleur, k.locataire, k.logement, k.c.marque?.couleur) };
+  return { ...k, relance: r, ...(await fabriquerRelance({ bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, relance: r, couleur: k.c.marque?.couleur })) };
 }
 
 export const reponsePdf = (pdf: Uint8Array, nomFichier: string) => new Response(Buffer.from(pdf), {

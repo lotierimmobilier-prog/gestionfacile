@@ -263,9 +263,9 @@ test("loyers : une location, un paiement partiel donne un reçu, le solde donne 
   expect(octets.subarray(0, 5).toString()).toBe("%PDF-");
   (await import("node:fs")).writeFileSync("docs/captures/exemple-quittance.pdf", octets);
 
-  // Le second mois est en retard : à partir de cinq jours, une relance est proposée ; sa lettre sort en PDF, une seule fois.
+  // Le second mois est en retard : à partir de six jours, une relance est proposée ; sa lettre sort en PDF, une seule fois.
   if (new Date().getDate() >= 7) {
-    await expect(page.getByText(/(Relance simple|Seconde relance|Mise en demeure) à envoyer\./)).toBeVisible();
+    await expect(page.getByText(/(Relance simple|Seconde relance|Dernier rappel|Mise en demeure) à envoyer\./)).toBeVisible();
     await page.getByRole("button", { name: "Préparer la lettre de relance" }).click();
     const relance = page.getByRole("link", { name: /^Lettre de relance/ });
     await expect(relance).toHaveCount(1);
@@ -597,7 +597,7 @@ test("modèles de courriers : une agence réécrit sa relance, un compte gratuit
   await page.goto("/parametres");
   await page.getByRole("link", { name: "Voir les modèles" }).click();
   await expect(page.getByRole("heading", { name: "Modèles de courriers" })).toBeVisible();
-  await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(4);
 
   // Sans le montant, le modèle est refusé et la saisie reste à l'écran.
   const texte = page.getByLabel("Texte de la lettre, relance simple");
@@ -612,7 +612,7 @@ test("modèles de courriers : une agence réécrit sa relance, un compte gratuit
   await expect(page.getByText("Texte personnalisé", { exact: true })).toHaveCount(1);
   await capture(page, "34-modeles");
   await page.getByRole("button", { name: /Revenir au texte d'origine/ }).click();
-  await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(4);
   await expect(page.getByLabel("Titre de la lettre, relance simple")).toHaveValue("Rappel de loyer");
 
   // Offre gratuite : lecture seule, avec le chemin vers les offres.
@@ -706,4 +706,64 @@ test("e-mail : la quittance part au locataire avec sa pièce jointe, et l'envoi 
   expect(messages[0].objet).toMatch(/^Votre quittance de loyer, /);
   expect(messages[0].piece).toMatch(/\.pdf$/);
   expect(messages[0].octets).toBeGreaterThan(1000);
+});
+
+test("relances automatiques : calendrier, option du compte, passage quotidien, mise en demeure à poster", async ({ page, request }) => {
+  const fs = await import("node:fs");
+  await inscrire(page, "Rose", `rose-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Rose");
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Studio A");
+  await ajouterLogement(page, "Studio B");
+
+  // Deux locations en retard : l'une de 8 jours (relance simple), l'autre de 40 jours (mise en demeure).
+  const ilYA = (jours: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - jours * 86400000));
+  const fiches: Record<string, string> = {};
+  for (const [nom, logement, jours] of [["Martin", "Studio A", 8], ["Bernard", "Studio B", 40]] as const) {
+    await page.goto("/locations");
+    await page.getByLabel("Logement loué").selectOption((await page.locator("option", { hasText: logement }).getAttribute("value"))!);
+    await page.getByLabel("Nom du locataire", { exact: true }).fill(nom);
+    await page.getByLabel("Adresse e-mail du locataire").fill(`${nom.toLowerCase()}@exemple.test`);
+    await page.getByLabel("Date d'entrée").fill(ilYA(jours));
+    await page.getByLabel("Loyer mensuel hors charges (€)").fill("500");
+    await page.getByRole("button", { name: "Créer la location" }).click();
+    await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+    fiches[nom] = page.url();
+  }
+
+  // Sans le secret, le passage est refusé ; option coupée, il ne fait rien.
+  expect((await request.post("/api/cron/relances")).status()).toBe(401);
+  const passer = async () => (await request.post("/api/cron/relances", { headers: { authorization: "Bearer secret-local-de-developpement" } })).json();
+  await passer();                                                              // vide ce que d'autres comptes d'essai auraient en attente
+  expect((await passer()).relances).toBe(0);
+
+  await page.goto("/parametres");
+  await expect(page.getByText("J+6", { exact: true })).toBeVisible();
+  await expect(page.getByText("Mise en demeure, à poster en lettre recommandée")).toBeVisible();
+  await page.getByLabel(/Envoyer les relances automatiquement/).check();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Envoi automatique activé", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/Envoyer les relances automatiquement/)).toBeChecked();
+  await capture(page, "37-relances-automatiques");
+
+  fs.rmSync(".courriels", { recursive: true, force: true });
+  expect(await passer()).toEqual({ relances: 2, envoyees: 1, aPoster: 1, sansAdresse: 0, echecs: 0 });
+  expect((await passer()).relances).toBe(0);                                   // rien ne part deux fois
+  const messages = fs.readdirSync(".courriels").map((f) => JSON.parse(fs.readFileSync(`.courriels/${f}`, "utf8")));
+  expect(messages.map((m) => m.a).sort()).toEqual([`martin@exemple.test`, `rose-${unique}@exemple.test`].sort());
+  expect(messages.find((m) => m.a === "martin@exemple.test").objet).toBe("Rappel de loyer");
+  expect(messages.find((m) => m.a !== "martin@exemple.test").objet).toBe("À poster en recommandé : mise en demeure de Bernard");
+
+  // La relance simple est tracée ; la mise en demeure attend son recommandé.
+  await page.goto(fiches.Martin);
+  await expect(page.getByText("Automatique", { exact: true })).toBeVisible();
+  await expect(page.getByText("Rappel de loyer, à martin@exemple.test")).toBeVisible();
+  await page.goto(fiches.Bernard);
+  await expect(page.getByText("À poster en lettre recommandée avec avis de réception.")).toBeVisible();
+  await page.getByLabel("Numéro du recommandé").fill("1A 123 456 7890 1");
+  await page.getByRole("button", { name: "Noter le recommandé" }).click();
+  await expect(page.getByText(/Postée en recommandé le .*, n° 1A 123 456 7890 1\./)).toBeVisible();
+  await capture(page, "38-mise-en-demeure-recommande");
 });

@@ -29,7 +29,7 @@ with l as (insert into public.lots (organisation_id, designation) values (t.id('
 insert into t.ids select 'lot_' || lower(designation), id from l;
 insert into t.ids select 'bail_' || x.nom, public.creer_location(t.id('org_alice'), t.id('lot_' || x.nom), jsonb_build_object('nom', 'Loc ' || x.nom),
   jsonb_build_object('type', 'vide', 'date_debut', current_date - x.jours, 'loyer_cents', 60000))
-  from (values ('a', 7), ('b', 20)) x(nom, jours);
+  from (values ('a', 7), ('b', 13)) x(nom, jours);
 insert into t.ids select 'r1', public.enregistrer_relance(t.id('bail_a'));
 select t.vaut('la relance reprend le modèle du compte', $$select modele_titre || ' : ' || modele_corps from public.relances where id = t.id('r1')$$, 'Rappel amical : Il reste {{montant}}.');
 insert into t.ids select 'r2', public.enregistrer_relance(t.id('bail_b'));
@@ -41,12 +41,12 @@ select public.retablir_modele(t.id('org_alice'), 'relance_1');
 select t.vaut('rétablir supprime le modèle du compte', $$select count(*) from public.modeles_documents$$, '0');
 
 -- Cloisonnement et rôles.
-select public.enregistrer_modele(t.id('org_alice'), 'relance_3', 'Mise en demeure', 'Réglez {{montant}} sous huit jours.');
+select public.enregistrer_modele(t.id('org_alice'), 'relance_4', 'Mise en demeure', 'Réglez {{montant}} sous huit jours.');
 select t.connecter(t.id('bruno'));
 select t.vaut('un autre compte ne voit pas les modèles d''Alice', $$select count(*) from public.modeles_documents$$, '0');
-select t.refuse('ni ne les modifie', $$select public.enregistrer_modele(t.id('org_alice'), 'relance_3', 'X', '{{montant}}')$$, '42501');
-select t.refuse('ni ne les rétablit', $$select public.retablir_modele(t.id('org_alice'), 'relance_3')$$, '42501');
+select t.refuse('ni ne les modifie', $$select public.enregistrer_modele(t.id('org_alice'), 'relance_4', 'X', '{{montant}}')$$, '42501');
+select t.refuse('ni ne les rétablit', $$select public.retablir_modele(t.id('org_alice'), 'relance_4')$$, '42501');
 select t.connecter(t.id('denis'));
 select t.vaut('le lecteur voit le modèle', $$select count(*) from public.modeles_documents$$, '1');
-select t.refuse('mais ne le modifie pas', $$select public.enregistrer_modele(t.id('org_alice'), 'relance_3', 'X', '{{montant}}')$$, '42501');
+select t.refuse('mais ne le modifie pas', $$select public.enregistrer_modele(t.id('org_alice'), 'relance_4', 'X', '{{montant}}')$$, '42501');
 

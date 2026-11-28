@@ -320,3 +320,31 @@ en indésirables ; brancher aussi les e-mails de connexion de Supabase (confirma
 
 Restent : envois automatiques (offre Plus), envoi du décompte de sortie, de la lettre de révision et du lien de l'espace
 locataire.
+
+## Relances : quatre niveaux et envoi automatique
+
+Migration `20261127000016_relances_auto.sql`, vérifications dans `supabase/tests/95_relances.sql` (38).
+Remplace le calendrier à trois niveaux décrit plus haut.
+
+| Jour | Relance | Envoi |
+|---|---|---|
+| J+6 | Relance simple | e-mail |
+| J+12 | Seconde relance | e-mail |
+| J+15 | Dernier rappel avant mise en demeure | e-mail |
+| J+30 | Mise en demeure | lettre recommandée avec avis de réception |
+
+Les jours se comptent depuis l'échéance du plus ancien loyer impayé. Ces délais sont une pratique de gestion, pas une
+règle de loi : ils vivent dans la table `relances_niveaux`. Un niveau ne part qu'une fois par impayé.
+
+**Envoi automatique** (offres Plus et Pro, option du compte dans Paramètres, désactivée par défaut). Chaque jour, le
+serveur enregistre la relance due et l'envoie par e-mail au locataire (niveaux 1 à 3), avec la lettre en pièce jointe
+et une trace de l'envoi. Un locataire sans adresse e-mail n'est pas relancé par e-mail : la lettre reste à télécharger.
+La mise en demeure ne part pas par e-mail : elle est envoyée au bailleur, prête à imprimer, et la fiche de la location
+attend la date de dépôt et le numéro du recommandé (`relances_recommandes`).
+
+**Mise en service.** Le passage est la route `POST /api/cron/relances`, à appeler une fois par jour (planificateur de
+l'hébergeur) avec l'en-tête `Authorization: Bearer <CRON_SECRET>`. Elle demande deux variables d'environnement,
+serveur uniquement : `CRON_SECRET` et `SUPABASE_SERVICE_ROLE_KEY`. Sans elles, la route répond 404.
+
+À valider : textes du dernier rappel et de la mise en demeure ; envoi du recommandé par un service en ligne (lettre
+recommandée électronique) au lieu de l'impression.

@@ -179,3 +179,22 @@ export async function enregistrerAdresseDepart(_: Retour, f: FormData): Promise<
   revalidatePath("/", "layout");
   return { info: "Adresse enregistrée. Le décompte de sortie partira à cette adresse." };
 }
+
+/** Mise en demeure postée : date de dépôt et numéro du recommandé. */
+export async function noterRecommande(_: Retour, f: FormData): Promise<Retour> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date"))) return { erreur: "Indiquez la date de dépôt à La Poste." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("noter_recommande", { p_relance: texte(f, "relance"), p_date: texte(f, "date"), p_numero: texte(f, "numero") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Recommandé noté." };
+}
+
+export async function reglerRelancesAuto(_: Retour, f: FormData): Promise<Retour> {
+  const actif = f.get("actif") === "on";
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("regler_relances_auto", { p_org: texte(f, "org"), p_actif: actif });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: actif ? "Relances automatiques activées. Le premier passage aura lieu demain matin." : "Relances automatiques désactivées." };
+}
