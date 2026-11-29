@@ -1223,3 +1223,13 @@ describe("tâches et échéances", () => {
     expect(delaiLisible(5)).toBe("dans 5 jours");
   });
 });
+
+import { courrielEspaceProprietaire } from "../courriel";
+describe("espace du propriétaire", () => {
+  it("l'e-mail nomme l'agence, donne le lien, et rappelle qu'il est personnel", () => {
+    const m = courrielEspaceProprietaire({ agence: "Agence du Port", lien: "https://quittancio.fr/proprietaire/abc" });
+    expect(m.objet).toBe("Agence du Port vous ouvre votre espace propriétaire");
+    expect(m.texte).toContain("https://quittancio.fr/proprietaire/abc");
+    expect(m.texte).toContain("ne le transmettez pas");
+  });
+});

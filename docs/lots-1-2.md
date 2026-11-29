@@ -603,3 +603,11 @@ Migration `20261127000034_demandes_locataire.sql`, vérifications `supabase/test
 cela crée une intervention « demande » (origine locataire) rattachée à sa location. Le bailleur la voit dans Travaux et sur le tableau de bord, l'accepte (« à faire ») ou la refuse ; le locataire suit
 l'état en mots simples (envoyée, prise en compte, en cours, terminée, non retenue), sans voir coût ni prestataire. Texte seulement ; 3 demandes par jour et 10 en attente au plus par location ;
 titre et détail bornés et nettoyés par la base ; un lien invalide ou révoqué reçoit toujours la même réponse.
+
+## Espace en ligne du propriétaire (offre Pro Agence)
+
+Migration `20261127000036_espace_proprietaire.sql`, vérifications `supabase/tests/99_espace_proprietaire.sql` (20). Mandats › « Espace en ligne du propriétaire » : l'agence crée un lien personnel
+par propriétaire (envoyé par e-mail si l'adresse est connue, sinon à transmettre ; un nouveau lien remplace l'ancien ; révocable d'un clic ; seule l'empreinte est gardée). Le propriétaire, sans compte,
+ouvre `/proprietaire/<lien>` : ses mandats, ses logements (locataire, loyer, dernier loyer payé, en attente ou en retard) et ses comptes rendus de gestion validés, téléchargeables en PDF au logo de l'agence.
+Cloisonné par propriétaire ; une agence qui quitte l'offre Pro ferme les espaces. Les fonctions « plusieurs bailleurs », « répartition d'immeuble » et « contentieux », annoncées sans exister,
+ont été retirées des offres (`20261127000035_retirer_fonctions_absentes.sql`).

@@ -87,3 +87,11 @@ export function courrielInvitation(d: { invitant: string; compte: string; role: 
     texte: `Bonjour,\n\n${invitant} vous invite à rejoindre le compte « ${compte} » sur ${NOM_PRODUIT}, avec le rôle : ${d.role.toLowerCase()}.\n\nPour accepter :\n1. connectez-vous à ${NOM_PRODUIT}, ou créez un compte, avec cette adresse e-mail ;\n2. ouvrez ce lien :\n${d.lien}\n\nLe lien est valable sept jours et ne fonctionne qu'avec cette adresse e-mail. Si vous ne connaissez pas ${invitant}, ignorez ce message : il ne se passera rien.\n\n${pied(invitant)}`,
   };
 }
+
+/** Le lien personnel de l'espace du propriétaire (il n'est montré qu'une fois : l'e-mail est le moyen de le lui remettre). */
+export function courrielEspaceProprietaire(d: { agence: string; lien: string }): Courriel {
+  return {
+    objet: `${d.agence} vous ouvre votre espace propriétaire`,
+    texte: `Bonjour,\n\n${d.agence} vous ouvre votre espace propriétaire : vous y suivez vos logements, vos loyers et vos comptes rendus de gestion, que vous téléchargez en PDF.\n\nVotre lien personnel :\n${d.lien}\n\nCe lien vous est personnel : ne le transmettez pas.\n\n${pied(d.agence)}`,
+  };
+}

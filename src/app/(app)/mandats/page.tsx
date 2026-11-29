@@ -3,6 +3,7 @@ import { Formulaire } from "@/components/formulaires";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerIbanProprietaire } from "@/lib/actions-banque";
 import { creerMandat, rattacherLot } from "@/lib/actions-pro";
+import { creerAccesProprietaire, revoquerAccesProprietaire } from "@/lib/actions-proprietaire";
 import { taux } from "@/lib/crg";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
@@ -19,11 +20,13 @@ export default async function Mandats() {
   const c = await contexte();
   if (c.plan.edition !== "pro") notFound();
   const supabase = await supabaseServeur();
-  const [{ data: m }, { data: l }, { data: b }] = await Promise.all([
+  const [{ data: m }, { data: l }, { data: b }, { data: avecAcces }] = await Promise.all([
     supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, proprietaires(id, civilite, prenom, nom, email, iban_fin)").eq("organisation_id", c.organisation.id).order("numero"),
     supabase.from("lots").select("id, designation, mandat_id, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
     supabase.from("baux").select("lot_id").eq("organisation_id", c.organisation.id),
+    supabase.rpc("proprietaires_avec_acces", { p_org: c.organisation.id }),
   ]);
+  const accesActifs = new Set((avecAcces ?? []) as string[]);
   const mandats = (m ?? []) as unknown as Mandat[];
   const lots = ((l ?? []) as LotCourt[]).filter((x) => !x.est_demo);
   const loues = new Set((b ?? []).map((x) => x.lot_id as string));
@@ -61,6 +64,26 @@ export default async function Mandats() {
                         <input type="hidden" name="proprietaire" value={x.proprietaires.id} />
                         <Champ libelle={`IBAN du propriétaire, mandat n° ${x.numero}`}><input name="iban" required autoComplete="off" className={classeSaisie} /></Champ>
                       </Formulaire>
+                    )}
+                    {gerer && (
+                      <div className="rounded-2xl bg-lave p-4">
+                        <h4 className="font-semibold">Espace en ligne du propriétaire</h4>
+                        <p className="mt-1 text-[15px] text-zinc">
+                          {accesActifs.has(x.proprietaires.id)
+                            ? "Un lien est actif : il voit ses logements, ses loyers et ses comptes rendus de gestion. Un nouveau lien remplace le précédent."
+                            : "Donnez-lui un lien personnel : il suit ses logements, ses loyers et télécharge ses comptes rendus de gestion, sans compte ni mot de passe."}
+                        </p>
+                        <Formulaire action={creerAccesProprietaire} envoyer={accesActifs.has(x.proprietaires.id) ? "Créer un nouveau lien" : "Créer le lien"} className="mt-3">
+                          <input type="hidden" name="proprietaire" value={x.proprietaires.id} />
+                          {x.proprietaires.email && (
+                            <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" name="envoyer" defaultChecked className="h-4 w-4 accent-email" />Envoyer le lien à {x.proprietaires.email}<span className="sr-only"> (mandat n° {x.numero})</span></label>
+                          )}
+                        </Formulaire>
+                        {accesActifs.has(x.proprietaires.id) && (
+                          <form action={revoquerAccesProprietaire} className="mt-2"><input type="hidden" name="proprietaire" value={x.proprietaires.id} />
+                            <button className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Révoquer le lien<span className="sr-only"> de {nomProprietaire(x.proprietaires)}</span></button></form>
+                        )}
+                      </div>
                     )}
                     {gerer && libres.length > 0 && (
                       <Formulaire action={rattacherLot} envoyer="Rattacher ce logement" className="flex flex-wrap items-end gap-3 space-y-0!">
