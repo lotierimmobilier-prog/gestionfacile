@@ -1,5 +1,10 @@
 import { SimulateurPrix } from "@/components/accueil/simulateur-prix";
-import { Message } from "@/components/ui";
+import { Formulaire } from "@/components/formulaires";
+import { Carte, LienBouton, Message, Partie } from "@/components/ui";
+import { contactEditeur } from "@/contenu/editeur";
+import { resilierAbonnement } from "@/lib/actions-abonnement";
+import { estProprietaire } from "@/lib/droits";
+import { NOM_PRODUIT } from "@/lib/produit";
 import { premierPrix, prixIllimite, type Palier } from "@/lib/tarifs";
 import { euros } from "@/lib/argent";
 import { joursEssaiRestants } from "@/lib/offres";
@@ -35,6 +40,13 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
   const joursEssai = joursEssaiRestants(c.abonnement, new Date());
   const lignes = [...SOCLE.map((libelle) => ({ code: libelle, libelle, socle: true })), ...fonctions.map((x) => ({ ...x, socle: false }))];
   const cellule = "border-b border-filet px-3 py-2.5 text-center";
+  // L'offre au-dessus : la suivante de la même famille (un particulier ne se voit pas proposer l'offre des agences).
+  const suivante = plans.filter((x) => x.ordre > c.plan.ordre && x.edition === c.plan.edition).sort((a, b) => a.ordre - b.ordre)[0] ?? null;
+  const libelleDe = new Map((f ?? []).map((x) => [x.code as string, x.libelle as string]));
+  const apports = suivante ? suivante.plan_fonctionnalites.map((x) => x.fonctionnalite_code).filter((code) => !ouvert(plans.find((x) => x.code === c.plan.code)!, code)).map((code) => libelleDe.get(code) ?? code) : [];
+  const actuelle = plans.find((x) => x.code === c.plan.code);
+  const fonctionsActuelles = actuelle ? actuelle.plan_fonctionnalites.map((x) => libelleDe.get(x.fonctionnalite_code) ?? x.fonctionnalite_code) : [];
+  const titulaire = estProprietaire(c.role);
 
   return (
     <div className="space-y-8">
@@ -50,6 +62,42 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
         <Message ton="alerte">
           Votre offre {c.plan.nom} comprend {c.quota.maximum} logements et vous les utilisez tous. Pour en ajouter, passez à l'offre supérieure. Vos données actuelles restent intactes.
         </Message>
+      )}
+
+      <Partie titre="Votre offre">
+        <Carte>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-2xl font-bold">{c.plan.nom}</p>
+              <p className="text-[15px] text-zinc">{c.plan.edition === "pro" ? "Agences" : "Particuliers et SCI"}</p>
+            </div>
+            <p className="text-lg font-semibold">{prix(c.plan, paliers)}</p>
+          </div>
+          <p className="mt-3">
+            {c.quota.maximum ? `${c.quota.utilises} logement${c.quota.utilises > 1 ? "s" : ""} utilisé${c.quota.utilises > 1 ? "s" : ""} sur ${c.quota.maximum}.` : `${c.quota.utilises} logement${c.quota.utilises > 1 ? "s" : ""}, sans limite.`}
+            {joursEssai !== null && joursEssai >= 0 && ` Essai gratuit : encore ${joursEssai} jour${joursEssai > 1 ? "s" : ""}.`}
+          </p>
+          {fonctionsActuelles.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-[15px]">{fonctionsActuelles.map((x) => <li key={x}>{x}</li>)}</ul>}
+        </Carte>
+      </Partie>
+
+      {suivante ? (
+        <Partie titre={`Passer à l'offre ${suivante.nom}`}>
+          <Carte className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <p className="text-2xl font-bold">{suivante.nom}</p>
+              <p className="text-lg font-semibold">{prix(suivante, paliers)}</p>
+            </div>
+            <p>{suivante.lots_max ? `Jusqu'à ${suivante.lots_max} logements.` : "Davantage de logements, selon la formule choisie."}</p>
+            {apports.length > 0 && (
+              <div><p className="font-semibold">Ce que vous gagnez</p><ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">{apports.map((x) => <li key={x}>{x}</li>)}</ul></div>
+            )}
+            <p className="text-[15px] text-zinc">Sans durée d'engagement : vous pouvez résilier à tout moment. La souscription en ligne ouvre prochainement ; en attendant, écrivez-nous et nous activons l'offre sur votre compte.</p>
+            <LienBouton href={`mailto:${contactEditeur()}?subject=${encodeURIComponent(`Passer à l'offre ${suivante.nom}`)}`}>Passer à l'offre {suivante.nom}</LienBouton>
+          </Carte>
+        </Partie>
+      ) : (
+        <Message ton="ok">Vous avez l'offre la plus complète de votre famille : rien à ajouter.</Message>
       )}
 
       {/* Téléphone : une carte par offre, lisible sans défiler de côté. */}
@@ -128,6 +176,21 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
       </div>
       {paliers.length > 0 && <SimulateurPrix paliers={paliers} gratuits={gratuits} />}
       <p className="px-1 text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>
+
+      <Partie titre="Résilier mon abonnement">
+        {c.plan.code === "gratuit" ? (
+          <Carte><p className="text-zinc">Vous êtes sur l'offre gratuite, sans engagement : il n'y a rien à résilier. Votre compte reste ouvert aussi longtemps que vous le souhaitez.</p></Carte>
+        ) : titulaire ? (
+          <Carte>
+            <p>En résiliant, votre compte repasse à l'offre gratuite ({gratuits} logement{gratuits > 1 ? "s" : ""}). <strong>Vos données sont conservées</strong> : rien n'est supprimé. Les options de l'offre {c.plan.nom} cessent ; au-delà de la limite de l'offre gratuite, vous ne pouvez plus ajouter de logement. Vous pourrez reprendre une offre à tout moment.</p>
+            <Formulaire action={resilierAbonnement} envoyer="Résilier mon abonnement" className="mt-4">
+              <label className="flex items-start gap-2 text-[15px]"><input type="checkbox" name="confirmer" className="mt-1 h-4 w-4 accent-email" />Je confirme vouloir résilier l'offre {c.plan.nom} de mon compte {NOM_PRODUIT}.</label>
+            </Formulaire>
+          </Carte>
+        ) : (
+          <Carte><p className="text-zinc">Seul le titulaire du compte peut résilier l'abonnement.</p></Carte>
+        )}
+      </Partie>
     </div>
   );
 }
