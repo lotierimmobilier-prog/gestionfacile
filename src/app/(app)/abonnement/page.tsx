@@ -3,6 +3,7 @@ import { Formulaire } from "@/components/formulaires";
 import { Carte, Message, Partie } from "@/components/ui";
 import { annulerDemandeOffre, resilierAbonnement, testerFormule } from "@/lib/actions-abonnement";
 import { estProprietaire } from "@/lib/droits";
+import { lireSecret } from "@/lib/integrations";
 import { NOM_PRODUIT } from "@/lib/produit";
 import { premierPrix, prixIllimite, prixPourLogements, type Palier } from "@/lib/tarifs";
 import { euros } from "@/lib/argent";
@@ -22,8 +23,8 @@ type PlanComplet = Plan & { plan_fonctionnalites: { fonctionnalite_code: string 
 const prix = (p: Plan, paliers: Palier[] = []) =>
   p.code === "plus" && paliers.length ? `De ${euros(premierPrix(paliers) ?? 0)} à ${euros(prixIllimite(paliers) ?? 0)} par mois` : p.prix_mensuel_cents === null ? "Tarif à venir" : p.prix_mensuel_cents === 0 ? "0 € à vie" : `${euros(p.prix_mensuel_cents)} par mois`;
 
-export default async function Abonnement({ searchParams }: { searchParams: Promise<{ motif?: string }> }) {
-  const [{ motif }, c, supabase] = await Promise.all([searchParams, contexte(), supabaseServeur()]);
+export default async function Abonnement({ searchParams }: { searchParams: Promise<{ motif?: string; paiement?: string }> }) {
+  const [{ motif, paiement }, c, supabase] = await Promise.all([searchParams, contexte(), supabaseServeur()]);
   const [{ data: p }, { data: f }] = await Promise.all([
     supabase.from("plans").select("*, plan_fonctionnalites(fonctionnalite_code)").order("ordre"),
     supabase.from("fonctionnalites").select("code, libelle"),
@@ -53,6 +54,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
   const fonctionsActuelles = actuelle ? actuelle.plan_fonctionnalites.map((x) => libelleDe.get(x.fonctionnalite_code) ?? x.fonctionnalite_code) : [];
   const titulaire = estProprietaire(c.role);
   const { data: admin } = await supabase.rpc("est_admin_plateforme");
+  // Paiement en ligne : ouvert dès que la clé Stripe est réglée ; un abonnement déjà payé se modifie au lieu de se repayer.
+  const paiementEnLigne = Boolean(await lireSecret("STRIPE_CLE_SECRETE"));
+  const abonnementPaye = titulaire ? (((await supabase.rpc("stripe_du_compte", { p_org: c.organisation.id })).data ?? []) as { abonnement: string | null }[])[0]?.abonnement ?? null : null;
 
   return (
     <div className="space-y-8">
@@ -63,6 +67,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
           {joursEssai !== null && joursEssai >= 0 && `, à l'essai encore ${joursEssai} jour${joursEssai > 1 ? "s" : ""}`}.
         </p>
       </header>
+
+      {paiement === "ok" && <Message ton="ok">Paiement reçu, merci. L'activation de votre offre est en cours : rechargez la page dans quelques secondes si elle n'apparaît pas déjà.</Message>}
+      {paiement === "annule" && <Message ton="alerte">Le paiement a été annulé : rien n'a été prélevé et votre offre n'a pas changé.</Message>}
 
       {motif === "limite" && (
         <Message ton="alerte">
@@ -115,7 +122,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
       {!suivante && c.plan.code !== "gratuit" && titulaire && paliersDe(c.plan.code).length > 0 && (
         <Partie titre="Adapter mon nombre de logements">
           <Carte>
-            <ChoixFormule plan={c.plan.code} nomPlan={c.plan.nom} paliers={paliersDe(c.plan.code)} gratuits={c.plan.code === "pro" ? 0 : gratuits} initial={souhait?.offre_souhaitee === c.plan.code && souhait.lots_souhaites ? souhait.lots_souhaites : Math.max(c.quota.utilises, 5)} libelleBouton="Demander ce changement" />
+            <ChoixFormule plan={c.plan.code} nomPlan={c.plan.nom} paliers={paliersDe(c.plan.code)} gratuits={c.plan.code === "pro" ? 0 : gratuits} initial={souhait?.offre_souhaitee === c.plan.code && souhait.lots_souhaites ? souhait.lots_souhaites : Math.max(c.quota.utilises, 5)} libelleBouton={abonnementPaye ? "Changer mon nombre de logements" : "Demander ce changement"} mode={abonnementPaye ? "changement" : "demande"} />
           </Carte>
         </Partie>
       )}
@@ -132,7 +139,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
               <div><p className="font-semibold">Ce que vous gagnez</p><ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">{apports.map((x) => <li key={x}>{x}</li>)}</ul></div>
             )}
             {titulaire ? (
-              <ChoixFormule plan={suivante.code} nomPlan={suivante.nom} paliers={paliersDe(suivante.code)} gratuits={suivante.code === "pro" ? 0 : gratuits} initial={souhait?.offre_souhaitee === suivante.code && souhait.lots_souhaites ? souhait.lots_souhaites : Math.max(c.quota.utilises, 5)} libelleBouton={`Demander l'offre ${suivante.nom}`} />
+              <ChoixFormule plan={suivante.code} nomPlan={suivante.nom} paliers={paliersDe(suivante.code)} gratuits={suivante.code === "pro" ? 0 : gratuits} initial={souhait?.offre_souhaitee === suivante.code && souhait.lots_souhaites ? souhait.lots_souhaites : Math.max(c.quota.utilises, 5)} libelleBouton={paiementEnLigne ? `Payer et activer l'offre ${suivante.nom}` : `Demander l'offre ${suivante.nom}`} mode={paiementEnLigne ? "paiement" : "demande"} />
             ) : <p className="text-[15px] text-zinc">Seul le titulaire du compte peut choisir l'offre.</p>}
           </Carte>
         </Partie>
@@ -214,14 +221,14 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
-      <p className="px-1 text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>
+      {!paiementEnLigne && <p className="px-1 text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>}
 
       <Partie titre="Résilier mon abonnement">
         {c.plan.code === "gratuit" ? (
           <Carte><p className="text-zinc">Vous êtes sur l'offre gratuite, sans engagement : il n'y a rien à résilier. Votre compte reste ouvert aussi longtemps que vous le souhaitez.</p></Carte>
         ) : titulaire ? (
           <Carte>
-            <p>En résiliant, votre compte repasse à l'offre gratuite ({gratuits} logement{gratuits > 1 ? "s" : ""}). <strong>Vos données sont conservées</strong> : rien n'est supprimé. Les options de l'offre {c.plan.nom} cessent ; au-delà de la limite de l'offre gratuite, vous ne pouvez plus ajouter de logement. Vous pourrez reprendre une offre à tout moment.</p>
+            <p>{abonnementPaye ? `En résiliant, votre offre reste active jusqu'à la fin de la période déjà payée, sans nouveau prélèvement ; ensuite` : "En résiliant,"} votre compte repasse à l'offre gratuite ({gratuits} logement{gratuits > 1 ? "s" : ""}). <strong>Vos données sont conservées</strong> : rien n'est supprimé. Les options de l'offre {c.plan.nom} cessent ; au-delà de la limite de l'offre gratuite, vous ne pouvez plus ajouter de logement. Vous pourrez reprendre une offre à tout moment.</p>
             <Formulaire action={resilierAbonnement} envoyer="Résilier mon abonnement" className="mt-4">
               <label className="flex items-start gap-2 text-[15px]"><input type="checkbox" name="confirmer" className="mt-1 h-4 w-4 accent-email" />Je confirme vouloir résilier l'offre {c.plan.nom} de mon compte {NOM_PRODUIT}.</label>
             </Formulaire>

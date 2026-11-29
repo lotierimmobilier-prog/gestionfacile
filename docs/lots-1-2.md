@@ -701,3 +701,10 @@ Migration 51 : table `options_pro` (supplément mensuel TTC en centimes, 0 = inc
 - **Référence fiscale** du logement (`lots.reference_fiscale`, migration 52), saisie sur la fiche du logement.
 - **Reprise complète d'un bail signé avec Signabail** : message v2 avec bloc `reprise` (voir `docs/liaison/README.md`). Le code d'envoi reste à ajouter dans le dépôt Signabail.
 - **Appels de loyer** : menu `/appels-de-loyer` (migration 53) : choix du mois, locations cochées, envoi par e-mail (quittance du mois écoulé + appel), aperçu PDF, trace de chaque envoi. Nécessite le SMTP pour l'envoi ; l'aperçu PDF marche sans.
+
+## Stripe : paiement des offres (2026-11-29, migration 57)
+
+- **Parcours** : Offre → curseur de logements → « Payer et activer l'offre » → page de paiement Stripe (abonnement mensuel, prix = paliers en base, TTC) → Stripe prévient `/api/stripe/webhook` (message signé) → l'offre est activée. Changement de palier : prix de l'abonnement modifié chez Stripe, au prorata. Résiliation : arrêt à la fin de la période payée, puis retour à l'offre gratuite (données conservées).
+- **À régler (une fois)** : chez Stripe, créer la clé secrète et un webhook vers `https://quittancio.fr/api/stripe/webhook` (événements `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`). Saisir `STRIPE_CLE_SECRETE` et `STRIPE_WEBHOOK_SECRET` dans l'administration (nécessite `SUPABASE_SERVICE_ROLE_KEY` sur le serveur) **ou** comme variables Hostinger de même nom (le webhook a de toute façon besoin de `SUPABASE_SERVICE_ROLE_KEY`).
+- Tant que la clé n'est pas réglée, la page Offre garde la « demande » d'offre (rien n'est facturé).
+- Pas encore : portail client Stripe (factures, carte), options Pro facturées, TVA automatique.

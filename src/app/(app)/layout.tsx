@@ -16,7 +16,9 @@ export const revalidate = 0;
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function Espace({ children }: { children: React.ReactNode }) {
-  const { organisation, plan, marque, comptes } = await contexte();
+  const { organisation, plan, marque: marqueEnregistree, comptes } = await contexte();
+  // L'offre gratuite n'a ni logo, ni couleur, ni mentions d'agence : la personnalisation appartient aux offres payantes. Ce qui est enregistré reste en base.
+  const marque = plan.code === "gratuit" ? null : marqueEnregistree;
   const { data: admin } = await (await supabaseServeur()).rpc("est_admin_plateforme");
   const mentions = marque ? mentionsLegales(marque) : "";
   const logoAgence = Boolean(marque?.logo_base64);

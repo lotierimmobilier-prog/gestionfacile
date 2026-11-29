@@ -2,14 +2,14 @@
 
 import { useId, useState } from "react";
 import { Formulaire } from "@/components/formulaires";
-import { demanderOffre } from "@/lib/actions-abonnement";
+import { demanderOffre, modifierFormule, payerOffre } from "@/lib/actions-abonnement";
 import { prixPourLogements, type Palier } from "@/lib/tarifs";
 
 const euros = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",").replace(/,00$/, "")} €`;
 const REPERES = [1, 5, 10, 20, 30, 40, 50, 70, 100];
 
 /** Choisir son nombre de logements : le curseur (ou la saisie) donne tout de suite le prix mensuel et annuel TTC de la formule, puis la demande s'enregistre. */
-export function ChoixFormule({ plan, nomPlan, paliers, gratuits, initial, libelleBouton }: { plan: string; nomPlan: string; paliers: Palier[]; gratuits: number; initial: number; libelleBouton: string }) {
+export function ChoixFormule({ plan, nomPlan, paliers, gratuits, initial, libelleBouton, mode = "demande" }: { plan: string; nomPlan: string; paliers: Palier[]; gratuits: number; initial: number; libelleBouton: string; mode?: "demande" | "paiement" | "changement" }) {
   const id = useId();
   const [n, setN] = useState(Math.min(Math.max(initial, 1), 100));
   const illimite = n >= 100;
@@ -29,9 +29,13 @@ export function ChoixFormule({ plan, nomPlan, paliers, gratuits, initial, libell
         <span className="chiffres text-3xl font-bold tracking-tight">{prix === 0 ? "Gratuit" : `${euros(prix)} par mois`}</span>
         <span className="block text-[15px] text-zinc">{illimite ? "Logements illimités" : `${n} logement${n > 1 ? "s" : ""}`}{prix > 0 ? `, soit ${euros(prix * 12)} par an, TTC` : ""}. Sans durée d'engagement.</span>
       </p>
-      <Formulaire action={demanderOffre} envoyer={libelleBouton} className="mt-4">
+      <Formulaire action={mode === "paiement" ? payerOffre : mode === "changement" ? modifierFormule : demanderOffre} envoyer={libelleBouton} className="mt-4">
         <input type="hidden" name="plan" value={plan} /><input type="hidden" name="lots" value={n} />
-        <p className="text-[15px] text-zinc">La demande est enregistrée pour l'offre {nomPlan}, à {prix === 0 ? "0 €" : `${euros(prix)} par mois TTC`}. Le paiement en ligne ouvre prochainement : nous activons l'offre sur votre compte et vous prévenons avant toute facturation.</p>
+        <p className="text-[15px] text-zinc">
+          {mode === "paiement" ? `Vous réglez ${prix === 0 ? "0 €" : `${euros(prix)} TTC par mois`} sur la page de paiement sécurisée de Stripe, puis votre offre ${nomPlan} s'active aussitôt. Sans durée d'engagement : vous résiliez quand vous voulez, depuis cette page.`
+            : mode === "changement" ? `Le nouveau prix s'applique à votre abonnement ; l'écart de la période en cours est ajusté au prorata sur votre prochaine facture.`
+            : `La demande est enregistrée pour l'offre ${nomPlan}, à ${prix === 0 ? "0 €" : `${euros(prix)} par mois TTC`}. Le paiement en ligne ouvre prochainement : nous activons l'offre sur votre compte et vous prévenons avant toute facturation.`}
+        </p>
       </Formulaire>
     </div>
   );
