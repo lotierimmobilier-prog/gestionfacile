@@ -7,7 +7,7 @@ import { BlocDepart } from "@/components/depart";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, modifierLocataire, noterRecommande, revoquerAccesLocataire } from "@/lib/actions-locations";
+import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, modifierLocataire, noterRecommande, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
@@ -325,6 +325,19 @@ export default async function FicheLocation({ params, searchParams }: {
               )}
             </div>
           )}
+        </Partie>
+      )}
+
+      {gerer && !location.est_demo && paiements.length === 0 && (
+        <Partie titre="Erreur de saisie ?" id="supprimer">
+          <details>
+            <summary className="cursor-pointer text-[15px] font-semibold text-email">Supprimer cette location pour la saisir à nouveau</summary>
+            <Formulaire action={supprimerLocation} envoyer="Supprimer cette location" className="mt-4 max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <p className="text-[15px] text-zinc">Aucun paiement n'est enregistré : la location, ses loyers appelés et ses relances sont effacés, et le logement redevient libre. Une fois un paiement reçu, la location ne se supprime plus : elle se termine par le départ du locataire.</p>
+              <label className="flex items-start gap-3 text-[15px]"><input type="checkbox" name="confirmer" className="mt-1 h-5 w-5 accent-(--color-email)" /><span>Je confirme la suppression de cette location.</span></label>
+            </Formulaire>
+          </details>
         </Partie>
       )}
     </div>

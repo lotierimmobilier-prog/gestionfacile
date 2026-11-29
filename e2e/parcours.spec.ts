@@ -935,3 +935,30 @@ test("rapprochement bancaire : import d'un relevé, correspondances, doublons, a
   await expect(page.getByText("VIR SEPA DURAND CAMILLE LOYER").first()).toBeVisible();
   await expect(page.getByText("Correspondance sûre")).toHaveCount(1);
 });
+
+test("erreur de saisie : une location sans paiement se supprime, avec un paiement elle ne se supprime plus", async ({ page }) => {
+  await inscrire(page, "Ugo", `ugo-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Studio des Lilas");
+  const creer = async (loyer: string) => {
+    await page.goto("/locations");
+    await page.getByLabel("Nom du locataire", { exact: true }).fill("Moreau");
+    await page.getByLabel("Date d'entrée").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+    await page.getByLabel("Loyer mensuel hors charges (€)").fill(loyer);
+    await page.getByRole("button", { name: "Créer la location" }).click();
+    await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  };
+  await creer("6000");                                                  // une faute de frappe : 6 000 € au lieu de 600 €
+  await page.getByText("Supprimer cette location pour la saisir à nouveau").click();
+  await page.getByRole("button", { name: "Supprimer cette location" }).click();
+  await expect(page.getByText("Cochez la case pour confirmer la suppression.")).toBeVisible();
+  await page.getByLabel("Je confirme la suppression de cette location.").check();
+  await page.getByRole("button", { name: "Supprimer cette location" }).click();
+  await expect(page).toHaveURL(/\/locations$/);
+  await creer("600");                                                   // le logement est libre : on recommence
+  await page.getByLabel("Montant reçu (€)").fill("600");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Erreur de saisie ?" })).toHaveCount(0);   // un paiement existe : plus de suppression
+});

@@ -393,3 +393,9 @@ Migration `20261127000018_rapprochement.sql`, vérifications `supabase/tests/99_
 Pas de synchronisation automatique avec la banque : elle suppose un prestataire agréé et un coût par compte connecté.
 À tester sur de vrais exports (chaque banque a ses colonnes) : les formats CSV vus à ce jour sont ceux de la plupart des banques
 françaises, mais seuls des fichiers de test ont été essayés.
+
+## Corriger une erreur de saisie
+
+Sur la fiche d'une location sans aucun paiement, « Supprimer cette location pour la saisir à nouveau » (avec case de
+confirmation) efface la location, ses loyers appelés (contrepassés en comptabilité) et ses relances ; le logement redevient
+libre. Dès qu'un paiement existe, la suppression est refusée : la location se termine par le départ du locataire.

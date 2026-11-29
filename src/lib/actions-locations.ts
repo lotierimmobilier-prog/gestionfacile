@@ -212,3 +212,13 @@ export async function modifierLocataire(_: Retour, f: FormData): Promise<Retour>
   revalidatePath("/", "layout");
   return { info: "Locataire mis à jour." };
 }
+
+/** Supprime une location saisie par erreur (loyer ou date mal saisis) : refusé dès qu'un paiement existe. */
+export async function supprimerLocation(_: Retour, f: FormData): Promise<Retour> {
+  if (f.get("confirmer") !== "on") return { erreur: "Cochez la case pour confirmer la suppression." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("supprimer_bail", { p_bail: texte(f, "bail") });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  redirect("/locations");
+}
