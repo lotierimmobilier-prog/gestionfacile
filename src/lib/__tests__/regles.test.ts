@@ -1198,3 +1198,28 @@ describe("rentabilité d'un logement", () => {
     expect(pourcentLisible(0)).toBe("0,0 %");
   });
 });
+
+import { classerRappels, delaiLisible, joursAvant } from "../rappels";
+describe("tâches et échéances", () => {
+  const r = (id: string, echeance: string, fait_le: string | null = null) => ({ id, lot_id: null, titre: id, notes: null, echeance, repetition: "aucune", fait_le });
+  it("compte les jours entre deux dates calendaires, sans dérive d'heure d'été", () => {
+    expect(joursAvant("2026-11-30", "2026-11-29")).toBe(1);
+    expect(joursAvant("2026-03-29", "2026-03-27")).toBe(2); // changement d'heure
+    expect(joursAvant("2026-11-25", "2026-11-29")).toBe(-4);
+    expect(joursAvant("2026-11-29", "2026-11-29")).toBe(0);
+  });
+  it("range les tâches : en retard, dans les sept jours, plus tard, faites", () => {
+    const c = classerRappels([r("a", "2026-11-20"), r("b", "2026-11-29"), r("c", "2026-12-06"), r("d", "2026-12-07"), r("e", "2026-11-01", "2026-11-02")], "2026-11-29");
+    expect(c.enRetard.map((x) => x.id)).toEqual(["a"]);
+    expect(c.bientot.map((x) => x.id)).toEqual(["b", "c"]);
+    expect(c.plusTard.map((x) => x.id)).toEqual(["d"]);
+    expect(c.faits.map((x) => x.id)).toEqual(["e"]);
+  });
+  it("dit le délai en clair", () => {
+    expect(delaiLisible(-1)).toBe("en retard de 1 jour");
+    expect(delaiLisible(-3)).toBe("en retard de 3 jours");
+    expect(delaiLisible(0)).toBe("aujourd'hui");
+    expect(delaiLisible(1)).toBe("demain");
+    expect(delaiLisible(5)).toBe("dans 5 jours");
+  });
+});

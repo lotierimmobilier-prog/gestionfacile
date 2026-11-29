@@ -591,3 +591,8 @@ locataire ne part dans l'adresse.
 
 Migration `20261127000032_prix_achat.sql` : prix d'achat (frais compris) et date d'achat sur la fiche du logement, facultatifs. Rapports › « Rentabilité de vos biens » : brute (loyers de l'année hors
 charges ÷ prix) et nette (moins les dépenses à la charge du propriétaire), en dixièmes de pour cent, calculées sur des entiers (`src/lib/rentabilite.ts`). Un indicateur, pas un conseil financier.
+
+## Tâches et échéances
+
+Migration `20261127000033_rappels.sql`, vérifications `supabase/tests/99_rappels.sql` (14). Page `/taches` (menu « Tâches ») : une tâche, une échéance, un logement facultatif, une répétition (mensuelle,
+trimestrielle, annuelle : en cochant, la suivante est créée par la base à la date suivante). Les tâches en retard ou à moins de sept jours apparaissent sur le tableau de bord (cinq au plus).

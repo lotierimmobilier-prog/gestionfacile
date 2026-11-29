@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Places, Registre } from "@/components/logements";
 import { Carte, Etat, LienBouton, Partie } from "@/components/ui";
 import { listeAFaire } from "@/lib/a-faire";
+import { FENETRE_BIENTOT_JOURS, joursAvant } from "@/lib/rappels";
 import { RAPPEL_JOURS, joursRestants } from "@/lib/open-banking";
 import { peutGerer } from "@/lib/droits";
 import { joursEssaiRestants, offreConseillee } from "@/lib/offres";
@@ -53,7 +54,9 @@ export default async function TableauDeBord() {
   const sept = new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) - 7)).toISOString();
   const { count: documentsRefuses } = await supabase.from("liaison_documents").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("statut", "refuse").gte("created_at", sept);
 
-  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, documentsRefuses: documentsRefuses ?? 0, revisions: revisions ?? 0,
+  const { data: rappelsLus } = await supabase.from("rappels").select("id, titre, echeance").eq("organisation_id", c.organisation.id).is("fait_le", null).lte("echeance", new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) + FENETRE_BIENTOT_JOURS)).toISOString().slice(0, 10)).order("echeance").limit(10);
+  const rappels = ((rappelsLus ?? []) as { id: string; titre: string; echeance: string }[]).map((x) => ({ id: x.id, titre: x.titre, jours: joursAvant(x.echeance, aujourdhui) }));
+  const taches = listeAFaire({ rappels, retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, documentsRefuses: documentsRefuses ?? 0, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
