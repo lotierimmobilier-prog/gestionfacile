@@ -21,7 +21,7 @@ export default function PagesPubliques({ children }: { children: React.ReactNode
           <Link href="/#questions" className="hover:text-encre hover:underline">Questions fréquentes</Link>
           <Link href="/guides" className="hover:text-encre hover:underline">Guides</Link>
           <Link href="/conditions" className="hover:text-encre hover:underline">Conditions générales</Link>
-          <Link href="/confidentialite" className="hover:text-encre hover:underline">Confidentialité</Link>
+          <Link href="/confidentialite" className="hover:text-encre hover:underline">Confidentialité et RGPD</Link>
           <Link href="/mentions-legales" className="hover:text-encre hover:underline">Mentions légales</Link>
         </nav>
       </footer>

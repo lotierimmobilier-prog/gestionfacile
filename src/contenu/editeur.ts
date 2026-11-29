@@ -2,7 +2,8 @@
 // L'éditeur est le même que celui de Signabail (décision du dirigeant, 29 novembre 2026) : les valeurs par défaut
 // reprennent ses mentions légales publiées. À revérifier sur le Kbis à chaque changement statutaire.
 // Chaque valeur peut être remplacée par une variable d'environnement du serveur, sans toucher au code.
-// L'hébergeur dépend du lieu de mise en ligne : il se règle à ce moment-là. Une valeur absente s'affiche
+// Hébergement du site : Hostinger (décision du dirigeant, 29 novembre 2026) ; base de données : Supabase, région Europe (Irlande).
+// Une valeur absente s'affiche
 // « à compléter » et fait échouer le contrôle avant lancement (npm run verifier:lancement).
 import { URL_SITE } from "@/lib/produit";
 
@@ -16,6 +17,8 @@ export const DEFAUTS_EDITEUR: Record<string, string> = {
   EDITEUR_ADRESSE: "40 rue Française, 34500 Béziers",
   EDITEUR_DIRECTEUR_PUBLICATION: "Jérôme Bouba",
   EDITEUR_CONTACT: `bonjour@${domaine}`,
+  HEBERGEUR_NOM: "Hostinger International Ltd.",
+  HEBERGEUR_ADRESSE: "61 Lordou Vironos Street, 6023 Larnaca, Chypre",
   EDITEUR_MEDIATEUR: "MÉDIATION – VIVONS MIEUX ENSEMBLE, 2 impasse de Beauregard, 54000 Nancy, www.mediation-vivons-mieux-ensemble.fr",
 };
 
