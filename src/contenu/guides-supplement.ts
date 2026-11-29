@@ -5,7 +5,7 @@ import type { Guide } from "./guides";
 export const GUIDES_SUPPLEMENT: Guide[] = [
   {
     slug: "quittance-de-loyer",
-    titre: "Quittance de loyer : contenu, gratuité et reçu en cas de paiement partiel",
+    titre: "Quittance de loyer : contenu, gratuité et reçu partiel",
     description: "Ce que doit contenir une quittance de loyer, pourquoi elle est gratuite, et quand le bailleur doit délivrer un simple reçu au locataire.",
     resume: "Le bailleur doit transmettre gratuitement une quittance au locataire qui la demande. Elle détaille les sommes versées en distinguant le loyer et les charges. Aucun frais ne peut être facturé. En cas de paiement partiel, le bailleur remet un reçu, pas une quittance.",
     sections: [
@@ -43,7 +43,7 @@ export const GUIDES_SUPPLEMENT: Guide[] = [
   },
   {
     slug: "regularisation-des-charges",
-    titre: "Régularisation des charges locatives : provisions, justificatifs et délais",
+    titre: "Régularisation des charges : provisions, justificatifs, délais",
     description: "Comment fonctionne la régularisation annuelle des charges locatives : provisions, décompte, justificatifs, délai de trois ans et paiement en douze fois.",
     resume: "Le locataire verse des provisions mensuelles, que le bailleur compare chaque année aux dépenses réelles. Un mois avant la régularisation, il envoie le décompte par nature de charges, puis tient les justificatifs à disposition pendant six mois. Trop-perçu et impayé se réclament pendant trois ans.",
     sections: [
@@ -88,7 +88,7 @@ export const GUIDES_SUPPLEMENT: Guide[] = [
   },
   {
     slug: "conge-du-bailleur",
-    titre: "Congé du bailleur : reprise, vente ou motif légitime et sérieux",
+    titre: "Congé du bailleur : reprise, vente ou motif sérieux",
     description: "Les trois motifs de congé du bailleur en location vide ou meublée : préavis de 6 ou 3 mois, formes de notification, mentions et locataires protégés.",
     resume: "Le bailleur ne peut donner congé que pour reprendre le logement, le vendre ou pour un motif légitime et sérieux. Le préavis est de 6 mois en location vide et de 3 mois en meublé. Le congé se notifie en recommandé, par commissaire de justice ou en main propre.",
     sections: [
@@ -169,7 +169,7 @@ export const GUIDES_SUPPLEMENT: Guide[] = [
   },
   {
     slug: "etat-des-lieux",
-    titre: "État des lieux d'entrée et de sortie : règles, vétusté et absence d'état des lieux",
+    titre: "État des lieux : règles, vétusté et absence d\'état des lieux",
     description: "Comment se déroulent l'état des lieux d'entrée et de sortie, ce que change la grille de vétusté et les conséquences d'un état des lieux manquant.",
     resume: "L'état des lieux se fait de façon contradictoire à la remise des clés, par écrit, à l'entrée comme à la sortie. Le locataire peut le faire compléter sous 10 jours, et pour le chauffage pendant le premier mois de la période de chauffe. Sans état des lieux, le locataire est présumé l'avoir reçu en bon état.",
     sections: [
@@ -211,7 +211,7 @@ export const GUIDES_SUPPLEMENT: Guide[] = [
   },
   {
     slug: "loyer-impaye-procedure",
-    titre: "Loyer impayé : la procédure du bailleur, de la relance à l'expulsion",
+    titre: "Loyer impayé : la procédure, de la relance à l\'expulsion",
     description: "Loyer impayé : relance, commandement de payer de six semaines, clause résolutoire, CCAPEX, juge et expulsion, selon le droit en vigueur au 29/11/2026.",
     resume: "En cas d'impayé, le bailleur relance d'abord à l'amiable, puis fait délivrer par un commissaire de justice un commandement de payer. Le locataire a six semaines pour payer. Ensuite, la clause résolutoire peut jouer : le bailleur assigne devant le juge, qui peut accorder jusqu'à trois ans.",
     sections: [
