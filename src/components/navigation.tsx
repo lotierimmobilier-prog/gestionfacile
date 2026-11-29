@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, Wallet } from "lucide-react";
+import { ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, UserRound, Users, Wallet } from "lucide-react";
 
 type Entree = { href: string; libelle: string; Icone: typeof LayoutDashboard };
 type Groupe = { titre: string | null; entrees: Entree[] };
@@ -13,6 +13,7 @@ const GROUPES: Groupe[] = [
   { titre: null, entrees: [{ href: "/tableau-de-bord", libelle: "Accueil", Icone: LayoutDashboard }] },
   { titre: "Patrimoine", entrees: [
     { href: "/biens", libelle: "Biens", Icone: Building2 }, { href: "/locations", libelle: "Locations", Icone: KeyRound },
+    { href: "/locataires", libelle: "Locataires", Icone: Users },
   ] },
   { titre: "Argent", entrees: [
     { href: "/loyers", libelle: "Loyers", Icone: Wallet }, { href: "/appels-de-loyer", libelle: "Appels de loyer", Icone: Send }, { href: "/rapprochement", libelle: "Rapprochement", Icone: ArrowLeftRight },
@@ -26,7 +27,7 @@ const GROUPES: Groupe[] = [
 
 // Entrées réservées à l'édition Pro.
 const GROUPE_PRO: Groupe = { titre: "Agence", entrees: [
-  { href: "/mandats", libelle: "Mandats", Icone: ScrollText }, { href: "/crg", libelle: "CRG", Icone: FileText },
+  { href: "/proprietaires", libelle: "Propriétaires", Icone: UserRound }, { href: "/mandats", libelle: "Mandats", Icone: ScrollText }, { href: "/crg", libelle: "CRG", Icone: FileText },
   { href: "/banque", libelle: "Banque", Icone: Landmark }, { href: "/assurances", libelle: "GLI", Icone: ShieldCheck },
 ] };
 

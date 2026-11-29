@@ -267,6 +267,7 @@ export default async function FicheLocation({ params, searchParams }: {
                       <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={l.telephone ?? ""} className={classeSaisie} /></Champ>
                     </div>
                   </Formulaire>
+                  <p className="mt-2 text-[15px]"><Link href={`/locataires/${l.id}`} className="font-semibold text-email underline-offset-4 hover:underline">Ouvrir la fiche du locataire</Link></p>
                   {location.locataires.length > 1 && (
                     <form action={retirerColocataire} className="mt-2"><input type="hidden" name="bail" value={id} /><input type="hidden" name="locataire" value={l.id} />
                       <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Retirer du bail<span className="sr-only"> {[l.prenom, l.nom].filter(Boolean).join(" ")}</span></button>

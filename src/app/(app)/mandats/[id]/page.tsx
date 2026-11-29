@@ -30,7 +30,7 @@ export default async function FicheDuMandat({ params }: { params: Promise<{ id: 
       <header className="px-1">
         <Link href="/mandats" className="font-semibold underline">← Tous les mandats</Link>
         <h1 className="mt-3 text-[32px] sm:text-[44px]">{nomProprietaire(x.proprietaires)}</h1>
-        <p className="mt-2 text-lg text-zinc">Mandat n° {x.numero}</p>
+        <p className="mt-2 text-lg text-zinc">Mandat n° {x.numero} · <Link href={`/proprietaires/${x.proprietaires.id}`} className="font-semibold text-email underline-offset-4 hover:underline">Fiche du propriétaire</Link></p>
       </header>
       <FicheMandat x={x} siens={siens} libres={libres} gerer={peutGerer(c.role)} accesActif={((avecAcces ?? []) as string[]).includes(x.proprietaires.id)} />
     </div>

@@ -129,3 +129,21 @@ export async function annulerCotisationGli(f: FormData) {
   await supabase.rpc("annuler_cotisation_gli", { p_cotisation: texte(f, "cotisation") });
   revalidatePath("/", "layout");
 }
+
+/** Corrige l'identité ou les coordonnées d'un propriétaire (mandant). Les règles d'accès de la base décident qui le peut. */
+export async function modifierProprietaire(_: Retour, f: FormData): Promise<Retour> {
+  const nom = texte(f, "nom"), email = texte(f, "email").toLowerCase();
+  if (!nom) return { erreur: "Indiquez le nom du propriétaire ou sa raison sociale." };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { erreur: "Cette adresse e-mail n'est pas valide. Exemple : camille.durand@exemple.fr" };
+  const codePostal = texte(f, "code_postal");
+  if (codePostal && !/^\d{5}$/.test(codePostal)) return { erreur: "Le code postal comporte 5 chiffres." };
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.from("proprietaires").update({
+    civilite: texte(f, "civilite") || null, prenom: texte(f, "prenom"), nom, email: email || null, telephone: texte(f, "telephone") || null,
+    adresse: texte(f, "adresse") || null, code_postal: codePostal || null, ville: texte(f, "ville") || null,
+  }).eq("id", texte(f, "proprietaire")).select("id");
+  if (error) return { erreur: lireErreur(error).message };
+  if (!data?.length) return { erreur: "Votre rôle ne permet pas cette action." };
+  revalidatePath("/", "layout");
+  return { info: "Propriétaire mis à jour." };
+}
