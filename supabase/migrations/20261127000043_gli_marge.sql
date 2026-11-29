@@ -13,23 +13,7 @@ alter table public.cotisations_gli add column facture_cents integer, add column 
 update public.cotisations_gli set facture_cents = total_cents where facture_cents is null;
 alter table public.cotisations_gli alter column facture_cents set not null;
 
-drop function public.creer_contrat_gli(uuid, text, text, numeric, date);
-create function public.creer_contrat_gli(p_org uuid, p_assureur text, p_numero text, p_taux numeric, p_date_debut date, p_marge numeric default 0) returns uuid
-language plpgsql security definer set search_path = '' as $$
-declare v_id uuid;
-begin
-  if not private.peut_gerer(p_org) then raise exception 'Action non autorisée.' using errcode = '42501'; end if;
-  perform private.exiger_fonctionnalite(p_org, 'assurances_pour_compte');
-  if p_taux is null or p_taux <= 0 or p_taux > 10 then
-    raise exception 'Le taux de cotisation se situe entre 0 et 10 %% du loyer charges comprises.' using errcode = 'GF060';
-  end if;
-  if coalesce(p_marge, 0) < 0 or p_taux + coalesce(p_marge, 0) > 15 then
-    raise exception 'La marge ne peut pas être négative, et le taux facturé (cotisation et marge) ne peut pas dépasser 15 %%.' using errcode = 'GF060';
-  end if;
-  insert into public.contrats_gli (organisation_id, assureur, numero, taux, date_debut, marge_taux)
-  values (p_org, trim(p_assureur), trim(p_numero), p_taux, p_date_debut, coalesce(p_marge, 0)) returning id into v_id;
-  return v_id;
-end $$;
+-- La marge se règle après la création du contrat (regler_marge_gli) : creer_contrat_gli ne change pas.
 
 -- Change la marge pour les cotisations à venir : celles déjà établies gardent la leur.
 create function public.regler_marge_gli(p_contrat uuid, p_marge numeric) returns void
@@ -169,5 +153,5 @@ begin
    where id = p_cotisation;
 end $$;
 
-revoke execute on function public.creer_contrat_gli(uuid, text, text, numeric, date, numeric), public.regler_marge_gli(uuid, numeric) from public, anon;
-grant execute on function public.creer_contrat_gli(uuid, text, text, numeric, date, numeric), public.regler_marge_gli(uuid, numeric) to authenticated, service_role;
+revoke execute on function public.regler_marge_gli(uuid, numeric) from public, anon;
+grant execute on function public.regler_marge_gli(uuid, numeric) to authenticated, service_role;
