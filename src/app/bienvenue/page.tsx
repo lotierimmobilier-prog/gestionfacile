@@ -27,17 +27,17 @@ export default async function Bienvenue() {
 
   return (
     <main className="min-h-screen bg-lave px-5 pb-16 md:px-8">
-      <p className="mx-auto max-w-xl py-6"><LogoProduit /></p>
-      <div className="mx-auto max-w-xl rounded-(--radius-carte) bg-page p-7 sm:p-9">
-        <h1 className="text-4xl">Bienvenue{profil?.prenom ? `, ${profil.prenom}` : ""}.</h1>
+      <p className="mx-auto max-w-xl py-6 md:max-w-3xl md:py-10"><LogoProduit /></p>
+      <div className="mx-auto max-w-xl rounded-(--radius-carte) bg-page p-6 sm:p-9 md:max-w-3xl md:p-12">
+        <h1 className="text-3xl sm:text-4xl">Bienvenue{profil?.prenom ? `, ${profil.prenom}` : ""}.</h1>
         <p className="mt-2 text-lg text-zinc">Trois questions, et votre espace est prêt.</p>
 
         <Formulaire action={creerCompte} envoyer="Ouvrir mon espace" className="mt-8 space-y-7">
           <fieldset>
             <legend className="text-[15px] font-semibold">1. Vous êtes…</legend>
-            <div className="mt-2 grid gap-2">
+            <div className="mt-2 grid gap-2 md:grid-cols-3 md:gap-3">
               {PROFILS.map((p, i) => (
-                <label key={p.valeur} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-filet px-4 py-3 has-[:checked]:border-email has-[:checked]:bg-email-pale">
+                <label key={p.valeur} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-filet px-4 py-3 md:py-4 has-[:checked]:border-email has-[:checked]:bg-email-pale">
                   <input type="radio" name="type" value={p.valeur} defaultChecked={i === 0} className="mt-1.5 accent-email" />
                   <span><strong className="block">{p.titre}</strong><span className="text-[15px] text-zinc">{p.texte}</span></span>
                 </label>

@@ -6,7 +6,7 @@ import { NOM_PRODUIT } from "@/lib/produit";
 /** Logo du produit (fourni par l'éditeur). Si le nom a été changé, on l'écrit en toutes lettres. */
 export function LogoProduit({ hauteur = 34 }: { hauteur?: number }) {
   if (NOM_PRODUIT !== "Quittancio") return <span className="text-2xl font-bold text-encre">{NOM_PRODUIT}</span>;
-  return <img src="/logo-quittancio.webp" alt="Quittancio.fr" width={1510} height={272} style={{ height: hauteur, width: "auto" }} />;
+  return <img src="/logo-quittancio.webp" alt="Quittancio.fr" width={1510} height={272} style={{ height: hauteur, width: "auto", mixBlendMode: "multiply" }} />;
 }
 
 /** Logo déposé par l'agence, s'il existe. */
