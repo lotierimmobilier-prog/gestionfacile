@@ -1,6 +1,8 @@
 import { faq } from "@/contenu/faq";
 import { ARTICLES } from "@/contenu/blog";
 import { GUIDES } from "@/contenu/guides";
+import { premierPrix, prixIllimite } from "@/lib/tarifs";
+import { paliersPlus } from "@/lib/tarifs-serveur";
 import { lotsGratuits } from "@/lib/offre-gratuite";
 import { EDITEUR, NOM_PRODUIT, URL_SITE, description } from "@/lib/produit";
 
@@ -9,6 +11,8 @@ import { EDITEUR, NOM_PRODUIT, URL_SITE, description } from "@/lib/produit";
 
 export async function GET() {
   const n = await lotsGratuits();
+  const paliers = await paliersPlus();
+  const euros = (c: number | null) => (c === null ? "" : `${(c / 100).toFixed(2).replace(".", ",").replace(/,00$/, "")} €`);
   const texte = `# ${NOM_PRODUIT}
 
 > ${description(n)}
@@ -20,7 +24,7 @@ export async function GET() {
 - Nature : logiciel de gestion locative en ligne (application web, utilisable sur téléphone).
 - Public : particuliers bailleurs, SCI et indivisions, agences immobilières (gestion pour compte de tiers).
 - Offre Gratuit : ${n} logement${n > 1 ? "s" : ""}, sans limite de durée, sans carte bancaire.
-- Offre Plus : au-delà de ${n} logement${n > 1 ? "s" : ""}, pour les particuliers et les SCI. Tarif non encore publié.
+- Offre Plus : au-delà de ${n} logement${n > 1 ? "s" : ""}, pour les particuliers et les SCI. ${paliers.length ? `Prix mensuel TTC selon le nombre de logements, de ${euros(premierPrix(paliers))} à ${euros(prixIllimite(paliers))} pour des logements illimités.` : "Tarif non encore publié."}
 - Offre Pro Agence : logements sans limite, essai de 30 jours, couleur, logo et informations légales de l'agence. Tarif non encore publié.
 - Produits liés, du même éditeur : Signabail (rédaction et signature du bail), Constatio (état des lieux).
 - ${NOM_PRODUIT} est un outil d'aide : il ne remplace ni un comptable ni un juriste.

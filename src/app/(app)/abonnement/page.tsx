@@ -1,4 +1,6 @@
+import { SimulateurPrix } from "@/components/accueil/simulateur-prix";
 import { Message } from "@/components/ui";
+import { premierPrix, prixIllimite, type Palier } from "@/lib/tarifs";
 import { euros } from "@/lib/argent";
 import { joursEssaiRestants } from "@/lib/offres";
 import { contexte } from "@/lib/session";
@@ -13,8 +15,8 @@ const SOCLE = ["Biens, baux, loyers et quittances", "Révision du loyer et régu
 
 type PlanComplet = Plan & { plan_fonctionnalites: { fonctionnalite_code: string }[] };
 
-const prix = (p: Plan) =>
-  p.prix_mensuel_cents === null ? "Tarif à venir" : p.prix_mensuel_cents === 0 ? "0 € à vie" : `${euros(p.prix_mensuel_cents)} par mois`;
+const prix = (p: Plan, paliers: Palier[] = []) =>
+  p.code === "plus" && paliers.length ? `De ${euros(premierPrix(paliers) ?? 0)} à ${euros(prixIllimite(paliers) ?? 0)} par mois` : p.prix_mensuel_cents === null ? "Tarif à venir" : p.prix_mensuel_cents === 0 ? "0 € à vie" : `${euros(p.prix_mensuel_cents)} par mois`;
 
 export default async function Abonnement({ searchParams }: { searchParams: Promise<{ motif?: string }> }) {
   const [{ motif }, c, supabase] = await Promise.all([searchParams, contexte(), supabaseServeur()]);
@@ -23,6 +25,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
     supabase.from("fonctionnalites").select("code, libelle"),
   ]);
   const plans = (p ?? []) as unknown as PlanComplet[];
+  const { data: pal } = await supabase.from("paliers_tarifs").select("lots_max, prix_mensuel_cents").eq("plan_code", "plus").order("ordre");
+  const paliers = (pal ?? []) as Palier[];
+  const gratuits = plans.find((x) => x.code === "gratuit")?.lots_max ?? 2;
   const ouvert = (plan: PlanComplet, code: string) => plan.plan_fonctionnalites.some((x) => x.fonctionnalite_code === code);
   // Les fonctions dans l'ordre des offres : d'abord celles de Plus, puis celles réservées au Pro.
   const fonctions = (f ?? []).slice().sort((a, b) =>
@@ -61,7 +66,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
                 </div>
                 {votre && <span className="shrink-0 rounded-full bg-email-pale px-3 py-1 text-sm font-semibold text-email">Votre offre</span>}
               </div>
-              <p className="mt-3 text-lg font-semibold">{prix(pl)}</p>
+              <p className="mt-3 text-lg font-semibold">{prix(pl, paliers)}</p>
               <p className="mt-1 text-[15px]">{pl.lots_max ? `Jusqu'à ${pl.lots_max} logements` : "Logements sans limite"}</p>
               <ul className="mt-3 divide-y divide-filet text-[15px]">
                 {lignes.map((ligne) => {
@@ -90,7 +95,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
                   className={`border-b border-filet px-3 pb-3 pt-4 text-center font-normal ${pl.code === c.plan.code ? "rounded-t-2xl bg-email-pale" : ""}`}>
                   <span className="block text-2xl font-bold">{pl.nom}</span>
                   <span className="block text-sm text-zinc">{pl.edition === "pro" ? "Agences" : "Particuliers et SCI"}</span>
-                  <span className="mt-2 block font-semibold">{prix(pl)}</span>
+                  <span className="mt-2 block font-semibold">{prix(pl, paliers)}</span>
                   {pl.code === c.plan.code && <span className="mt-1 block text-sm font-semibold text-email">Votre offre</span>}
                 </th>
               ))}
@@ -121,6 +126,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
+      {paliers.length > 0 && <SimulateurPrix paliers={paliers} gratuits={gratuits} />}
       <p className="px-1 text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>
     </div>
   );

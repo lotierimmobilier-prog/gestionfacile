@@ -1375,3 +1375,28 @@ describe("appel de loyer avec l'aide au logement", () => {
     expect(JSON.stringify(a)).not.toContain("Aide au logement");
   });
 });
+
+describe("tarif par paliers de logements", () => {
+  const paliers = [{ lots_max: 3, prix_mensuel_cents: 690 }, { lots_max: 5, prix_mensuel_cents: 990 }, { lots_max: 10, prix_mensuel_cents: 1590 }, { lots_max: null, prix_mensuel_cents: 8700 }];
+  it("est gratuit jusqu'à la limite de l'offre gratuite", async () => {
+    const { prixPourLogements } = await import("../tarifs");
+    expect(prixPourLogements(paliers, 1, 2)).toBe(0);
+    expect(prixPourLogements(paliers, 2, 2)).toBe(0);
+  });
+  it("prend le premier palier qui couvre le nombre de logements", async () => {
+    const { prixPourLogements } = await import("../tarifs");
+    expect(prixPourLogements(paliers, 3, 2)).toBe(690);
+    expect(prixPourLogements(paliers, 4, 2)).toBe(990);
+    expect(prixPourLogements(paliers, 10, 2)).toBe(1590);
+  });
+  it("au-delà du dernier palier, c'est le prix illimité", async () => {
+    const { prixPourLogements, prixIllimite } = await import("../tarifs");
+    expect(prixPourLogements(paliers, 11, 2)).toBe(8700);
+    expect(prixPourLogements(paliers, 500, 2)).toBe(8700);
+    expect(prixIllimite(paliers)).toBe(8700);
+  });
+  it("sans tarif défini, rien n'est affiché", async () => {
+    const { prixPourLogements } = await import("../tarifs");
+    expect(prixPourLogements([], 5, 2)).toBeNull();
+  });
+});

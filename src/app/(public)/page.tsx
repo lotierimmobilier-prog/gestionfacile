@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Chapitres } from "@/components/accueil/chapitres";
+import { SimulateurPrix } from "@/components/accueil/simulateur-prix";
 import { LoyersEnDirect } from "@/components/accueil/loyers-en-direct";
 import { TitreVivant } from "@/components/accueil/titre-vivant";
 import { TuileLumineuse } from "@/components/accueil/tuile-lumineuse";
@@ -8,6 +9,8 @@ import { LienBouton, Signature } from "@/components/ui";
 import { faq } from "@/contenu/faq";
 import { GUIDES } from "@/contenu/guides";
 import { lotsGratuits } from "@/lib/offre-gratuite";
+import { premierPrix, prixIllimite } from "@/lib/tarifs";
+import { paliersPlus } from "@/lib/tarifs-serveur";
 import { NOM_PRODUIT } from "@/lib/produit";
 
 // Les trois chapitres : le texte à gauche, l'écran du téléphone à droite (exemples, sans chiffres réels).
@@ -53,14 +56,16 @@ const publics = (n: number) => [
   { titre: "Vous gérez pour d'autres ?", texte: "Mandats, comptes rendus de gestion, espace en ligne pour chaque propriétaire : les agences ont une page dédiée.", lien: { href: "/pour-les-pros", texte: "Voir « Pour les pros »" } },
 ];
 
-const offres = (n: number) => [
+const eur = (c: number) => `${(c / 100).toFixed(2).replace(".", ",").replace(/,00$/, "")} €`;
+const offres = (n: number, mini: number | null, maxi: number | null) => [
   { nom: "Gratuit", pour: "Particuliers et SCI", logements: `Jusqu'à ${n} logement${n > 1 ? "s" : ""}`, prix: "0 € à vie", accent: true },
-  { nom: "Plus", pour: "Particuliers et SCI", logements: "Sans limite", prix: "Tarif à venir", accent: false },
+  { nom: "Plus", pour: "Particuliers et SCI", logements: "Logements illimités, prix selon leur nombre", prix: mini !== null && maxi !== null ? `De ${eur(mini)} à ${eur(maxi)} par mois, TTC` : "Tarif à venir", accent: false },
 ];
 
 export default async function Accueil() {
   const LOTS_GRATUITS = await lotsGratuits();
-  const FAQ = faq(LOTS_GRATUITS), PUBLICS = publics(LOTS_GRATUITS), OFFRES = offres(LOTS_GRATUITS);
+  const paliers = await paliersPlus();
+  const FAQ = faq(LOTS_GRATUITS), PUBLICS = publics(LOTS_GRATUITS), OFFRES = offres(LOTS_GRATUITS, premierPrix(paliers), prixIllimite(paliers));
   const gratuit = `${LOTS_GRATUITS} logement${LOTS_GRATUITS > 1 ? "s" : ""}`;
   // Une seule échelle de titres sur toute la page ; l'espace entre sections est le même partout.
   const h2 = "text-balance text-[30px] leading-[1.1] sm:text-[38px]";
@@ -251,6 +256,7 @@ export default async function Accueil() {
             </div>
           ))}
         </dl>
+        {paliers.length > 0 && <div className="mt-8"><SimulateurPrix paliers={paliers} gratuits={LOTS_GRATUITS} /></div>}
         <p className="mt-8 text-[16px] text-zinc">Aucune carte bancaire n'est demandée à l'ouverture du compte. Vous êtes une agence ? Découvrez l'offre <Link href="/pour-les-pros" className="font-semibold text-email underline-offset-4 hover:underline">Pro Agence</Link>.</p>
       </section>
 

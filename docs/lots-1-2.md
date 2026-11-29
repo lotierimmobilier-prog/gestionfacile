@@ -685,3 +685,7 @@ Toutes les animations sont coupées avec « réduire les animations » ; les nom
 - **Page « Pour les pros »** (`/pour-les-pros`) : les options de l'offre Pro Agence ; l'accueil est recentré sur les particuliers.
 - **Blog** : 13 articles publiés (sources officielles lues le 29/11/2026), 7 gardés en brouillon (sources contradictoires ou lues en résumé : meublés de tourisme, bail commercial, LMNP, SCI, assurance PNO, GLI/caution, encadrement des loyers). Les dates de publication sont celles du jour de rédaction : on n'antidate pas.
 - **Compte d'agence** : le bailleur des documents est le propriétaire du logement (mandant) ; le bloc « Le bailleur sur vos quittances » n'apparaît plus.
+
+## Tarif par paliers de logements (offre Plus)
+
+Migration 50 (`paliers_tarifs`) : le prix mensuel TTC de l'offre Plus dépend du nombre de logements (paliers : 3, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90), jusqu'à un prix « logements illimités » de 87 €. Les 2 premiers logements restent gratuits. Lecture publique, aucune écriture depuis le navigateur : les prix se changent dans la table (jamais dans le code). Curseur de prix (`SimulateurPrix`) sur l'accueil (section Offres) et sur la page Abonnement ; `llms.txt` publie la fourchette. Prix TTC : à confirmer.
