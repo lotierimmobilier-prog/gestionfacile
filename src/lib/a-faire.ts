@@ -13,6 +13,8 @@ export type EtatCompte = {
   /** Échéances en retard : une tâche par location, avec le total dû. */
   /** Départs ouverts : dépôts de garantie à restituer. */
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
+  /** Documents de Signabail ou Constatio refusés ces derniers jours (espace plein, fichier trop lourd…). */
+  documentsRefuses?: number;
   /** Le bailleur n'a pas d'adresse : ses quittances partiraient sans l'identifier. */
   bailleurAConfigurer?: boolean;
   /** Aucun compte où les locataires paient n'est renseigné alors qu'une location est en cours. */
@@ -42,6 +44,10 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  if (etat.documentsRefuses) {
+    taches.push({ code: "liaison_refus", ton: "alerte", titre: `${etat.documentsRefuses} document${etat.documentsRefuses > 1 ? "s" : ""} de Signabail ou Constatio n'${etat.documentsRefuses > 1 ? "ont" : "a"} pas pu être enregistré${etat.documentsRefuses > 1 ? "s" : ""}`,
+      detail: "Le plus souvent, votre espace de documents est plein. Libérez de la place : les prochains documents arriveront normalement.", action: "Voir", href: "/parametres#liaison" });
   }
   if (etat.bailleurAConfigurer) {
     taches.push({ code: "adresse_bailleur", ton: "alerte", titre: "Renseignez votre adresse de bailleur",

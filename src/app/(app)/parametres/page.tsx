@@ -1,11 +1,12 @@
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
-import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerEnvois } from "@/lib/actions-parcours";
+import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, estProprietaire, peutGerer } from "@/lib/droits";
 import { contactEditeur } from "@/contenu/editeur";
+import { dateLongue } from "@/lib/dates";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Role } from "@/lib/types";
@@ -24,6 +25,11 @@ export default async function Parametres() {
     supabase.from("reglages_relances").select("automatique").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
   const relancesAuto = reglage?.automatique ?? false;
+  const liaisonDispo = Boolean(process.env.SIGNABAIL_WEBHOOK_SECRET || process.env.CONSTATIO_WEBHOOK_SECRET);
+  const [{ data: liaisonActuelle }, { data: liaisonRecue }] = liaisonDispo ? await Promise.all([
+    supabase.from("reglages_liaison").select("signabail_actif, constatio_actif, partage_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
+    supabase.from("liaison_documents").select("id, source, type, nom, statut, motif, created_at").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }).limit(6),
+  ]) : [{ data: null }, { data: null }];
   const [{ data: paiementActuel }, { data: envoisActuels }] = await Promise.all([
     supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
@@ -134,6 +140,29 @@ export default async function Parametres() {
           </Formulaire>
         ) : <p className="mt-3 text-zinc">Seul le titulaire du compte règle ces informations.</p>}
       </Partie>
+
+      {liaisonDispo && (
+        <Partie titre="Signabail et Constatio" id="liaison">
+          <p className="max-w-2xl text-[15px] text-zinc">Votre bail signé avec Signabail et votre état des lieux fait avec Constatio arrivent tout seuls dans « Documents », rangés dans la bonne location. Pour que Quittancio reconnaisse votre compte, utilisez la même adresse e-mail dans les trois services : <strong className="text-encre">{c.email}</strong>.</p>
+          {proprietaire ? (
+            <Formulaire action={reglerLiaison} envoyer="Enregistrer" className="mt-4 max-w-2xl">
+              <label className="flex items-start gap-3"><input type="checkbox" name="signabail" defaultChecked={liaisonActuelle?.signabail_actif ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Recevoir mes baux signés avec Signabail</span></span></label>
+              <label className="flex items-start gap-3"><input type="checkbox" name="constatio" defaultChecked={liaisonActuelle?.constatio_actif ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Recevoir mes états des lieux faits avec Constatio</span></span></label>
+              <label className="flex items-start gap-3"><input type="checkbox" name="partage" defaultChecked={liaisonActuelle?.partage_auto ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Les partager aussitôt avec le locataire</span><br /><span className="text-[15px] text-zinc">Dans son espace, quand le document est rattaché à sa location. Sinon, vous choisissez vous-même, document par document.</span></span></label>
+            </Formulaire>
+          ) : <p className="mt-3 text-zinc">Seul le titulaire du compte règle la liaison.</p>}
+          {(liaisonRecue ?? []).length > 0 && (
+            <ul className="mt-5 divide-y divide-filet border-t border-filet pt-3 text-[15px]">
+              {(liaisonRecue ?? []).map((x) => (
+                <li key={x.id as string} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+                  <span className="min-w-0 flex-1 basis-56 break-words"><span className="font-semibold">{x.nom as string}</span> <span className="text-zinc">de {x.source === "signabail" ? "Signabail" : "Constatio"}, le {dateLongue((x.created_at as string).slice(0, 10))}</span>{x.motif ? <span className="block text-sm text-tampon">{x.motif as string}</span> : null}</span>
+                  <Etat ton={x.statut === "recu" ? "ok" : "bloquant"}>{x.statut === "recu" ? "Reçu" : "Refusé"}</Etat>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Partie>
+      )}
 
       <Partie titre="Où vos locataires paient" id="paiement">
         <p className="max-w-2xl text-[15px] text-zinc">Le compte sur lequel vos locataires virent leur loyer. Ils le retrouvent dans leur espace et sur leur avis d'échéance, avec la référence à indiquer. Il est chiffré dès son enregistrement ; l'écran n'en montre ensuite que les quatre derniers caractères.</p>

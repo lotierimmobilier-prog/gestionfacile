@@ -34,6 +34,16 @@ export async function reglerEnvois(_: Retour, f: FormData): Promise<Retour> {
   return { info: "Réglage enregistré. Le premier passage aura lieu cette nuit." };
 }
 
+/** Active la réception automatique des baux de Signabail et des états des lieux de Constatio. Réservé au titulaire du compte. */
+export async function reglerLiaison(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("regler_liaison", { p_org: organisation.id, p_signabail: f.get("signabail") === "on", p_constatio: f.get("constatio") === "on", p_partage: f.get("partage") === "on" });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Réglage enregistré. Les prochains documents arriveront tout seuls dans « Documents »." };
+}
+
 /** Le bailleur tel qu'il figure sur ses quittances et ses courriers : nom, adresse. Réservé au titulaire du compte. */
 export async function enregistrerBailleur(_: Retour, f: FormData): Promise<Retour> {
   const { organisation, role } = await contexte();

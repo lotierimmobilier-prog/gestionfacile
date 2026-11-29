@@ -927,3 +927,54 @@ import { formaterTaille as tailleLisible } from "../taille";
 describe("taille lisible, côté navigateur comme côté serveur", () => {
   it("même résultat des deux côtés", () => { expect(tailleLisible(1572864)).toBe(formaterTaille(1572864)); });
 });
+
+import { empreinteSha256, lireMessage, signerMessage, verifierSignature } from "../liaison";
+
+describe("liaison avec Signabail et Constatio : messages signés", () => {
+  const corps = JSON.stringify({ id: "x" });
+  const t0 = 1_800_000_000_000;
+  it("une signature valide se vérifie, avec le même format que Signabail et Constatio", () => {
+    const e = signerMessage("secret", corps, t0);
+    expect(e).toMatch(/^t=1800000000,v1=[0-9a-f]{64}$/);
+    expect(verifierSignature("secret", e, corps, t0)).toBe(true);
+    expect(verifierSignature("secret", e, corps, t0 + 299_000)).toBe(true);
+  });
+  it("un mauvais secret, un corps modifié, un message trop ancien ou une signature absente sont refusés", () => {
+    const e = signerMessage("secret", corps, t0);
+    expect(verifierSignature("autre", e, corps, t0)).toBe(false);
+    expect(verifierSignature("secret", e, corps + " ", t0)).toBe(false);
+    expect(verifierSignature("secret", e, corps, t0 + 301_000)).toBe(false);       // rejeu d'un message intercepté
+    expect(verifierSignature("secret", e, corps, t0 - 301_000)).toBe(false);
+    expect(verifierSignature("secret", null, corps, t0)).toBe(false);
+    expect(verifierSignature("", e, corps, t0)).toBe(false);
+    expect(verifierSignature("secret", "t=abc,v1=zz", corps, t0)).toBe(false);
+    expect(verifierSignature("secret", `t=1800000000,v1=${"0".repeat(64)}`, corps, t0)).toBe(false);
+  });
+  const message = (o: Record<string, unknown> = {}) => ({
+    id: "signabail-bail-signe-1", source: "signabail", type: "bail.signe", test: false, compte: { id: "ws-1", email: "Alice@Exemple.fr" },
+    logement: { adresse: " 12 rue des Lilas ", code_postal: "69003" }, locataires: [{ nom: "Durand" }, { nom: "  " }, { prenom: "sans nom" }],
+    document: { nom: "Bail.pdf", pdf_base64: "JVBERi0xLjQK" }, ...o,
+  });
+  it("un message correct est lu, nettoyé, avec l'adresse en minuscules", () => {
+    const r = lireMessage(message());
+    expect(r.ok && r.message).toMatchObject({ id: "signabail-bail-signe-1", compte: { id: "ws-1", email: "alice@exemple.fr" }, logement: { adresse: "12 rue des Lilas", code_postal: "69003" }, locataires: [{ nom: "Durand" }], test: false });
+  });
+  it("source, type, identifiant, adresse e-mail et document sont obligatoires et contrôlés", () => {
+    for (const [motif, m] of [["source", message({ source: "autre" })], ["type", message({ type: "edl.termine" })], ["type", message({ source: "constatio", type: "bail.signe" })],
+      ["id", message({ id: " " })], ["email", message({ compte: { id: "x", email: "pas-un-email" } })], ["document", message({ document: { nom: "x", pdf_base64: "pas du base64 !" } })],
+      ["document", message({ document: { nom: "x" } })]] as const) {
+      expect(lireMessage(m), motif).toEqual({ ok: false, motif });
+    }
+    expect(lireMessage(null)).toEqual({ ok: false, motif: "source" });
+    expect(lireMessage(message({ source: "constatio", type: "edl.termine" })).ok).toBe(true);
+  });
+  it("les listes et les textes trop longs sont bornés", () => {
+    const r = lireMessage(message({ locataires: Array.from({ length: 30 }, () => ({ nom: "x".repeat(500) })), logement: { adresse: "y".repeat(900) } }));
+    expect(r.ok && r.message.locataires.length).toBe(10);
+    expect(r.ok && r.message.locataires[0].nom.length).toBe(120);
+    expect(r.ok && r.message.logement.adresse.length).toBe(200);
+  });
+  it("l'empreinte est le SHA-256 du fichier", () => {
+    expect(empreinteSha256(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+});

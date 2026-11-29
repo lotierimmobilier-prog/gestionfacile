@@ -1,0 +1,70 @@
+// Liaison avec Signabail et Constatio : messages signés qui apportent un bail signé ou un état des lieux dans les documents.
+// Même format de signature que celui qu'utilisent déjà Signabail et Constatio entre eux (X-Partenaire-Signature),
+// pour que le secret et le code d'envoi soient les mêmes des trois côtés. Pur : aucun accès réseau ni base.
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+
+export const TOLERANCE_SECONDES = 300;
+export const CORPS_MAX_OCTETS = 4_500_000;       // un PDF de 2 Mo en base64 (2,8 Mo) et ses métadonnées
+
+export type Source = "signabail" | "constatio";
+export type TypeMessage = "bail.signe" | "edl.termine";
+
+/** En-tête X-Partenaire-Signature : « t=<secondes>,v1=<HMAC-SHA256 hex de "t.corps"> ». */
+export function signerMessage(secret: string, corps: string, maintenant = Date.now()): string {
+  const t = Math.floor(maintenant / 1000);
+  return `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${corps}`).digest("hex")}`;
+}
+
+/** Vrai si la signature est celle du corps, avec ce secret, et assez récente (contre le rejeu d'un message intercepté). */
+export function verifierSignature(secret: string, entete: string | null, corps: string, maintenant = Date.now()): boolean {
+  if (!secret || !entete) return false;
+  const t = /(?:^|,)t=(\d{1,12})(?:,|$)/.exec(entete)?.[1], v1 = /(?:^|,)v1=([0-9a-f]{64})(?:,|$)/.exec(entete)?.[1];
+  if (!t || !v1) return false;
+  if (Math.abs(maintenant / 1000 - Number(t)) > TOLERANCE_SECONDES) return false;
+  const attendu = createHmac("sha256", secret).update(`${t}.${corps}`).digest();
+  const recu = Buffer.from(v1, "hex");
+  return recu.length === attendu.length && timingSafeEqual(recu, attendu);
+}
+
+export type MessageLiaison = {
+  id: string; source: Source; type: TypeMessage; test: boolean;
+  compte: { id: string | null; email: string };
+  logement: { adresse: string; code_postal: string | null };
+  locataires: { nom: string }[];
+  document: { nom: string; pdf_base64: string; sha256: string | null };
+};
+
+const texte = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Lit et valide un message. Rien de ce qui arrive de l'extérieur n'est repris sans contrôle de forme et de longueur. */
+export function lireMessage(json: unknown): { ok: true; message: MessageLiaison } | { ok: false; motif: string } {
+  const m = (json ?? {}) as Record<string, unknown>;
+  if (m.source !== "signabail" && m.source !== "constatio") return { ok: false, motif: "source" };
+  if (m.type !== "bail.signe" && m.type !== "edl.termine") return { ok: false, motif: "type" };
+  if (m.source === "signabail" && m.type !== "bail.signe") return { ok: false, motif: "type" };
+  if (m.source === "constatio" && m.type !== "edl.termine") return { ok: false, motif: "type" };
+  const id = texte(m.id, 200);
+  if (!id) return { ok: false, motif: "id" };
+  const compte = (m.compte ?? {}) as Record<string, unknown>, email = texte(compte.email, 254).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, motif: "email" };
+  const doc = (m.document ?? {}) as Record<string, unknown>, base64 = typeof doc.pdf_base64 === "string" ? doc.pdf_base64 : "";
+  if (!base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return { ok: false, motif: "document" };
+  const log = (m.logement ?? {}) as Record<string, unknown>;
+  const locataires = (Array.isArray(m.locataires) ? m.locataires : []).slice(0, 10).map((l) => ({ nom: texte((l as Record<string, unknown>)?.nom, 120) })).filter((l) => l.nom);
+  const sha = texte(doc.sha256, 64).toLowerCase();
+  return {
+    ok: true,
+    message: {
+      id, source: m.source, type: m.type, test: m.test === true,
+      compte: { id: texte(compte.id, 200) || null, email },
+      logement: { adresse: texte(log.adresse, 200), code_postal: texte(log.code_postal, 10) || null },
+      locataires, document: { nom: texte(doc.nom, 200) || "Document", pdf_base64: base64, sha256: /^[0-9a-f]{64}$/.test(sha) ? sha : null },
+    },
+  };
+}
+
+export const empreinteSha256 = (octets: Uint8Array) => createHash("sha256").update(octets).digest("hex");
+
+/** Les mots du message à l'utilisateur, pour le journal des documents reçus. */
+export const LIBELLE_SOURCE: Record<Source, string> = { signabail: "Signabail", constatio: "Constatio" };
+export const LIBELLE_TYPE: Record<TypeMessage, string> = { "bail.signe": "Bail signé", "edl.termine": "État des lieux" };

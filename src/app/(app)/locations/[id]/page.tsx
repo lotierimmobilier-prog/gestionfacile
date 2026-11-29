@@ -57,7 +57,7 @@ export default async function FicheLocation({ params, searchParams }: {
   const echeances = (e ?? []) as EcheanceEtat[];
   const { data: postes } = await supabase.from("relances_recommandes").select("relance_id, poste_le, numero").in("relance_id", relances.map((r) => r.id));
   const recommandes = new Map((postes ?? []).map((x) => [x.relance_id as string, x as { poste_le: string; numero: string | null }]));
-  const { data: docsBail } = await supabase.from("documents").select("id, nom, categorie, taille_octets, visible_locataire").eq("bail_id", id).order("created_at", { ascending: false }).limit(20);
+  const { data: docsBail } = await supabase.from("documents").select("id, nom, categorie, taille_octets, visible_locataire").or(`bail_id.eq.${id},and(lot_id.eq.${location.lot_id},bail_id.is.null)`).order("created_at", { ascending: false }).limit(20);
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
     ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),

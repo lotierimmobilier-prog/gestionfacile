@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { signerMessage } from "../src/lib/liaison";
 
 // Parcours du lot 1 : inscription, accueil guidé, données d'exemple, limite de
 // lots de l'offre gratuite, cloisonnement entre comptes. Les captures servent de
@@ -1396,4 +1397,84 @@ test("partage du bail avec le locataire : seulement ce qui est partagé, seuleme
   await page.getByRole("button", { name: /^Partager avec le locataire Bail Durand\.pdf/ }).click();
   await expect(page.locator("#documents").getByText("Partagé avec le locataire", { exact: true })).toBeVisible();
   expect((await durand.request.get(origine + hrefBail)).status()).toBe(200);
+});
+
+test("liaison Signabail et Constatio : le bail signé et l'état des lieux arrivent seuls dans les documents", async ({ page, request }) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const unPdf = async (texte: string) => { const d = await PDFDocument.create(); d.addPage().drawText(texte); return Buffer.from(await d.save()); };
+  const SECRET_S = "secret-signabail-de-developpement", SECRET_C = "secret-constatio-de-developpement";
+  const email = `lola-${unique}@exemple.test`;
+  const envoyer = async (message: object, secret = SECRET_S, t?: number) => {
+    const corps = JSON.stringify(message);
+    return request.post("/api/liaison/documents", { data: corps, headers: { "content-type": "application/json", "x-partenaire-signature": signerMessage(secret, corps, t) } });
+  };
+  const bailSigne = async (id: string, extra: object = {}, pdf?: Buffer) => ({
+    id, source: "signabail", type: "bail.signe", test: false, cree_le: new Date().toISOString(), compte: { id: `ws-${unique}`, email },
+    logement: { adresse: "3 rue de la Paix", code_postal: "69001", ville: "Lyon" }, locataires: [{ prenom: "Camille", nom: "Durand" }],
+    document: { nom: "Bail Durand signé.pdf", pdf_base64: (pdf ?? (await unPdf("Bail signé"))).toString("base64") }, ...extra,
+  });
+
+  await inscrire(page, "Lola", email);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Studio des Lilas");                         // 3 rue de la Paix, 69001 Lyon
+  await page.goto("/locations");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+  await page.getByLabel("Date d'entrée").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  const fiche = page.url();
+
+  // Sans l'accord du titulaire, le message n'est pas reçu (l'expéditeur réessaiera) ; avec une mauvaise signature, il est refusé.
+  expect(await (await envoyer(await bailSigne("sb-1"))).json()).toEqual({ statut: "inconnu" });
+  const corps = JSON.stringify(await bailSigne("sb-x"));
+  expect((await request.post("/api/liaison/documents", { data: corps, headers: { "content-type": "application/json" } })).status()).toBe(401);
+  expect((await envoyer(await bailSigne("sb-x"), "mauvais-secret")).status()).toBe(401);
+  expect((await envoyer(await bailSigne("sb-x"), SECRET_C)).status()).toBe(401);                 // le secret de Constatio ne signe pas pour Signabail
+  expect((await envoyer(await bailSigne("sb-x"), SECRET_S, Date.now() - 10 * 60_000)).status()).toBe(401);   // message trop ancien : rejeu refusé
+  expect((await envoyer({ ...(await bailSigne("sb-x")), compte: { id: "x", email: "pas-un-email" } })).status()).toBe(400);
+  expect((await request.post("/api/liaison/documents", { data: "pas du json", headers: { "x-partenaire-signature": "t=1,v1=" + "0".repeat(64) } })).status()).toBe(400);
+
+  // Le titulaire active la liaison et le partage automatique.
+  await page.goto("/parametres");
+  await expect(page.getByText(email).first()).toBeVisible();
+  await page.getByLabel("Recevoir mes baux signés avec Signabail").check();
+  await page.getByLabel("Recevoir mes états des lieux faits avec Constatio").check();
+  await page.getByLabel("Les partager aussitôt avec le locataire").check();
+  await page.locator("form", { has: page.getByLabel("Recevoir mes baux signés avec Signabail") }).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Les prochains documents arriveront tout seuls dans « Documents ».")).toBeVisible();
+
+  // Le bail signé arrive, rattaché à la location, partagé ; le même message ne se reçoit pas deux fois.
+  const bail = await (await envoyer(await bailSigne("sb-1"))).json();
+  expect(bail).toMatchObject({ statut: "recu", rattache_a: "location" });
+  expect(await (await envoyer(await bailSigne("sb-1"))).json()).toEqual({ statut: "deja" });
+  await page.goto("/documents");
+  await expect(page.getByText("Bail Durand signé.pdf").first()).toBeVisible();
+  await expect(page.getByText("Partagé avec le locataire", { exact: true })).toBeVisible();
+  await expect(page.locator("#liste").getByText("Durand, Studio des Lilas")).toBeVisible();
+  await page.goto(fiche);
+  await expect(page.locator("#documents").getByText("Bail Durand signé.pdf").first()).toBeVisible();
+
+  // L'état des lieux de Constatio arrive de la même façon, rangé à part.
+  const edl = await (await envoyer({
+    id: "constatio-edl-1", source: "constatio", type: "edl.termine", test: false, compte: { id: `org-${unique}`, email },
+    logement: { adresse: "3, rue de la Paix", code_postal: "69001" }, locataires: [{ nom: "DURAND" }],
+    document: { nom: "État des lieux d'entrée.pdf", pdf_base64: (await unPdf("EDL")).toString("base64") },
+  }, SECRET_C)).json();
+  expect(edl).toMatchObject({ statut: "recu", rattache_a: "location" });
+  await page.goto("/documents?categorie=etat_des_lieux");
+  await expect(page.getByText("État des lieux d'entrée.pdf").first()).toBeVisible();
+
+  // Un PDF piégé est refusé et le titulaire le voit ; un message d'essai et un compte inconnu ne laissent rien.
+  expect(await (await envoyer(await bailSigne("sb-2", {}, Buffer.from("%PDF-1.4\n1 0 obj << /S /JavaScript /JS (x) >> endobj")))).json()).toMatchObject({ statut: "refuse" });
+  expect(await (await envoyer(await bailSigne("sb-3", { test: true }))).json()).toEqual({ statut: "ignore" });
+  expect(await (await envoyer(await bailSigne("sb-4", { compte: { id: "ws-autre", email: `autre-${unique}@exemple.test` } }))).json()).toEqual({ statut: "inconnu" });
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("1 document de Signabail ou Constatio n'a pas pu être enregistré")).toBeVisible();
+  await page.goto("/parametres");
+  await expect(page.getByText("contient du contenu actif")).toBeVisible();
+  await expect(page.getByText("Refusé", { exact: true })).toBeVisible();
+  await expect(page.getByText("Reçu", { exact: true })).toHaveCount(2);
+  await capture(page, "45-liaison");
 });

@@ -50,7 +50,10 @@ export default async function TableauDeBord() {
 
   const bailleurAConfigurer = !(c.marque?.adresse || c.organisation.adresse) && locations.some((l) => l.statut === "actif" && !l.est_demo);
 
-  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, revisions: revisions ?? 0,
+  const sept = new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) - 7)).toISOString();
+  const { count: documentsRefuses } = await supabase.from("liaison_documents").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("statut", "refuse").gte("created_at", sept);
+
+  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, documentsRefuses: documentsRefuses ?? 0, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
