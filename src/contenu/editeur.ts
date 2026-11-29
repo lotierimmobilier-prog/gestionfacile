@@ -14,7 +14,7 @@ export const DEFAUTS_EDITEUR: Record<string, string> = {
   EDITEUR_FORME_JURIDIQUE: "SARL au capital de 7 500 €",
   EDITEUR_SIREN: "452 117 294 R.C.S. Béziers (SIRET 452 117 294 00044, TVA FR21452117294)",
   EDITEUR_ADRESSE: "40 rue Française, 34500 Béziers",
-  EDITEUR_DIRECTEUR_PUBLICATION: "Nicolas Popovitch, gérant",
+  EDITEUR_DIRECTEUR_PUBLICATION: "Jérôme Bouba",
   EDITEUR_CONTACT: `bonjour@${domaine}`,
   EDITEUR_MEDIATEUR: "MÉDIATION – VIVONS MIEUX ENSEMBLE, 2 impasse de Beauregard, 54000 Nancy, www.mediation-vivons-mieux-ensemble.fr",
 };
