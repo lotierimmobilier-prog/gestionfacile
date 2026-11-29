@@ -5,6 +5,7 @@ import { Carte, Partie } from "@/components/ui";
 import { euros } from "@/lib/argent";
 import { dechiffrer } from "@/lib/chiffrement";
 import { formaterIban } from "@/lib/courriel";
+import { formaterTaille, libelleCategorie } from "@/lib/depot-pdf";
 import { dateLongue, periodeLisible } from "@/lib/dates";
 import { declinaisons, couleurAcceptable } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
@@ -17,6 +18,7 @@ export const metadata = { title: "Espace locataire", robots: { index: false, fol
 export type Espace = {
   bailleur: { nom: string; adresse: string | null; code_postal: string | null; ville: string | null; couleur: string | null };
   paiement: { titulaire: string; iban_chiffre: string } | null;
+  documents: { id: string; nom: string; categorie: string; taille_octets: number }[];
   locataire: string; logement: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null };
   loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; solde_cents: number; echeances: EcheanceEtat[];
 };
@@ -63,6 +65,19 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
               <div className="sm:col-span-2"><dt className="text-sm text-zinc">Référence à indiquer</dt><dd className="font-semibold">Loyer {prochaine ? periodeLisible(prochaine.periode_debut, prochaine.periode_fin) : "du mois"}, {e.locataire}</dd></div>
             </dl>
             <p className="mt-3 text-sm text-zinc">Vérifiez toujours ces coordonnées auprès de votre bailleur avant un premier virement.</p>
+          </Partie>
+        )}
+
+        {(e.documents ?? []).length > 0 && (
+          <Partie titre="Vos documents" id="documents">
+            <ul className="divide-y divide-filet">
+              {e.documents.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+                  <p className="min-w-0 flex-1 basis-48 break-words"><span className="font-semibold">{d.nom}</span><br /><span className="text-sm text-zinc">{libelleCategorie(d.categorie)}, {formaterTaille(d.taille_octets)}</span></p>
+                  <a href={`/espace/${jeton}/documents/${d.id}`} className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Télécharger<span className="sr-only"> {d.nom}</span></a>
+                </li>
+              ))}
+            </ul>
           </Partie>
         )}
 

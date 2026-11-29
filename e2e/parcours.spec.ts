@@ -1319,3 +1319,81 @@ test("espace de documents : PDF légers seulement, espace limité par offre, acc
     sql(`update plans set stockage_max_octets = ${quotaInitial} where code = 'gratuit'`);   // les autres parcours comptent sur l'espace d'origine
   }
 });
+
+test("partage du bail avec le locataire : seulement ce qui est partagé, seulement sa location, retrait immédiat", async ({ page, browser }) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const unPdf = async (texte: string) => { const d = await PDFDocument.create(); d.addPage().drawText(texte); return Buffer.from(await d.save()); };
+  const bail = await unPdf("Bail de location Durand"), interne = await unPdf("Note interne");
+  const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+  await inscrire(page, "Jade", `jade-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Jade");
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  const liens: Record<string, string> = {};
+  for (const [nom, logement] of [["Durand", "Studio A"], ["Petit", "Studio B"]] as const) {
+    await ajouterLogement(page, logement);
+    await page.goto("/locations");
+    await page.getByLabel("Logement loué").selectOption((await page.locator("option", { hasText: logement }).getAttribute("value"))!);
+    await page.getByLabel("Nom du locataire", { exact: true }).fill(nom);
+    await page.getByLabel("Date d'entrée").fill(jour);
+    await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+    await page.getByRole("button", { name: "Créer la location" }).click();
+    await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+    await page.getByRole("button", { name: "Créer le lien d'accès" }).click();
+    liens[nom] = (await page.getByText(/Lien à transmettre au locataire/).textContent())!.match(/https?:\/\/\S+\/espace\/[A-Za-z0-9_-]+/)![0];
+  }
+
+  // Le bailleur dépose le bail en le partageant, et une note interne qu'il ne partage pas.
+  await page.goto("/documents");
+  const depot = async (nom: string, contenu: Buffer, type: string, partage: boolean) => {
+    await page.getByLabel("Fichier PDF").setInputFiles({ name: nom, mimeType: "application/pdf", buffer: contenu });
+    await page.getByLabel("Type de document").selectOption(type);
+    await page.getByLabel("Rattaché à").selectOption((await page.locator("option", { hasText: "Durand, Studio A" }).getAttribute("value"))!);
+    if (partage) await page.getByLabel(/Partager avec le locataire/).check();
+    await page.getByRole("button", { name: "Déposer le document" }).click();
+    await expect(page.getByText(`« ${nom} » est déposé.`)).toBeVisible();
+  };
+  await depot("Bail Durand.pdf", bail, "bail", true);
+  await depot("Note interne.pdf", interne, "autre", false);
+  await expect(page.getByText("Partagé avec le locataire", { exact: true })).toHaveCount(1);
+  const idNote = (await page.getByRole("link", { name: /^Télécharger Note interne\.pdf/ }).getAttribute("href"))!.split("/")[2];
+  const idBail = (await page.getByRole("link", { name: /^Télécharger Bail Durand\.pdf/ }).getAttribute("href"))!.split("/")[2];
+
+  // Le locataire Durand voit le bail, le télécharge intact ; pas la note, même en devinant son identifiant.
+  const durand = await (await browser.newContext({ locale: "fr-FR" })).newPage();
+  const jetonDurand = liens.Durand.split("/espace/")[1], origine = new URL(liens.Durand).origin;
+  await durand.goto(liens.Durand);
+  await expect(durand.getByRole("heading", { name: "Vos documents" })).toBeVisible();
+  await expect(durand.getByText("Bail Durand.pdf").first()).toBeVisible();
+  await expect(durand.getByText("Note interne.pdf")).toHaveCount(0);
+  await durand.screenshot({ path: `${CAPTURES}/44-espace-documents.png`, fullPage: true });
+  const hrefBail = (await durand.getByRole("link", { name: /^Télécharger Bail Durand\.pdf/ }).getAttribute("href"))!;
+  const pdf = await durand.request.get(origine + hrefBail);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect(pdf.headers()["content-disposition"]).toContain("attachment");
+  expect(pdf.headers()["content-security-policy"]).toContain("sandbox");
+  expect(Buffer.compare(await pdf.body(), bail)).toBe(0);
+  expect((await durand.request.get(`${origine}/espace/${jetonDurand}/documents/${idNote}`)).status()).toBe(404);
+
+  // Le locataire Petit ne voit rien de Durand, même avec l'identifiant exact de son bail.
+  const petit = await (await browser.newContext({ locale: "fr-FR" })).newPage();
+  const jetonPetit = liens.Petit.split("/espace/")[1];
+  await petit.goto(liens.Petit);
+  await expect(petit.getByRole("heading", { name: "Vos documents" })).toHaveCount(0);
+  expect((await petit.request.get(`${origine}/espace/${jetonPetit}/documents/${idBail}`)).status()).toBe(404);
+
+  // Retirer le partage est immédiat : le lien du document ne marche plus. Le rétablir depuis la fiche de la location le rend.
+  await page.getByRole("button", { name: /^Retirer le partage Bail Durand\.pdf/ }).click();
+  await expect(page.getByText("Partagé avec le locataire", { exact: true })).toHaveCount(0);
+  expect((await durand.request.get(origine + hrefBail)).status()).toBe(404);
+  await durand.reload();
+  await expect(durand.getByRole("heading", { name: "Vos documents" })).toHaveCount(0);
+  await page.goto("/locations");
+  await page.getByRole("link", { name: "Durand" }).click();
+  await page.getByRole("button", { name: /^Partager avec le locataire Bail Durand\.pdf/ }).click();
+  await expect(page.locator("#documents").getByText("Partagé avec le locataire", { exact: true })).toBeVisible();
+  expect((await durand.request.get(origine + hrefBail)).status()).toBe(200);
+});

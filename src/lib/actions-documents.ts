@@ -24,11 +24,19 @@ export async function ajouterDocument(_: Retour, f: FormData): Promise<Retour> {
   const supabase = await supabaseServeur();
   const { error } = await supabase.rpc("ajouter_document", {
     p_org: organisation.id, p_nom: verdict.nom, p_categorie: categorie, p_bail: genre === "bail" ? id : null, p_lot: genre === "lot" ? id : null,
-    p_base64: Buffer.from(octets).toString("base64"), p_empreinte: verdict.empreinte,
+    p_base64: Buffer.from(octets).toString("base64"), p_empreinte: verdict.empreinte, p_partage: f.get("partage") === "on",
   });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
   return { info: `« ${verdict.nom} » est déposé.` };
+}
+
+/** Montre ou retire un document dans l'espace du locataire. Immédiat. */
+export async function partagerDocument(f: FormData) {
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("partager_document", { p_id: texte(f, "document"), p_visible: f.get("visible") === "oui" });
+  if (error) console.error("partager_document", error.code);
+  revalidatePath("/", "layout");
 }
 
 export async function supprimerDocument(f: FormData) {

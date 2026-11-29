@@ -502,4 +502,19 @@ Migration `20261127000023_documents.sql`, vérifications `supabase/tests/99_docu
   portée à 3 Mo (elle valait 1 Mo : l'import de relevés de 2 Mo en aurait souffert).
 - L'export des données du compte reprend la liste des documents (pas leur contenu).
 
-Non fait : partage d'un document avec le locataire depuis son espace, et recherche dans le texte des PDF.
+Non fait : recherche dans le texte des PDF.
+
+## Partage d'un document avec le locataire
+
+Migration `20261127000024_documents_locataire.sql`, vérifications `supabase/tests/99_documents_locataire.sql` (17).
+Réservé aux offres qui comprennent l'espace locataire (Plus et Pro).
+
+- Le bailleur choisit, document par document : case « Partager avec le locataire » au dépôt, ou bouton « Partager » / « Retirer le
+  partage » sur la page Documents et sur la fiche de la location. **Rien n'est partagé par défaut.** Seul un document rattaché à une
+  location peut l'être.
+- Le locataire retrouve ces documents dans son espace (« Vos documents ») et les télécharge avec son lien personnel, en pièce
+  jointe et en bac à sable.
+- **Cloisonnement** : il ne voit que les documents partagés de SA location. Un document non partagé, un partage retiré, le document
+  d'une autre location ou un document général répondent « introuvable », même avec le bon identifiant. Un lien révoqué ne donne plus rien.
+- **Retrait immédiat**, et chaque changement de partage est tracé (qui, quand, avant, après).
+- Le locataire n'est pas prévenu par e-mail quand un document est partagé : il le voit à sa prochaine visite.

@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     ] },
       // Le dernier en-tête déclaré l'emporte : un PDF téléchargé reste dans un bac à sable, sans aucune ressource.
       { source: "/documents/:id/telecharger", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
+      { source: "/espace/:jeton/documents/:id", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
     ];
   },
   turbopack: {

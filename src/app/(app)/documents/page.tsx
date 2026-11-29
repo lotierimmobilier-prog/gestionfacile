@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChampFichier } from "@/components/champ-fichier";
 import { Formulaire } from "@/components/formulaires";
 import { Carte, Etat, Partie, classeSaisie } from "@/components/ui";
-import { ajouterDocument, supprimerDocument } from "@/lib/actions-documents";
+import { ajouterDocument, partagerDocument, supprimerDocument } from "@/lib/actions-documents";
 import { dateLongue } from "@/lib/dates";
 import { CATEGORIES, PDF_MAX_OCTETS, formaterTaille, libelleCategorie } from "@/lib/depot-pdf";
 import { peutGerer } from "@/lib/droits";
@@ -12,14 +12,14 @@ import { supabaseServeur } from "@/lib/supabase/serveur";
 
 export const metadata = { title: "Documents" };
 
-type Doc = { id: string; bail_id: string | null; lot_id: string | null; categorie: string; nom: string; taille_octets: number; created_at: string };
+type Doc = { id: string; bail_id: string | null; lot_id: string | null; categorie: string; nom: string; taille_octets: number; created_at: string; visible_locataire: boolean };
 
 export default async function Documents({ searchParams }: { searchParams: Promise<{ categorie?: string; bail?: string }> }) {
   const q = await searchParams;
   const c = await contexte();
   const supabase = await supabaseServeur();
   const filtre = CATEGORIES.some((x) => x.code === q.categorie) ? q.categorie : null;
-  let requete = supabase.from("documents").select("id, bail_id, lot_id, categorie, nom, taille_octets, created_at").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }).limit(300);
+  let requete = supabase.from("documents").select("id, bail_id, lot_id, categorie, nom, taille_octets, created_at, visible_locataire").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }).limit(300);
   if (filtre) requete = requete.eq("categorie", filtre);
   const [{ data: d }, { data: s }, locations, { data: lots }] = await Promise.all([
     requete, supabase.from("stockage_documents").select("utilise_octets, max_octets").eq("organisation_id", c.organisation.id).maybeSingle(),
@@ -75,6 +75,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                 </select>
               </label>
             </div>
+            <label className="flex items-start gap-3 text-[15px]"><input type="checkbox" name="partage" className="mt-1 h-5 w-5 accent-(--color-email)" /><span>Partager avec le locataire <span className="text-zinc">(il le télécharge dans son espace ; à utiliser pour le bail, l'état des lieux… et seulement pour un document lié à une location)</span></span></label>
           </Formulaire>
         </Partie>
       )}
@@ -94,11 +95,16 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                     <p className="break-words font-semibold">{x.nom}</p>
                     <p className="text-sm text-zinc">
                       <Etat ton="neutre">{libelleCategorie(x.categorie)}</Etat>{" "}
+                      {x.visible_locataire && <><Etat ton="ok">Partagé avec le locataire</Etat>{" "}</>}
                       {formaterTaille(x.taille_octets)}, déposé le {dateLongue(x.created_at.slice(0, 10))}
                       {o && <>, {o.href ? <Link href={o.href} className="underline-offset-4 hover:text-email hover:underline">{o.texte}</Link> : o.texte}</>}
                     </p>
                   </div>
                   <a href={`/documents/${x.id}/telecharger`} className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Télécharger<span className="sr-only"> {x.nom}</span></a>
+                  {gerer && x.bail_id && (
+                    <form action={partagerDocument}><input type="hidden" name="document" value={x.id} /><input type="hidden" name="visible" value={x.visible_locataire ? "non" : "oui"} />
+                      <button className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-email hover:bg-email-pale">{x.visible_locataire ? "Retirer le partage" : "Partager avec le locataire"}<span className="sr-only"> {x.nom}</span></button></form>
+                  )}
                   {gerer && (
                     <form action={supprimerDocument}><input type="hidden" name="document" value={x.id} />
                       <button className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Supprimer<span className="sr-only"> {x.nom}</span></button></form>
