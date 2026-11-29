@@ -623,3 +623,10 @@ ou sa propre fiche, et peut être détaché ; supprimer un immeuble garde ses lo
 Migration `20261127000038_candidats.sql`, vérifications `supabase/tests/99_candidats.sql` (15). Page `/candidats` (bouton sur la page Biens) : un candidat est rattaché à un logement et avance par statuts (nouveau, visite prévue,
 dossier reçu, retenu, refusé) ; contact en un appui (appeler, écrire), revenus déclarés, date de visite, notes ; « Créer la location » pour un candidat retenu. Données minimales : aucune pièce d'identité ni justificatif
 n'est conservé ; un candidat s'efface à tout moment et ses données sont supprimées (droit à l'effacement). Toutes les offres ; cloisonné par compte ; le lecteur consulte sans modifier.
+
+## Messagerie avec les locataires
+
+Migration `20261127000039_messages_locataires.sql`, vérifications `supabase/tests/99_messages_locataires.sql` (16). Fiche d'une location › « Écrire au locataire » : un objet et un message, envoyés par e-mail au nom du bailleur
+(un message séparé par destinataire choisi parmi les locataires ayant une adresse), avec réponse dans la messagerie du bailleur (Reply-To). Historique des dix derniers messages avec leur texte. Chaque envoi est tracé
+(`messages_locataires`, immuable) ; la base refuse une adresse qui n'est pas celle d'un locataire de la location, et limite à 20 messages par location et par jour. Pas de boîte de réception dans Quittancio :
+les réponses arrivent dans la boîte habituelle. L'envoi réel suppose le SMTP de `bonjour@` réglé sur le serveur.

@@ -95,3 +95,12 @@ export function courrielEspaceProprietaire(d: { agence: string; lien: string }):
     texte: `Bonjour,\n\n${d.agence} vous ouvre votre espace propriétaire : vous y suivez vos logements, vos loyers et vos comptes rendus de gestion, que vous téléchargez en PDF.\n\nVotre lien personnel :\n${d.lien}\n\nCe lien vous est personnel : ne le transmettez pas.\n\n${pied(d.agence)}`,
   };
 }
+
+/**
+ * Un message libre du bailleur à son locataire. Le texte est celui du bailleur, nettoyé : pas de caractère de contrôle, pas de ligne vide en excès.
+ * Le pied dit de qui vient le message et que répondre l'adresse au bailleur.
+ */
+export function courrielMessageLocataire(d: { bailleur: string; objet: string; corps: string }): Courriel {
+  const corps = d.corps.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  return { objet: d.objet.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200), texte: `${corps}\n\n${pied(d.bailleur)}` };
+}

@@ -1269,3 +1269,20 @@ describe("candidats locataires", () => {
     expect(libelleStatutCandidat("zzz")).toBe("zzz");
   });
 });
+
+import { courrielMessageLocataire } from "../courriel";
+describe("message du bailleur à son locataire", () => {
+  it("garde le texte du bailleur et ajoute le pied qui dit de qui il vient", () => {
+    const m = courrielMessageLocataire({ bailleur: "Alice Martin", objet: "Passage du plombier", corps: "Bonjour,\nle plombier passe mardi." });
+    expect(m.objet).toBe("Passage du plombier");
+    expect(m.texte).toContain("le plombier passe mardi.");
+    expect(m.texte).toContain("Message envoyé par Alice Martin");
+    expect(m.texte).toContain("répondez à ce message");
+  });
+  it("nettoie l'objet (aucun saut de ligne : pas d'en-tête injecté) et le corps (caractères de contrôle, lignes vides en excès)", () => {
+    const m = courrielMessageLocataire({ bailleur: "A", objet: "Objet\r\nBcc: pirate@exemple.test", corps: "Haut\u0000\r\n\r\n\r\n\r\nBas" });
+    expect(m.objet).toBe("Objet Bcc: pirate@exemple.test");
+    expect(m.objet).not.toMatch(/[\r\n]/);
+    expect(m.texte.startsWith("Haut\n\nBas")).toBe(true);
+  });
+});

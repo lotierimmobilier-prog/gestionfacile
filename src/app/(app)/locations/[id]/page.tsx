@@ -6,6 +6,7 @@ import { EtatEcheance } from "@/components/loyers";
 import { BlocDepart } from "@/components/depart";
 import { BailSignabail } from "@/components/bail-signabail";
 import { partagerDocument } from "@/lib/actions-documents";
+import { envoyerMessageLocataire } from "@/lib/actions-messages";
 import { libelleCategorie, formaterTaille } from "@/lib/depot-pdf";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
@@ -53,6 +54,9 @@ export default async function FicheLocation({ params, searchParams }: {
   const { data: acces } = await supabase.from("acces_locataires_visibles").select("created_at").eq("bail_id", id).maybeSingle();
   const relanceDue = due as RelanceDue | null;
   const { data: traces } = await supabase.from("envois_emails").select("id, objet, destinataire, statut, created_at").eq("bail_id", id).order("created_at", { ascending: false }).limit(5);
+  const { data: messagesLus } = await supabase.from("messages_locataires").select("id, destinataire, objet, corps, statut, created_at").eq("bail_id", id).order("created_at", { ascending: false }).limit(10);
+  const messages = (messagesLus ?? []) as { id: string; destinataire: string; objet: string; corps: string; statut: "envoye" | "echec"; created_at: string }[];
+  const adressesLocataires = location.locataires.map((l) => l.email?.trim().toLowerCase()).filter((e): e is string => !!e);
   const envois = (traces ?? []) as { id: string; objet: string; destinataire: string; statut: "envoye" | "echec"; created_at: string }[];
   const relances = (rel ?? []) as Relance[];
   const echeances = (e ?? []) as EcheanceEtat[];
@@ -303,6 +307,39 @@ export default async function FicheLocation({ params, searchParams }: {
                 <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
                   <p className="min-w-0 flex-1 basis-56"><span className="font-semibold">{e.objet}</span>, à {e.destinataire}, le {dateLongue(e.created_at.slice(0, 10))}</p>
                   <Etat ton={e.statut === "envoye" ? "ok" : "bloquant"}>{e.statut === "envoye" ? "Envoyé" : "Non parti"}</Etat>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Partie>
+      )}
+
+      {!location.est_demo && (gerer || messages.length > 0) && (
+        <Partie titre="Écrire au locataire" id="message">
+          {gerer && (adressesLocataires.length > 0 ? (
+            <Formulaire action={envoyerMessageLocataire} envoyer="Envoyer le message" className="max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <p className="text-[15px] text-zinc">Votre message part par e-mail, en votre nom. Le locataire vous répond directement dans votre messagerie. Vingt messages par jour au plus.</p>
+              {adressesLocataires.length > 1 && (
+                <fieldset><legend className="text-[15px] font-semibold">À qui ?</legend>
+                  <div className="mt-1 space-y-1">{adressesLocataires.map((e) => <label key={e} className="flex items-center gap-2 text-[15px]"><input type="checkbox" name="destinataire" value={e} defaultChecked className="h-4 w-4 accent-email" />{e}</label>)}</div>
+                </fieldset>
+              )}
+              <Champ libelle="Objet"><input name="objet" required minLength={3} maxLength={150} placeholder="Passage du plombier mardi" className={classeSaisie} /></Champ>
+              <Champ libelle="Message"><textarea name="corps" required rows={5} maxLength={5000} className={`${classeSaisie} py-3`} /></Champ>
+            </Formulaire>
+          ) : <p className="text-[15px] text-zinc">Aucun locataire de cette location n'a d'adresse e-mail enregistrée : ajoutez-la sur sa fiche pour pouvoir lui écrire d'ici.</p>)}
+          {messages.length > 0 && (
+            <ul className={`divide-y divide-filet text-[15px] ${gerer && adressesLocataires.length > 0 ? "mt-6 border-t border-filet pt-4" : ""}`}>
+              {messages.map((m) => (
+                <li key={m.id} className="py-2.5 first:pt-0 last:pb-0">
+                  <details>
+                    <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <span><span className="font-semibold">{m.objet}</span> <span className="text-zinc">à {m.destinataire}, le {dateLongue(m.created_at.slice(0, 10))}</span></span>
+                      <Etat ton={m.statut === "envoye" ? "ok" : "bloquant"}>{m.statut === "envoye" ? "Envoyé" : "Non parti"}</Etat>
+                    </summary>
+                    <p className="mt-2 whitespace-pre-line text-zinc">{m.corps}</p>
+                  </details>
                 </li>
               ))}
             </ul>
