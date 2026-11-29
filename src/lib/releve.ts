@@ -3,7 +3,8 @@
 // Seuls les crédits (argent reçu) nous intéressent : un loyer est une entrée d'argent.
 
 export type LigneReleve = { date: string; libelle: string; montantCents: number };
-export type ResultatLecture = { lignes: LigneReleve[]; format: "csv" | "ofx" | "camt"; ignorees: number };
+export type FormatReleve = "csv" | "ofx" | "camt" | "qif";
+export type ResultatLecture = { lignes: LigneReleve[]; format: FormatReleve; ignorees: number };
 export class ErreurReleve extends Error {}
 
 export const TAILLE_MAX = 2_000_000;
@@ -15,21 +16,30 @@ export function decoder(octets: Uint8Array): string {
   catch { return new TextDecoder("windows-1252").decode(octets); }
 }
 
-/** « 1 234,56 », « -12.5 », « 1.234,56 », « (12,00) » → centimes ; null si ce n'est pas un montant. */
+/**
+ * « 1 234,56 », « -12.5 », « 1.234,56 », « (12,00) » → centimes ; null si ce n'est pas un montant lisible.
+ * Règle reprise de Collab (montant-releve.ts, contrôle du 8 septembre 2026) : le DERNIER séparateur est la virgule
+ * décimale, l'autre sépare les milliers ; un séparateur seul est décimal. Un export au point décimal (« 750.00 »)
+ * ne devient donc jamais 75 000 €. Plus de deux décimales (« 1.234 ») : on refuse de deviner, la ligne est
+ * signalée comme illisible plutôt que lue avec un montant mille fois faux.
+ */
 export function lireMontant(brut: string): number | null {
-  let t = brut.replace(/[\s  €]/g, "").replace(/^\+/, "");
+  let t = brut.replace(/[\s  €$£]/g, "");
   if (!t) return null;
   let negatif = false;
   if (/^\(.*\)$/.test(t)) { negatif = true; t = t.slice(1, -1); }
+  if (t.startsWith("+")) t = t.slice(1);
   if (t.startsWith("-")) { negatif = !negatif; t = t.slice(1); }
   if (t.endsWith("-")) { negatif = !negatif; t = t.slice(0, -1); }
   if (!/^\d[\d.,]*$/.test(t)) return null;
-  const derniereVirgule = t.lastIndexOf(","), dernierPoint = t.lastIndexOf(".");
-  const sep = Math.max(derniereVirgule, dernierPoint);
+  const sep = Math.max(t.lastIndexOf(","), t.lastIndexOf("."));
   let entier = t, decimales = "";
-  if (sep >= 0 && t.length - sep - 1 <= 2) { entier = t.slice(0, sep); decimales = t.slice(sep + 1); }
-  entier = entier.replace(/[.,]/g, "");
-  if (!/^\d+$/.test(entier) || (decimales && !/^\d{1,2}$/.test(decimales))) return null;
+  if (sep >= 0) { entier = t.slice(0, sep); decimales = t.slice(sep + 1); }
+  // Deux séparateurs différents : celui qui n'est pas le dernier sépare les milliers. Deux fois le même : illisible.
+  const autre = t[sep] === "," ? "." : ",";
+  if (entier.includes(t[sep] ?? "\0")) return null;
+  entier = entier.split(autre).join("");
+  if (!/^\d+$/.test(entier) || (decimales !== "" && !/^\d{1,2}$/.test(decimales))) return null;
   const cents = Number(entier) * 100 + Number((decimales + "00").slice(0, 2));
   return negatif ? -cents : cents;
 }
@@ -146,12 +156,28 @@ export function lireCamt(texte: string): ResultatLecture {
   return { lignes: res, format: "camt", ignorees };
 }
 
+// --- QIF -------------------------------------------------------------------------------------------
+// Lignes préfixées (D date, T montant, P bénéficiaire, M mémo), enregistrements séparés par « ^ ».
+export function lireQif(texte: string): ResultatLecture {
+  const res: LigneReleve[] = []; let ignorees = 0;
+  for (const bloc of texte.split(/^\^\s*$/m)) {
+    const champs = new Map<string, string>();
+    for (const l of bloc.split(/\r?\n/)) if (/^[DTPMN]/.test(l) && !champs.has(l[0])) champs.set(l[0], l.slice(1).trim());
+    if (!champs.has("D") && !champs.has("T")) continue;
+    const date = lireDate((champs.get("D") ?? "").replace(/'/g, "/")), cents = lireMontant(champs.get("T") ?? "");
+    if (!date || cents === null) { ignorees++; continue; }
+    if (cents <= 0) continue;
+    res.push({ date, libelle: nettoyer(`${champs.get("P") ?? ""} ${champs.get("M") ?? ""}`), montantCents: cents });
+  }
+  return { lignes: res, format: "qif", ignorees };
+}
+
 /** Reconnaît le format et lit le fichier. */
 export function lireReleve(octets: Uint8Array): ResultatLecture {
   if (octets.length === 0) throw new ErreurReleve("Le fichier est vide.");
   if (octets.length > TAILLE_MAX) throw new ErreurReleve("Le fichier dépasse 2 Mo. Téléchargez un relevé plus court (un mois ou un trimestre).");
   const texte = decoder(octets);
-  const r = /<(?:\w+:)?Ntry>/.test(texte) ? lireCamt(texte) : /<STMTTRN>/i.test(texte) ? lireOfx(texte) : lireCsv(texte);
+  const r = /<(?:\w+:)?Ntry>/.test(texte) ? lireCamt(texte) : /<STMTTRN>/i.test(texte) ? lireOfx(texte) : /^!Type:/im.test(texte) ? lireQif(texte) : lireCsv(texte);
   if (r.lignes.length > LIGNES_MAX) throw new ErreurReleve(`Le fichier contient plus de ${LIGNES_MAX} entrées d'argent. Téléchargez un relevé plus court.`);
   return r;
 }
@@ -188,4 +214,19 @@ export function proposer(ligne: LigneReleve, candidats: CandidatBail[]): Proposi
   const parMontant = note.filter((n) => n.montantTrouve);
   if (note.every((n) => n.nomScore === 0) && parMontant.length === 1) return { bailId: parMontant[0].c.bailId, sur: "montant" };
   return null;
+}
+
+// --- Doublon avec une saisie à la main ------------------------------------------------------------
+export type PaiementSaisi = { id: string; bailId: string; montantCents: number; date: string };
+
+const jours = (iso: string) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000);
+
+/**
+ * Un paiement déjà saisi à la main qui ressemble à cette entrée de relevé : même somme, trois jours près,
+ * et pas encore rattaché à un relevé. Même règle que la base (rapprocher_ligne) ; sert à prévenir avant le clic.
+ */
+export function paiementSemblable(ligne: LigneReleve, paiements: PaiementSaisi[], dejaRattaches: Set<string>): PaiementSaisi | null {
+  return paiements
+    .filter((p) => p.montantCents === ligne.montantCents && !dejaRattaches.has(p.id) && Math.abs(jours(p.date) - jours(ligne.date)) <= 3)
+    .sort((a, b) => Math.abs(jours(a.date) - jours(ligne.date)) - Math.abs(jours(b.date) - jours(ligne.date)))[0] ?? null;
 }

@@ -618,7 +618,7 @@ describe("envoi des documents par e-mail", () => {
   });
 });
 
-import { ErreurReleve, decoder, lireCamt, lireCsv, lireDate, lireMontant, lireOfx, lireReleve, proposer, type CandidatBail } from "../releve";
+import { ErreurReleve, decoder, paiementSemblable, lireCamt, lireCsv, lireDate, lireMontant, lireOfx, lireReleve, proposer, type CandidatBail } from "../releve";
 
 describe("lecture d'un relevé bancaire", () => {
   it("montants à la française et à l'anglaise", () => {
@@ -631,8 +631,11 @@ describe("lecture d'un relevé bancaire", () => {
     expect(lireMontant("12,00-")).toBe(-1200);
     expect(lireMontant("(12,00)")).toBe(-1200);
     expect(lireMontant("+85,00 €")).toBe(8500);
-    expect(lireMontant("1.234")).toBe(123400);          // point de milliers, pas de décimales
-    for (const x of ["", "abc", "12,345,6x", "--5"]) expect(lireMontant(x)).toBeNull();
+    expect(lireMontant("750.00")).toBe(75000);          // export au point décimal : jamais 75 000 €
+    expect(lireMontant("1234.56")).toBe(123456);
+    expect(lireMontant("12")).toBe(1200);
+    // Règle prudente de Collab : un séparateur seul est décimal, et plus de deux décimales ne se devinent pas.
+    for (const x of ["1.234", "1,234", "", "abc", "12,345,6x", "--5", "1.2.3", "12,34,56"]) expect(lireMontant(x), x).toBeNull();
   });
   it("dates sous toutes leurs formes, et jamais une date impossible", () => {
     expect(lireDate("05/11/2026")).toBe("2026-11-05");
@@ -661,6 +664,14 @@ describe("lecture d'un relevé bancaire", () => {
   it("CSV sans colonne reconnaissable : message clair", () => {
     expect(() => lireCsv("a;b\n1;2")).toThrow(/Colonnes introuvables/);
   });
+  it("QIF : date à l'apostrophe, bénéficiaire et mémo, crédits seulement", () => {
+    const qif = "!Type:Bank\nD05/11'26\nT650.00\nPDURAND CAMILLE\nMLOYER NOVEMBRE\n^\nD06/11/2026\nT-75,40\nPEDF\n^\nD07/11/2026\nT1 200,50\nPCHEQUE\n^\n";
+    expect(lireReleve(new TextEncoder().encode(qif)).lignes).toEqual([
+      { date: "2026-11-05", libelle: "DURAND CAMILLE LOYER NOVEMBRE", montantCents: 65000 },
+      { date: "2026-11-07", libelle: "CHEQUE", montantCents: 120050 },
+    ]);
+    expect(lireReleve(new TextEncoder().encode(qif)).format).toBe("qif");
+  });
   it("OFX : seuls les crédits sont gardés", () => {
     const ofx = "OFXHEADER:100\n<OFX><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261103120000<TRNAMT>650.00<NAME>DURAND CAMILLE<MEMO>LOYER NOV</STMTTRN>" +
       "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261104<TRNAMT>-75.40<NAME>EDF</STMTTRN></OFX>";
@@ -681,6 +692,20 @@ describe("lecture d'un relevé bancaire", () => {
     expect(lireReleve(latin).lignes[0].libelle).toBe("Loyer éric");
     expect(() => lireReleve(new Uint8Array(0))).toThrow(ErreurReleve);
     expect(() => lireReleve(new Uint8Array(2_000_001))).toThrow(/2 Mo/);
+  });
+});
+
+describe("alerte de doublon avec une saisie à la main", () => {
+  const l = { date: "2026-11-05", libelle: "VIR DURAND", montantCents: 65000 };
+  const p = (id: string, date: string, montantCents = 65000) => ({ id, bailId: "a", montantCents, date });
+  it("même somme à trois jours près : signalé, le plus proche d'abord", () => {
+    expect(paiementSemblable(l, [p("x", "2026-11-08"), p("y", "2026-11-04")], new Set())?.id).toBe("y");
+    expect(paiementSemblable(l, [p("x", "2026-11-08")], new Set())?.id).toBe("x");
+  });
+  it("autre somme, quatre jours d'écart ou paiement déjà rattaché à un relevé : pas d'alerte", () => {
+    expect(paiementSemblable(l, [p("x", "2026-11-09")], new Set())).toBeNull();
+    expect(paiementSemblable(l, [p("x", "2026-11-05", 65001)], new Set())).toBeNull();
+    expect(paiementSemblable(l, [p("x", "2026-11-05")], new Set(["x"]))).toBeNull();
   });
 });
 

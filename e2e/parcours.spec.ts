@@ -896,6 +896,13 @@ test("rapprochement bancaire : import d'un relevé, correspondances, doublons, a
     fiches[nom] = page.url();
   }
 
+  // Hugo a déjà été saisi à la main pour 300 € : l'entrée du relevé doit être signalée comme doublon probable.
+  await page.goto(fiches.Petit);
+  await page.getByLabel("Montant reçu (€)").fill("300");
+  await page.getByLabel("Date du paiement").fill(jour(4));
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+
   const csv = ["Compte courant;FR76 0000", "Date;Libellé;Débit;Crédit",
     `${fr(jour(5))};VIR SEPA DURAND CAMILLE LOYER;;650,00`, `${fr(jour(4))};VIR PETIT;;300,00`,
     `${fr(jour(3))};CHEQUE 1234;;80,00`, `${fr(jour(2))};PRLV EDF;75,40;`].join("\r\n");
@@ -906,7 +913,7 @@ test("rapprochement bancaire : import d'un relevé, correspondances, doublons, a
   await page.getByRole("button", { name: "Importer le relevé" }).click();
   await expect(page.getByText("3 entrées d'argent importées. Rapprochez-les ci-dessous.")).toBeVisible();   // le prélèvement EDF est une dépense
   await expect(page.getByText("Correspondance sûre")).toHaveCount(1);
-  await expect(page.getByText("Le nom correspond, pas le montant")).toHaveCount(1);
+  await expect(page.getByText("Peut-être déjà saisi à la main")).toHaveCount(1);
   await capture(page, "39-rapprochement");
 
   // Le même relevé une seconde fois : rien ne s'ajoute.
@@ -918,7 +925,13 @@ test("rapprochement bancaire : import d'un relevé, correspondances, doublons, a
   await page.getByRole("button", { name: "Rapprocher les 1 entrée certaine" }).click();
   await expect(page.getByText("1 paiement enregistré.")).toBeVisible();
   await expect(page).toHaveURL(/ok=lot/);
-  await page.locator("li", { hasText: "VIR PETIT" }).getByRole("button", { name: "Rapprocher", exact: true }).click();   // 300 € : le nom correspond, on confirme
+  // Le virement de 300 € ressemble à la saisie à la main : sans confirmation, la base refuse ; confirmé, il passe.
+  const ligne = page.locator("li", { hasText: "VIR PETIT" });
+  await ligne.getByLabel("C'est un autre paiement").uncheck();
+  await ligne.getByRole("button", { name: "Rapprocher", exact: true }).click();
+  await expect(ligne.getByText(/Doublon probable : un paiement de 300,00 €/)).toBeVisible();
+  await ligne.getByLabel("C'est un autre paiement").check();
+  await ligne.getByRole("button", { name: "Rapprocher", exact: true }).click();
   await expect(page.getByText("Paiement enregistré.")).toBeVisible();
   await page.locator("li", { hasText: "CHEQUE 1234" }).getByRole("button", { name: /^Ignorer/ }).click();   // le chèque sans rapport
   await expect(page.getByText("Rien à rapprocher.")).toBeVisible();

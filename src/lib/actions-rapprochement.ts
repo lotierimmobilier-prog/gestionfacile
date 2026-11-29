@@ -22,7 +22,7 @@ export async function importerReleve(_: Retour, f: FormData): Promise<Retour> {
     if (e instanceof ErreurReleve) return { erreur: e.message };
     return { erreur: "Ce fichier n'a pas pu être lu. Téléchargez le relevé au format CSV, OFX ou CAMT.053." };
   }
-  if (lecture.lignes.length === 0) return { erreur: "Ce relevé ne contient aucune entrée d'argent. Vérifiez que vous avez bien téléchargé les opérations, et pas seulement le solde." };
+  if (lecture.lignes.length === 0) return { erreur: `Ce relevé ne contient aucune entrée d'argent lisible.${lecture.ignorees ? ` ${lecture.ignorees} ligne${lecture.ignorees > 1 ? "s n'ont" : " n'a"} pas pu être lue${lecture.ignorees > 1 ? "s" : ""} (montant ou date illisible).` : ""} Vérifiez que vous avez bien téléchargé les opérations, et pas seulement le solde.` };
   const supabase = await supabaseServeur();
   const { data, error } = await supabase.rpc("importer_releve", {
     p_org: organisation.id, p_nom: fichier.name, p_format: lecture.format,
@@ -31,14 +31,16 @@ export async function importerReleve(_: Retour, f: FormData): Promise<Retour> {
   if (error) return { erreur: lireErreur(error).message };
   const { importees, doublons } = data as { importees: number; doublons: number };
   revalidatePath("/", "layout");
-  if (importees === 0) return { info: "Toutes les entrées de ce relevé étaient déjà importées : rien n'a été ajouté." };
-  return { info: `${importees} entrée${importees > 1 ? "s" : ""} d'argent importée${importees > 1 ? "s" : ""}${doublons ? `, ${doublons} déjà connue${doublons > 1 ? "s" : ""}` : ""}. Rapprochez-les ci-dessous.` };
+  // Une ligne dont la date ou le montant ne se lit pas n'est jamais devinée : on le dit, pour que rien ne manque en silence.
+  const illisibles = lecture.ignorees ? ` ${lecture.ignorees} ligne${lecture.ignorees > 1 ? "s" : ""} du fichier n'${lecture.ignorees > 1 ? "ont" : "a"} pas pu être lue${lecture.ignorees > 1 ? "s" : ""} (totaux, soldes ou montant illisible) : vérifiez qu'il n'en manque pas.` : "";
+  if (importees === 0) return { info: `Toutes les entrées de ce relevé étaient déjà importées : rien n'a été ajouté.${illisibles}` };
+  return { info: `${importees} entrée${importees > 1 ? "s" : ""} d'argent importée${importees > 1 ? "s" : ""}${doublons ? `, ${doublons} déjà connue${doublons > 1 ? "s" : ""}` : ""}. Rapprochez-les ci-dessous.${illisibles}` };
 }
 
 export async function rapprocherLigne(_: Retour, f: FormData): Promise<Retour> {
   if (!texte(f, "bail")) return { erreur: "Choisissez la location qui a reçu ce paiement." };
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("rapprocher_ligne", { p_ligne: texte(f, "ligne"), p_bail: texte(f, "bail") });
+  const { error } = await supabase.rpc("rapprocher_ligne", { p_ligne: texte(f, "ligne"), p_bail: texte(f, "bail"), p_forcer: f.get("forcer") === "on" });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
   // La ligne quitte la liste : le message passe par l'adresse pour ne pas disparaître avec elle.
@@ -75,5 +77,6 @@ export async function rapprocherLesSurs() {
     if (error) echecs++; else fait++;
   }
   revalidatePath("/", "layout");
+  // Les entrées signalées comme doublons probables ne partent jamais en lot : elles se confirment une par une.
   redirect(`/rapprochement?ok=lot&faits=${fait}&echecs=${echecs}#a-traiter`);
 }

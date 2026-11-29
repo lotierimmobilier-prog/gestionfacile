@@ -399,3 +399,20 @@ françaises, mais seuls des fichiers de test ont été essayés.
 Sur la fiche d'une location sans aucun paiement, « Supprimer cette location pour la saisir à nouveau » (avec case de
 confirmation) efface la location, ses loyers appelés (contrepassés en comptabilité) et ses relances ; le logement redevient
 libre. Dès qu'un paiement existe, la suppression est refusée : la location se termine par le départ du locataire.
+
+### Rapprochement : ce qui vient de Collab (LOCADYS)
+
+L'outil d'import bancaire de Collab (`src/lib/rapprochement.ts`, `montant-releve.ts`, `comptaImport.ts`) a servi de référence.
+Repris, avec leurs tests :
+- **Lecture des montants** : un séparateur seul est décimal, le dernier séparateur est la virgule décimale, et plus de deux
+  décimales ne se devinent pas (la ligne est signalée comme illisible). Un export au point décimal (« 750.00 ») ne devient
+  jamais 75 000 € (incident de Collab, contrôle du 8 septembre 2026).
+- **Format QIF**, en plus de CSV, OFX et CAMT.053.
+- **Alerte de doublon** : si le même loyer (même somme, trois jours près) a déjà été saisi à la main sur la location, le
+  rapprochement est refusé tant que le bailleur ne coche pas « C'est un autre paiement ». Ces entrées ne partent jamais dans
+  le lot des correspondances sûres.
+- **Lignes illisibles** : le nombre de lignes du fichier qui n'ont pas pu être lues est affiché après l'import.
+
+Non repris, volontairement : la synchronisation automatique DSP2 (Enable Banking), qui est un service payant ; le filtre par
+IBAN du compte de gestion (un bailleur dépose le relevé de son seul compte) ; la création automatique des encaissements
+sans validation (Collab la garde désactivée par défaut : ici, rien ne s'enregistre sans clic).

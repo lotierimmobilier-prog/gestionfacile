@@ -43,6 +43,28 @@ select t.vaut('le paiement garde la ligne du relevé pour preuve', $$select note
 select t.vaut('le loyer du mois est soldé', $$select count(*) from public.echeances_etat where bail_id = t.id('bail_a') and statut = 'paye'$$, '1');
 select t.refuse('une entrée ne se rapproche pas deux fois', $$select public.rapprocher_ligne(t.id('ligne_loyer'), t.id('bail_a'))$$, 'GF100');
 
+-- Doublon : un loyer déjà saisi à la main ne se rapproche pas une seconde fois sans confirmation.
+select public.importer_releve(t.id('org_alice'), 'décembre.qif', 'qif', jsonb_build_array(
+  jsonb_build_object('date', current_date - 2, 'libelle', 'VIR DURAND SAISI A LA MAIN', 'montant_cents', 12300),
+  jsonb_build_object('date', current_date - 2, 'libelle', 'AUTRE LOYER MEME JOUR', 'montant_cents', 12300),
+  jsonb_build_object('date', current_date - 2, 'libelle', 'AUTRE SOMME', 'montant_cents', 12301),
+  jsonb_build_object('date', current_date - 8, 'libelle', 'TROP ANCIEN', 'montant_cents', 12300)));
+select public.enregistrer_paiement(t.id('bail_a'), 12300, current_date - 1, 'virement', 'locataire', 'saisi à la main');
+insert into t.ids select 'ligne_dbl', id from public.releves_lignes where libelle = 'VIR DURAND SAISI A LA MAIN';
+insert into t.ids select 'ligne_dbl2', id from public.releves_lignes where libelle = 'AUTRE LOYER MEME JOUR';
+insert into t.ids select 'ligne_autre', id from public.releves_lignes where libelle = 'AUTRE SOMME';
+insert into t.ids select 'ligne_ancien', id from public.releves_lignes where libelle = 'TROP ANCIEN';
+select t.refuse('un paiement identique saisi à la main : alerte de doublon', $$select public.rapprocher_ligne(t.id('ligne_dbl'), t.id('bail_a'))$$, 'GF100');
+select t.vaut('l''entrée reste à traiter après l''alerte', $$select statut from public.releves_lignes where id = t.id('ligne_dbl')$$, 'a_traiter');
+select public.rapprocher_ligne(t.id('ligne_autre'), t.id('bail_a'));
+select t.vaut('une autre somme ne déclenche pas l''alerte', $$select statut from public.releves_lignes where id = t.id('ligne_autre')$$, 'rapproche');
+select public.rapprocher_ligne(t.id('ligne_ancien'), t.id('bail_a'));
+select t.vaut('au-delà de trois jours non plus', $$select statut from public.releves_lignes where id = t.id('ligne_ancien')$$, 'rapproche');
+select public.rapprocher_ligne(t.id('ligne_dbl'), t.id('bail_a'), true);
+select t.vaut('confirmée, l''entrée se rapproche', $$select statut from public.releves_lignes where id = t.id('ligne_dbl')$$, 'rapproche');
+select t.refuse('le paiement saisi à la main attend toujours son relevé : l''autre entrée est signalée aussi', $$select public.rapprocher_ligne(t.id('ligne_dbl2'), t.id('bail_a'))$$, 'GF100');
+select public.ignorer_ligne(t.id('ligne_dbl2'));
+
 -- Ignorer, reprendre.
 insert into t.ids select 'ligne_secu', id from public.releves_lignes where libelle = 'REMBOURSEMENT SECU';
 select public.ignorer_ligne(t.id('ligne_secu'));
@@ -67,7 +89,7 @@ select t.refuse('ni n''importe chez Alice', $$select public.importer_releve(t.id
 select t.refuse('ni ne rapproche une ligne d''Alice', $$select public.rapprocher_ligne(t.id('ligne_secu'), t.id('bail_a'))$$, '42501');
 select t.connecter(t.id('alice'));
 select t.connecter(t.id('denis'));
-select t.vaut('le lecteur voit les lignes', $$select count(*) from public.releves_lignes$$, '5');
+select t.vaut('le lecteur voit les lignes', $$select count(*) from public.releves_lignes$$, '9');
 select t.refuse('mais ne les rapproche pas', $$select public.rapprocher_ligne(t.id('ligne_secu'), t.id('bail_a'))$$, '42501');
 select t.refuse('n''ignore pas', $$select public.ignorer_ligne(t.id('ligne_secu'))$$, '42501');
 select t.refuse('n''importe pas', $$select public.importer_releve(t.id('org_alice'), 'x.csv', 'csv', '[{"date":"2026-11-03","libelle":"x","montant_cents":100}]')$$, '42501');
