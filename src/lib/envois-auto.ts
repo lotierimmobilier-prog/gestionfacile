@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adresseDe } from "@/components/logements";
+import { bailleurDuLot } from "./bailleur";
 import { dechiffrer } from "./chiffrement";
 import { courrielAvis, courrielPaiementsRecus, courrielQuittance, type Paiement } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
@@ -50,7 +51,7 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
       const org = orgs.get(l.organisation_id)!;
       const [{ data: e }, { data: b }] = await Promise.all([
         service.from("echeances_etat").select("*").eq("id", l.echeance_id).single(),
-        service.from("baux").select("mode_charges, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
+        service.from("baux").select("mode_charges, lot_id, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
       ]);
       const lot = (b as unknown as { lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null } }).lots;
       const locataires = (b as unknown as { bail_parties: { quote_part_bp: number | null; locataires: { id: string; prenom: string; nom: string; email: string | null } }[] }).bail_parties
@@ -59,6 +60,8 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
       const destinataires = locataires.filter((x) => x.email?.trim());
       if (destinataires.length === 0) continue;
       const logement = adresseDe(lot) || lot.designation;
+      // Compte d'agence : le bailleur du document est le propriétaire du logement (mandant).
+      const bailleur = await bailleurDuLot(service, (b as unknown as { lot_id: string }).lot_id, org.bailleur);
       const nomEnsemble = locataires.map((x) => [x.prenom, x.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
       const parts = montantsParLocataire(e!.loyer_cents, e!.charges_cents, locataires);
       const modeCharges = (b as unknown as { mode_charges: "provision" | "forfait" }).mode_charges;
@@ -73,15 +76,15 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
         let envoi;
         let objet: string;
         if (l.nature === "avis") {
-          const m = courrielAvis({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, dateEcheance: e!.date_echeance, loyerCents, chargesCents, resteCents, paiement: org.paiement });
+          const m = courrielAvis({ bailleur: bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, dateEcheance: e!.date_echeance, loyerCents, chargesCents, resteCents, paiement: org.paiement });
           objet = m.objet;
           envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA });
         } else {
           const payeCents = part ? loyerCents + chargesCents : e!.paye_cents;
-          const q = composerQuittance({ bailleur: org.bailleur, locataire: nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, loyerCents, chargesCents,
+          const q = composerQuittance({ bailleur, locataire: nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, loyerCents, chargesCents,
             payeCents, statut: e!.statut, modeCharges, faitLe: aujourdhuiParis() });
-          const pdf = await quittanceEnPdf(q, org.bailleur, nom, logement, org.marque);
-          const m = courrielQuittance({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, quittance: true });
+          const pdf = await quittanceEnPdf(q, bailleur, nom, logement, org.marque);
+          const m = courrielQuittance({ bailleur: bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, quittance: true });
           objet = m.objet;
           envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA, piece: { nom: q.nomFichier, contenu: pdf } });
         }

@@ -11,7 +11,12 @@ export function Formulaire({ action, envoyer, children, className = "", auto = f
   /** Réglages : chaque modification est enregistrée toute seule dès qu'on quitte le champ (case, liste, texte). Le bouton reste pour qui n'a pas JavaScript. */
   auto?: boolean;
 }) {
-  const [etat, lancer, enCours] = useActionState(action, undefined);
+  // Un réglage enregistré tout seul ne doit jamais faire tomber la page : si le serveur échoue (par exemple parce que le site a été mis à jour
+  // pendant que la page était ouverte), on affiche un message et on garde la saisie. Les formulaires qui redirigent ne sont pas enveloppés.
+  const sure = auto
+    ? async (e: Retour, f: FormData): Promise<Retour> => { try { return await action(e, f); } catch { return { erreur: "L'enregistrement n'a pas abouti : le site a peut-être été mis à jour pendant que cette page était ouverte. Rechargez la page, puis réessayez. Vos données ne sont pas touchées." }; } }
+    : action;
+  const [etat, lancer, enCours] = useActionState(sure, undefined);
   const formulaire = useRef<HTMLFormElement>(null);
   // Un formulaire à enregistrement automatique garde ce qui est affiché : on ne le vide jamais.
   useEffect(() => { if (etat?.info && !auto) formulaire.current?.reset(); }, [etat, auto]);

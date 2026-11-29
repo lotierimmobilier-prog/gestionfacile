@@ -132,6 +132,8 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
+      {/* Un compte d'agence n'a pas de bailleur unique : chaque logement a son propriétaire (le mandant), qui figure sur ses quittances. */}
+      {c.organisation.type !== "agence" && (
       <Partie titre="Le bailleur sur vos quittances" id="bailleur">
         <p className="max-w-2xl text-[15px] text-zinc">Une quittance doit dire qui la délivre. Ce nom et cette adresse figurent en en-tête de vos quittances, avis et courriers{c.marque?.raison_sociale || c.marque?.adresse ? " (la personnalisation de l'agence ci-dessous les remplace)" : ""}.</p>
         {proprietaire ? (
@@ -141,6 +143,7 @@ export default async function Parametres() {
           </Formulaire>
         ) : <p className="mt-3 text-zinc">Seul le titulaire du compte règle ces informations.</p>}
       </Partie>
+      )}
 
       {liaisonDispo && (
         <Partie titre="Signabail et Constatio" id="liaison">

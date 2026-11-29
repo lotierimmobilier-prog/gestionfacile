@@ -1,5 +1,6 @@
 import "server-only";
 import { adresseDe } from "@/components/logements";
+import { bailleurDuLot } from "./bailleur";
 import { aujourdhuiParis } from "./dates";
 import { montantsParLocataire } from "./colocation";
 import { lireLocation, nomLocataires } from "./locations";
@@ -22,7 +23,9 @@ async function cadre(bailId: string) {
   const location = await lireLocation(bailId);
   if (!location) return null;
   const { data: org } = await supabase.from("organisations").select("nom, adresse, code_postal, ville").eq("id", c.organisation.id).maybeSingle();
-  const bailleur = { nom: c.marque?.raison_sociale || org?.nom || c.organisation.nom, adresse: adresseDe(c.marque?.adresse ? c.marque : (org ?? { adresse: null, code_postal: null, ville: null })) };
+  const duCompte = { nom: c.marque?.raison_sociale || org?.nom || c.organisation.nom, adresse: adresseDe(c.marque?.adresse ? c.marque : (org ?? { adresse: null, code_postal: null, ville: null })) };
+  // Sur un compte d'agence, le bailleur du document est le propriétaire du logement (mandant).
+  const bailleur = c.organisation.type === "agence" ? await bailleurDuLot(supabase, location.lot_id, duCompte) : duCompte;
   return { c, supabase, location, bailleur, locataire: nomLocataires(location), logement: adresseDe(location.lot) || location.lot.designation };
 }
 
