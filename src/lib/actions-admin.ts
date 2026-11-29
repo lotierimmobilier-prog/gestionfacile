@@ -85,3 +85,14 @@ export async function effacerCle(f: FormData) {
   if (error) console.error("admin_effacer_secret", error.code);
   revalidatePath("/admin");
 }
+
+/** Supplément mensuel (TTC) d'une option de l'offre Pro, réglé par l'administrateur ; 0 = incluse ; décochée = plus proposée. Les prix ne sont jamais dans le code. */
+export async function reglerOptionPro(_: Retour, f: FormData): Promise<Retour> {
+  const brut = String(f.get("supplement") ?? "").trim().replace(",", ".").replace(/\s/g, "");
+  const euros = brut === "" ? 0 : Number(brut);
+  if (!Number.isFinite(euros) || euros < 0 || euros > 1000) return { erreur: "Indiquez un supplément entre 0 et 1 000 € par mois. Exemple : 9,90" };
+  const { error } = await (await supabaseServeur()).rpc("admin_regler_option_pro", { p_code: String(f.get("code") ?? ""), p_supplement_cents: Math.round(euros * 100), p_actif: f.get("actif") === "on" });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/admin"); revalidatePath("/pour-les-pros");
+  return { info: euros > 0 ? `Supplément enregistré : ${euros.toFixed(2).replace(".", ",")} € par mois.` : "Option incluse dans l'offre." };
+}

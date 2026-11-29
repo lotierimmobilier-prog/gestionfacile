@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { LogoProduit } from "@/components/marque";
 import { Carte, Etat } from "@/components/ui";
-import { changerLotsGratuits, changerOffre, changerStockage, effacerCle, enregistrerCle, enregistrerIndice } from "@/lib/actions-admin";
+import { changerLotsGratuits, changerOffre, changerStockage, effacerCle, enregistrerCle, enregistrerIndice, reglerOptionPro } from "@/lib/actions-admin";
 import { etatIntegrations, type Stockee } from "@/lib/integrations";
 import { dateLongue } from "@/lib/dates";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -26,6 +26,8 @@ export default async function Administration() {
   const supabase = await supabaseServeur();
   const { data: cles } = await supabase.rpc("admin_secrets_visibles");
   const stockees = (cles ?? []) as Stockee[];
+  const { data: optionsLues } = await supabase.from("options_pro").select("code, libelle, supplement_mensuel_cents, actif").order("ordre");
+  const options = (optionsLues ?? []) as { code: string; libelle: string; supplement_mensuel_cents: number; actif: boolean }[];
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/connexion");
   // Page introuvable pour qui n'administre pas : on ne révèle pas son existence.
@@ -73,6 +75,26 @@ export default async function Administration() {
               <input name="lots" type="number" min={1} max={50} step={1} required defaultValue={lotsGratuits} className={`mt-1 block w-28 ${champ}`} />
             </label>
           </Formulaire>
+        </Carte>
+
+        <span id="options-pro" className="block scroll-mt-24" />
+        <Carte>
+          <h2 className="text-xl">Offre Pro Agence : suppléments mensuels par option</h2>
+          <p className="mt-1 max-w-3xl text-[15px] text-zinc">Le prix de base suit le nombre de logements ; chaque option ajoute son supplément, en euros TTC par mois. Laissez 0 pour une option incluse. Décochée, une option n'est plus proposée sur le site. Chaque changement s'enregistre tout seul et se voit aussitôt sur la page « Pour les pros ».</p>
+          <ul className="mt-4 divide-y divide-filet">
+            {options.map((o) => (
+              <li key={o.code} className="py-3 first:pt-0 last:pb-0">
+                <Formulaire auto action={reglerOptionPro} envoyer="Enregistrer" className="flex flex-wrap items-center gap-x-5 gap-y-2 space-y-0!">
+                  <input type="hidden" name="code" value={o.code} />
+                  <span className="min-w-0 flex-1 basis-56 font-semibold">{o.libelle}</span>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="actif" defaultChecked={o.actif} className="h-5 w-5 accent-(--color-email)" />Proposée</label>
+                  <label className="flex items-center gap-2 text-sm">Supplément (€ par mois)
+                    <input name="supplement" inputMode="decimal" defaultValue={o.supplement_mensuel_cents ? String((o.supplement_mensuel_cents / 100).toFixed(2)).replace(".", ",") : "0"} className={`w-28 ${champ}`} />
+                  </label>
+                </Formulaire>
+              </li>
+            ))}
+          </ul>
         </Carte>
 
         <span id="services" className="block scroll-mt-24" />

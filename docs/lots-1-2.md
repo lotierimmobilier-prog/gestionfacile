@@ -689,3 +689,7 @@ Toutes les animations sont coupées avec « réduire les animations » ; les nom
 ## Tarif par paliers de logements (offre Plus)
 
 Migration 50 (`paliers_tarifs`) : le prix mensuel TTC de l'offre Plus dépend du nombre de logements (paliers : 3, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90), jusqu'à un prix « logements illimités » de 87 €. Les 2 premiers logements restent gratuits. Lecture publique, aucune écriture depuis le navigateur : les prix se changent dans la table (jamais dans le code). Curseur de prix (`SimulateurPrix`) sur l'accueil (section Offres) et sur la page Abonnement ; `llms.txt` publie la fourchette. Prix TTC : à confirmer.
+
+## Offre Pro : suppléments par option, réglés dans l'administration
+
+Migration 51 : table `options_pro` (supplément mensuel TTC en centimes, 0 = incluse, option désactivable) et paliers `pro` (mêmes que Plus au départ, modifiables). Administration, rubrique « Offre Pro Agence : suppléments mensuels par option » (enregistrement automatique, via `admin_regler_option_pro`). La page « Pour les pros » affiche le curseur de logements et les options cochables, avec le total mensuel. « Sans durée d'engagement » figure dans la FAQ, le curseur et la page Pro (à reprendre dans les conditions générales quand le paiement sera ouvert).

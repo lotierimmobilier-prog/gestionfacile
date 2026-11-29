@@ -10,6 +10,8 @@ export const faq = (n: number): Question[] => [
     reponse: `Oui, jusqu'à ${n} logement${n > 1 ? "s" : ""}, sans limite de durée et sans carte bancaire. Un garage ou un parking loué à part compte pour un logement. Au-delà, l'offre Plus prend le relais.` },
   { question: "Que se passe-t-il quand je dépasse la limite de l'offre gratuite ?",
     reponse: `L'offre gratuite comprend ${n} logement${n > 1 ? "s" : ""}. Au suivant, Quittancio vous présente l'offre Plus. Vos données restent intactes, et un logement vendu ou sorti de gestion libère une place.` },
+  { question: "Y a-t-il une durée d'engagement ?",
+    reponse: "Non. Les offres payantes n'ont aucune durée d'engagement : vous êtes libre d'arrêter quand vous le souhaitez, et vous pouvez télécharger une copie complète de vos données à tout moment." },
   { question: "À qui s'adresse Quittancio ?",
     reponse: "Aux particuliers qui louent un ou plusieurs logements, aux SCI et indivisions, et aux agences immobilières qui gèrent des biens pour le compte de propriétaires. Chacun a son offre : Gratuit, Plus et Pro Agence." },
   { question: "Quittancio convient-il à une SCI ou à une indivision ?",

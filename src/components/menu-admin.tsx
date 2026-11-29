@@ -7,6 +7,7 @@ import { ChevronDown, CreditCard, Files, Gauge, KeyRound, LineChart, Users } fro
 const RACCOURCIS = [
   { href: "/admin#comptes", libelle: "Comptes et offres", Icone: Users },
   { href: "/admin#offre-gratuite", libelle: "Offre gratuite", Icone: Gauge },
+  { href: "/admin#options-pro", libelle: "Options Pro : suppléments", Icone: CreditCard },
   { href: "/admin#services", libelle: "Clés API (Stripe, DocuSeal)", Icone: KeyRound },
   { href: "/admin#indices", libelle: "Indices IRL et ILC", Icone: LineChart },
   { href: "/admin#stockage", libelle: "Espace de documents", Icone: Files },

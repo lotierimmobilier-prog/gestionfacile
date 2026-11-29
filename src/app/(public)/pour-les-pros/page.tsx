@@ -1,5 +1,7 @@
 import { JsonLd, donneesFil } from "@/components/donnees-structurees";
+import { SimulateurPrix } from "@/components/accueil/simulateur-prix";
 import { LienBouton } from "@/components/ui";
+import { optionsPro, paliersPro } from "@/lib/tarifs-serveur";
 import { NOM_PRODUIT } from "@/lib/produit";
 
 export const metadata = {
@@ -30,7 +32,8 @@ const OPTIONS = [
     points: ["Révision des loyers, une à une ou en une fois", "Attestation de loyer pour la CAF, sur demande", "Congé pour reprise : lettre et planning"] },
 ];
 
-export default function PourLesPros() {
+export default async function PourLesPros() {
+  const [paliers, options] = await Promise.all([paliersPro(), optionsPro()]);
   return (
     <div className="max-w-5xl space-y-16">
       <JsonLd donnees={donneesFil([{ nom: "Accueil", chemin: "/" }, { nom: "Pour les pros", chemin: "/pour-les-pros" }])} />
@@ -42,7 +45,7 @@ export default function PourLesPros() {
           <LienBouton href="/inscription" className="reflet min-h-14! px-7! text-[17px]!">Ouvrir un compte agence</LienBouton>
           <LienBouton href="#options" ton="discret">Voir les options</LienBouton>
         </div>
-        <p className="mt-5 text-[15px] text-zinc">Essai de 30 jours. Logements sans limite. Le tarif de l'offre sera publié prochainement.</p>
+        <p className="mt-5 text-[15px] text-zinc">Essai de 30 jours. Logements illimités. Sans durée d'engagement : vous êtes libre.</p>
       </header>
 
       <section id="options" className="scroll-mt-8" aria-labelledby="t-options">
@@ -58,6 +61,14 @@ export default function PourLesPros() {
           ))}
         </div>
       </section>
+
+      {paliers.length > 0 && (
+        <section id="tarif" className="scroll-mt-8" aria-labelledby="t-tarif">
+          <h2 id="t-tarif" className="text-balance text-[30px] leading-[1.1] sm:text-[38px]">Un prix qui suit votre portefeuille</h2>
+          <p className="mt-3 max-w-2xl text-lg text-zinc">Le prix de base dépend du nombre de logements gérés. Chaque option ajoute un supplément mensuel, ou est incluse. Vous ne payez que ce que vous activez.</p>
+          <div className="mt-8"><SimulateurPrix paliers={paliers} gratuits={0} initial={20} options={options} titre="Combien coûte l'offre Pro Agence ?" /></div>
+        </section>
+      )}
 
       <section aria-labelledby="t-pas">
         <h2 id="t-pas" className="text-[26px] leading-[1.1] sm:text-[30px]">Ce que {NOM_PRODUIT} n'est pas</h2>
