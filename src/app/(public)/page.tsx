@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BellRing, Calculator, Check, ClipboardCheck, FolderOpen, Hammer, Landmark, Receipt, Smartphone, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { JsonLd, donneesFaq, donneesLogiciel, donneesSite } from "@/components/donnees-structurees";
 import { Carte, LienBouton, Signature } from "@/components/ui";
 import { faq } from "@/contenu/faq";
@@ -28,13 +29,35 @@ const ETAPES = [
   { titre: "Vous validez", texte: "Vous relisez, vous envoyez. Rien ne part au nom du bailleur sans votre accord." },
 ];
 
-const TACHES = [
-  { titre: "Les loyers et les quittances", texte: "Chaque échéance est suivie. Le loyer encaissé, la quittance part ; un paiement partiel donne un reçu, pas une quittance." },
-  { titre: "La révision annuelle", texte: "À la date prévue, le nouveau loyer est calculé avec l'indice de référence des loyers. La hausse est refusée pour un logement classé F ou G." },
-  { titre: "Les charges", texte: "Les provisions versées sont comparées aux charges réelles ; le solde à réclamer ou à rendre est calculé pour vous." },
-  { titre: "Le dépôt de garantie", texte: "Son montant est contrôlé à la création du bail, et l'échéance de restitution vous est rappelée au départ du locataire." },
-  { titre: "Les relances d'impayés", texte: "Rappel à six jours, puis à douze et à quinze, mise en demeure à trente : les lettres sont prêtes, à vos couleurs et avec vos mots." },
-  { titre: "L'aide à la déclaration", texte: "Les loyers encaissés et les dépenses de l'année sont regroupés pour préparer votre déclaration de revenus fonciers." },
+const TACHES: { titre: string; texte: string; Icone: LucideIcon }[] = [
+  { titre: "Les loyers et les quittances", Icone: Receipt, texte: "Chaque échéance est suivie. Le loyer encaissé, la quittance part ; un paiement partiel donne un reçu, pas une quittance." },
+  { titre: "La révision annuelle", Icone: TrendingUp, texte: "À la date prévue, le nouveau loyer est calculé avec l'indice de référence des loyers (IRL ; ILC pour un local commercial). La hausse est refusée pour un logement classé F ou G." },
+  { titre: "Les charges", Icone: Calculator, texte: "Les provisions versées sont comparées aux charges réelles ; le solde à réclamer ou à rendre est calculé pour vous." },
+  { titre: "Les relances d'impayés", Icone: BellRing, texte: "Rappel à six jours, puis à douze et à quinze, mise en demeure à trente : les lettres sont prêtes, à vos couleurs et avec vos mots." },
+  { titre: "La banque", Icone: Landmark, texte: "Importez vos relevés, ou connectez votre compte avec les offres payantes : les virements reçus sont rapprochés de vos loyers." },
+  { titre: "Les documents", Icone: FolderOpen, texte: "Bail, état des lieux, diagnostics, factures, photos : rangés par logement, et partagés avec le locataire d'un clic." },
+  { titre: "Les travaux", Icone: Hammer, texte: "Chaque intervention avec son prestataire, sa date, son coût, ses photos et ses factures, et un carnet d'adresses pour les retrouver." },
+  { titre: "L'aide à la déclaration", Icone: ClipboardCheck, texte: "Les loyers encaissés et les dépenses de l'année sont regroupés dans un récapitulatif PDF pour préparer votre déclaration de revenus fonciers." },
+  { titre: "L'équipe et le locataire", Icone: Users, texte: "Invitez votre conjoint ou votre comptable avec les offres payantes. Votre locataire a son propre espace pour payer et retrouver ses quittances." },
+];
+
+const PUIS_JE = [
+  "gérer vos logements, vos locataires et vos locations",
+  "créer des quittances et les envoyer par e-mail, automatiquement avec l'offre Plus",
+  "réviser les loyers avec l'indice officiel",
+  "gérer les impayés et envoyer les relances",
+  "régulariser les charges locatives",
+  "suivre vos dépenses et vos revenus",
+  "importer vos relevés bancaires, ou connecter votre compte avec les offres payantes",
+  "archiver vos documents et vos photos, et les partager avec le locataire",
+  "donner un espace en ligne à votre locataire",
+  "suivre les travaux et garder le carnet d'adresses de vos prestataires",
+  "préparer votre déclaration de revenus fonciers",
+  "gérer plusieurs bailleurs et des SCI avec l'offre Plus",
+  "inviter un collaborateur avec un rôle précis, avec les offres payantes",
+  "faire signer vos baux et faire vos états des lieux avec nos partenaires Signabail et Constatio",
+  "personnaliser vos documents avec votre logo et votre couleur, avec les offres payantes",
+  "installer l'application sur l'écran d'accueil de votre téléphone",
 ];
 
 const publics = (n: number) => [
@@ -72,6 +95,11 @@ export default async function Accueil() {
             <LienBouton href="/inscription" className="min-h-14! px-7! text-[17px]!">Créer mon compte gratuit</LienBouton>
             <LienBouton href="#fonctionnement" ton="discret">Voir comment ça marche</LienBouton>
           </div>
+          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium">
+            {[`Gratuit jusqu'à ${LOTS_GRATUITS} logement${LOTS_GRATUITS > 1 ? "s" : ""}`, "Sans carte bancaire", "Prêt en quelques minutes"].map((t) => (
+              <li key={t} className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-md bg-email-pale text-email"><Check className="h-4 w-4" aria-hidden="true" /></span>{t}</li>
+            ))}
+          </ul>
         </div>
         <div aria-hidden="true" className="relative mx-auto w-full max-w-md rotate-[1.5deg] rounded-[22px] bg-page p-8 shadow-[0_30px_70px_-20px_rgba(1,19,49,.28),0_0_0_1px_var(--color-filet)]">
           <span className="absolute right-6 top-6 -rotate-[8deg] rounded-lg border-[2.5px] border-acquit px-3 py-1 text-sm font-bold tracking-wide text-acquit">ACQUITTÉE</span>
@@ -85,6 +113,23 @@ export default async function Accueil() {
           </dl>
           <Signature className="ml-auto mt-3 w-44" />
         </div>
+      </section>
+
+      <section className="px-1" aria-labelledby="t-pourquoi">
+        <h2 id="t-pourquoi" className={titreSection}>Pourquoi gérer vous-même vos locations ?</h2>
+        <p className="mt-3 max-w-3xl text-lg text-zinc">
+          Parce que personne ne prendra autant soin de votre bien que vous, et que ce qui est long et répétitif peut être confié à un logiciel :
+          vous gardez la main et les économies, l'outil garde le calendrier.
+        </p>
+        <ul className="mt-6 grid gap-5 sm:grid-cols-3">
+          {[
+            { t: "Pas de frais de gestion", x: "Vous ne payez pas un pourcentage de vos loyers : Quittancio est gratuit jusqu'à " + LOTS_GRATUITS + " logement" + (LOTS_GRATUITS > 1 ? "s" : "") + "." },
+            { t: "Vous gardez le contrôle", x: "Chaque document est prêt, vous le relisez, vous le validez. Rien ne part sans votre accord." },
+            { t: "Moins d'oublis", x: "Révision, relances, charges, dépôt de garantie : les échéances vous sont rappelées à la bonne date." },
+          ].map((p) => (
+            <li key={p.t}><h3 className="text-xl font-semibold">{p.t}</h3><p className="mt-1 text-zinc">{p.x}</p></li>
+          ))}
+        </ul>
       </section>
 
       <section className={bloc} aria-labelledby="t-tableau">
@@ -142,14 +187,29 @@ export default async function Accueil() {
         <dl className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {TACHES.map((t) => (
             <Carte key={t.titre}>
-              <dt className="text-lg font-semibold">{t.titre}</dt>
-              <dd className="mt-1.5 text-[16px] text-zinc">{t.texte}</dd>
+              <dt className="flex items-center gap-3 text-lg font-semibold">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-email-pale text-email"><t.Icone className="h-5 w-5" aria-hidden="true" /></span>{t.titre}
+              </dt>
+              <dd className="mt-3 text-[16px] text-zinc">{t.texte}</dd>
             </Carte>
           ))}
         </dl>
         <p className="mt-6 max-w-2xl text-[16px] text-zinc">
           Le bail se rédige et se signe avec Signabail, l'état des lieux se fait avec Constatio : Quittancio prend la suite, depuis la fiche du logement.
         </p>
+      </section>
+
+      <section className="px-1" aria-labelledby="t-puisje">
+        <h2 id="t-puisje" className={titreSection}>Avec {NOM_PRODUIT}, puis-je… ?</h2>
+        <p className="mt-3 max-w-2xl text-lg text-zinc">Simple à utiliser, et plus complet qu'il n'y paraît. Oui, vous pouvez :</p>
+        <ul className="mt-6 grid gap-x-10 sm:grid-cols-2">
+          {PUIS_JE.map((t) => (
+            <li key={t} className="flex items-start gap-3 border-b border-filet py-3.5">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-email-pale text-email"><Check className="h-4 w-4" aria-hidden="true" /></span>
+              <span className="text-[17px]"><span className="sr-only">Oui, vous pouvez </span>{t}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section id="pour-qui" className="scroll-mt-8 px-1" aria-labelledby="t-qui">
@@ -194,6 +254,14 @@ export default async function Accueil() {
           </table>
         </Carte>
         <p className="mt-4 text-[16px] text-zinc">Aucune carte bancaire n'est demandée à l'ouverture du compte.</p>
+      </section>
+
+      <section className="degrade rounded-[28px] px-6 py-12 text-center text-white sm:px-10 sm:py-14" aria-labelledby="t-fin">
+        <Smartphone className="mx-auto h-9 w-9 opacity-90" aria-hidden="true" />
+        <h2 id="t-fin" className="mt-4 text-[32px] sm:text-[40px]">Prêt à ne plus y penser ?</h2>
+        <p className="mx-auto mt-3 max-w-xl text-lg opacity-95">Ouvrez votre compte en quelques minutes, ajoutez votre premier logement, et laissez {NOM_PRODUIT} préparer le reste.</p>
+        <Link href="/inscription" className="mt-7 inline-flex min-h-14 items-center rounded-full bg-white px-8 text-[17px] font-semibold text-encre hover:bg-lave">Créer mon compte gratuit</Link>
+        <p className="mt-4 text-[15px] opacity-90">Gratuit jusqu'à {LOTS_GRATUITS} logement{LOTS_GRATUITS > 1 ? "s" : ""}, sans carte bancaire, sans engagement.</p>
       </section>
 
       <section id="questions" className="scroll-mt-8 px-1" aria-labelledby="t-questions">
