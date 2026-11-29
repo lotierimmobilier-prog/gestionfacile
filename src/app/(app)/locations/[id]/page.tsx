@@ -10,6 +10,7 @@ import { ajouterColocataire, effacerRepartition, enregistrerRepartition, reparti
 import { bpVersPourcent, partsDuBail, partsEgales, repartirMontant } from "@/lib/colocation";
 import { envoyerMessageLocataire } from "@/lib/actions-messages";
 import { libelleCategorie, formaterTaille } from "@/lib/depot-pdf";
+import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
@@ -429,6 +430,7 @@ export default async function FicheLocation({ params, searchParams }: {
                     <form action={partagerDocument}><input type="hidden" name="document" value={x.id as string} /><input type="hidden" name="visible" value={x.visible_locataire ? "non" : "oui"} />
                       <button className="font-semibold text-email underline-offset-4 hover:underline">{x.visible_locataire ? "Retirer le partage" : "Partager avec le locataire"}<span className="sr-only"> {x.nom as string}</span></button></form>
                   )}
+                  <VisionneusePdf src={`/documents/${x.id}/voir`} nom={x.nom as string} className="mr-3 font-semibold text-email underline-offset-4 hover:underline" />
                   <a href={`/documents/${x.id}/telecharger`} className="font-semibold text-email underline-offset-4 hover:underline">Télécharger<span className="sr-only"> {x.nom as string}</span></a>
                 </li>
               ))}

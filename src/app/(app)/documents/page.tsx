@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
+import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { ChampFichier } from "@/components/champ-fichier";
 import { Formulaire } from "@/components/formulaires";
 import { Carte, Etat, Partie, classeSaisie } from "@/components/ui";
@@ -108,6 +109,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                     </p>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2 md:mt-0">
+                    <VisionneusePdf src={`/documents/${x.id}/voir`} nom={x.nom} className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-filet px-4 text-[15px] font-semibold text-email hover:bg-email-pale md:flex-none md:border-0 md:px-3"/>
                     <a href={`/documents/${x.id}/telecharger`} className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-email-pale px-4 text-[15px] font-semibold text-email hover:bg-email hover:text-white md:flex-none">Télécharger<span className="sr-only"> {x.nom}</span></a>
                     {gerer && x.bail_id && (
                       <form action={partagerDocument} className="flex flex-1 md:flex-none"><input type="hidden" name="document" value={x.id} /><input type="hidden" name="visible" value={x.visible_locataire ? "non" : "oui"} />

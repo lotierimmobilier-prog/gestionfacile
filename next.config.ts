@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       // Le dernier en-tête déclaré l'emporte : un PDF téléchargé reste dans un bac à sable, sans aucune ressource.
       { source: "/documents/:id/telecharger", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
+      // Lecture à l'écran (visionneuse) : même page, jamais dans un autre site (frame-ancestors, SAMEORIGIN). Pas de « sandbox » : il empêche le lecteur PDF du navigateur de s'afficher.
+      { source: "/documents/:id/voir", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/espace/:jeton/documents/:id/voir", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       { source: "/espace/:jeton/documents/:id", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
     ];
   },

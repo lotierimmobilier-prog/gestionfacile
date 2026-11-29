@@ -22,8 +22,8 @@ export default async function Espace({ children }: { children: React.ReactNode }
   return (
     <div style={styleDeMarque(marque)} className="flex min-h-screen flex-col bg-lave">
       <header className="bg-page pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto max-w-6xl px-5 md:px-8">
-          <div className="flex items-center justify-between gap-6 pb-2 pt-4">
+        <div className="mx-auto max-w-7xl px-5 md:px-8">
+          <div className="flex items-center justify-between gap-6 pb-3 pt-4">
             <Link href="/tableau-de-bord" className="flex items-center">
               {logoAgence ? <LogoAgence marque={marque} nom={organisation.nom} /> : <LogoProduit />}
             </Link>
@@ -36,12 +36,14 @@ export default async function Espace({ children }: { children: React.ReactNode }
               </form>
             </div>
           </div>
-          <div className="md:-mx-3 md:pb-3"><Navigation pro={plan.edition === "pro"} /></div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-12 pt-8 md:px-8 md:pt-10">{children}</main>
+      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-8 px-5 md:px-8">
+        <Navigation pro={plan.edition === "pro"} />
+        <main className="min-w-0 flex-1 pb-12 pt-8 md:pt-10">{children}</main>
+      </div>
       {(mentions || logoAgence) && (
-        <footer className="mx-auto w-full max-w-6xl px-5 pb-24 pt-2 text-[13px] leading-relaxed text-zinc md:px-8 md:pb-8">
+        <footer className="mx-auto w-full max-w-7xl px-5 pb-24 pt-2 text-[13px] leading-relaxed text-zinc md:px-8 md:pb-8">
           {mentions && <p>{mentions}</p>}
           {marque?.mentions_libres && <p className="whitespace-pre-line">{marque.mentions_libres}</p>}
           {logoAgence && <p className="mt-1">Espace géré avec {NOM_PRODUIT}.</p>}

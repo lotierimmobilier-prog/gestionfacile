@@ -1,3 +1,4 @@
+import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { notFound } from "next/navigation";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
@@ -78,6 +79,7 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
               {e.documents.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
                   <p className="min-w-0 flex-1 basis-48 break-words"><span className="font-semibold">{d.nom}</span><br /><span className="text-sm text-zinc">{libelleCategorie(d.categorie)}, {formaterTaille(d.taille_octets)}</span></p>
+                  <VisionneusePdf src={`/espace/${jeton}/documents/${d.id}/voir`} nom={d.nom} className="mr-2 rounded-full border border-filet px-4 py-2 text-sm font-semibold text-email hover:bg-email-pale" />
                   <a href={`/espace/${jeton}/documents/${d.id}`} className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">Télécharger<span className="sr-only"> {d.nom}</span></a>
                 </li>
               ))}
