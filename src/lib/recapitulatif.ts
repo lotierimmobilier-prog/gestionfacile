@@ -2,6 +2,7 @@
 // Les chiffres viennent du même bilan que l'écran « Rapports » : le PDF et l'écran ne peuvent pas se contredire.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { euros } from "./argent";
+import { dateLongue } from "./dates";
 import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type Bilan, type Foncier, type Meuble, type ParametreFiscal } from "./fiscal";
 
 export type LigneLogement = { designation: string; meuble: boolean; loyersCents: number; chargesCents: number; recuperablesCents: number; proprietaireCents: number };
@@ -28,27 +29,35 @@ export function composerRecapitulatif(bilan: Bilan, parametres: ParametreFiscal[
   };
 }
 
-const MARINE = rgb(1 / 255, 19 / 255, 49 / 255), GRIS = rgb(85 / 255, 98 / 255, 116 / 255), FILET = rgb(0.85, 0.88, 0.92);
-const LARGEUR = 595.28, HAUTEUR = 841.89, MARGE = 56, UTILE = LARGEUR - 2 * MARGE;
+const MARINE = rgb(1 / 255, 19 / 255, 49 / 255), GRIS = rgb(85 / 255, 98 / 255, 116 / 255), FILET = rgb(0.88, 0.9, 0.93), LAVE = rgb(0.953, 0.973, 0.988), BLANC = rgb(1, 1, 1);
+const VERT = rgb(0.13, 0.5, 0.3);
+const LARGEUR = 595.28, HAUTEUR = 841.89, MARGE = 48, UTILE = LARGEUR - 2 * MARGE;
 // La police standard ne connaît ni l'espace fine ni le signe moins typographique.
-const net = (t: string) => t.replace(/[  ]/g, " ").replace(/−/g, "-");
+const net = (t: string) => t.replace(/[\u00a0\u202f]/g, " ").replace(/\u2212/g, "-");
+
+/** Rectangle aux coins arrondis (pdf-lib n'en dessine pas seul). Origine en bas à gauche, comme le reste. */
+function rectangleRond(page: PDFPage, x: number, y: number, l: number, h: number, r: number, o: { fond?: ReturnType<typeof rgb>; trait?: ReturnType<typeof rgb> }) {
+  const chemin = `M ${r} 0 H ${l - r} Q ${l} 0 ${l} ${r} V ${h - r} Q ${l} ${h} ${l - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
+  page.drawSvgPath(chemin, { x, y: y + h, color: o.fond, borderColor: o.trait, borderWidth: o.trait ? 0.8 : 0 });
+}
 
 /** Le récapitulatif en PDF A4, sur autant de pages que nécessaire. */
-export async function recapitulatifEnPdf(r: Recapitulatif, couleur?: string | null): Promise<Uint8Array> {
+export async function recapitulatifEnPdf(r: Recapitulatif, couleur?: string | null, faitLe?: string): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Récapitulatif ${r.annee}`); pdf.setLanguage("fr-FR");
   const normal = await pdf.embedFont(StandardFonts.Helvetica), gras = await pdf.embedFont(StandardFonts.HelveticaBold);
   const accent = couleur && /^#[0-9a-f]{6}$/i.test(couleur) ? rgb(parseInt(couleur.slice(1, 3), 16) / 255, parseInt(couleur.slice(3, 5), 16) / 255, parseInt(couleur.slice(5, 7), 16) / 255) : rgb(4 / 255, 118 / 255, 192 / 255);
 
-  let page: PDFPage, y = 0;
+  let page!: PDFPage, y = 0;
+  // Le bas de page est réservé : le pied et la mention finale ne sont jamais recouverts.
+  const BAS = 92;
   const nouvellePage = () => { page = pdf.addPage([LARGEUR, HAUTEUR]); y = HAUTEUR - MARGE; };
-  const place = (hauteur: number) => { if (y - hauteur < MARGE + 30) nouvellePage(); };
-  const texte = (t: string, x: number, o: { police?: PDFFont; taille?: number; couleur?: ReturnType<typeof rgb> } = {}) =>
-    page.drawText(net(t), { x, y, font: o.police ?? normal, size: o.taille ?? 10.5, color: o.couleur ?? MARINE });
-  const droite = (t: string, xDroit: number, o: { police?: PDFFont; taille?: number } = {}) => {
-    const police = o.police ?? normal, taille = o.taille ?? 10.5;
-    texte(t, xDroit - police.widthOfTextAtSize(net(t), taille), o);
-  };
+  const place = (hauteur: number) => { if (y - hauteur < BAS) { nouvellePage(); y -= 4; } };
+  const texte = (t: string, x: number, o: { police?: PDFFont; taille?: number; couleur?: ReturnType<typeof rgb>; y?: number } = {}) =>
+    page.drawText(net(t), { x, y: o.y ?? y, font: o.police ?? normal, size: o.taille ?? 10.5, color: o.couleur ?? MARINE });
+  const largeurDe = (t: string, police: PDFFont, taille: number) => police.widthOfTextAtSize(net(t), taille);
+  const droite = (t: string, xDroit: number, o: { police?: PDFFont; taille?: number; couleur?: ReturnType<typeof rgb>; y?: number } = {}) =>
+    texte(t, xDroit - largeurDe(t, o.police ?? normal, o.taille ?? 10.5), o);
   const coupe = (t: string, police: PDFFont, taille: number, largeur: number) => {
     const lignes: string[] = []; let courante = "";
     for (const mot of net(t).split(/\s+/)) {
@@ -58,72 +67,141 @@ export async function recapitulatifEnPdf(r: Recapitulatif, couleur?: string | nu
     if (courante) lignes.push(courante);
     return lignes;
   };
-  const paragraphe = (t: string, o: { taille?: number; couleur?: ReturnType<typeof rgb> } = {}) => {
-    for (const l of coupe(t, normal, o.taille ?? 10.5, UTILE)) { place(16); texte(l, MARGE, o); y -= 15; }
+  const paragraphe = (t: string, o: { taille?: number; couleur?: ReturnType<typeof rgb>; x?: number; largeur?: number } = {}) => {
+    for (const l of coupe(t, normal, o.taille ?? 10.5, o.largeur ?? UTILE)) { place(16); texte(l, o.x ?? MARGE, o); y -= (o.taille ?? 10.5) + 5; }
   };
-  const titre = (t: string) => { place(60); y -= 10; texte(t, MARGE, { police: gras, taille: 14 }); page.drawRectangle({ x: MARGE, y: y - 7, width: 40, height: 2.5, color: accent }); y -= 28; };
-  const trait = () => page.drawLine({ start: { x: MARGE, y: y + 11 }, end: { x: MARGE + UTILE, y: y + 11 }, thickness: 0.6, color: FILET });
+  const titre = (t: string) => {
+    place(70); y -= 14;
+    page.drawRectangle({ x: MARGE, y: y - 3, width: 4, height: 17, color: accent });
+    texte(t, MARGE + 12, { police: gras, taille: 14 }); y -= 26;
+  };
 
+  // --- Bandeau d'en-tête ---------------------------------------------------------------------------------------------------------
   nouvellePage();
-  texte(r.bailleur.nom, MARGE, { police: gras, taille: 12 }); y -= 15;
-  for (const l of coupe(r.bailleur.adresse, normal, 10, 240)) { texte(l, MARGE, { taille: 10, couleur: GRIS }); y -= 13; }
-  y -= 24;
-  texte(`Récapitulatif de l'année ${r.annee}`, MARGE, { police: gras, taille: 22 }); y -= 30;
-  paragraphe("Ce que vos logements ont rapporté et coûté, et de quoi préparer votre déclaration de revenus. Sont comptés les paiements reçus et les dépenses payées dans l'année.", { couleur: GRIS });
+  page.drawRectangle({ x: 0, y: HAUTEUR - 112, width: LARGEUR, height: 112, color: MARINE });
+  page.drawRectangle({ x: 0, y: HAUTEUR - 116, width: LARGEUR, height: 4, color: accent });
+  texte("RÉCAPITULATIF ANNUEL", MARGE, { police: gras, taille: 9.5, couleur: rgb(0.75, 0.82, 0.92), y: HAUTEUR - 44 });
+  texte(String(r.annee), MARGE, { police: gras, taille: 38, couleur: BLANC, y: HAUTEUR - 84 });
+  const nom = coupe(r.bailleur.nom, gras, 12, 250);
+  nom.forEach((n, i) => droite(n, LARGEUR - MARGE, { police: gras, taille: 12, couleur: BLANC, y: HAUTEUR - 50 - 15 * i }));
+  coupe(r.bailleur.adresse, normal, 9.5, 250).forEach((l, i) => droite(l, LARGEUR - MARGE, { taille: 9.5, couleur: rgb(0.75, 0.82, 0.92), y: HAUTEUR - 50 - 15 * nom.length - 13 * i }));
+  y = HAUTEUR - 116 - 30;
+  paragraphe("Ce que vos logements ont rapporté et coûté dans l'année, et de quoi préparer votre déclaration de revenus. Sont comptés les paiements reçus et les dépenses payées en " + r.annee + ".", { couleur: GRIS });
 
-  titre("En un coup d'œil");
-  for (const [libelle, cents] of [["Loyers encaissés", r.loyersCents], ["Charges reçues des locataires", r.chargesCents], ["Dépenses payées", r.depensesCents]] as [string, number][]) {
-    place(20); texte(libelle, MARGE); droite(euros(cents), MARGE + UTILE, { police: gras }); y -= 20; trait();
-  }
+  // --- Trois chiffres -------------------------------------------------------------------------------------------------------------
+  y -= 8;
+  const cartes: [string, number, ReturnType<typeof rgb>][] = [["Loyers encaissés", r.loyersCents, MARINE], ["Charges reçues des locataires", r.chargesCents, MARINE], ["Dépenses payées", r.depensesCents, MARINE]];
+  const largeurCarte = (UTILE - 2 * 12) / 3, hauteurCarte = 62;
+  place(hauteurCarte + 10);
+  cartes.forEach(([libelle, cents, c], i) => {
+    const x = MARGE + i * (largeurCarte + 12);
+    rectangleRond(page, x, y - hauteurCarte, largeurCarte, hauteurCarte, 8, { fond: LAVE });
+    page.drawRectangle({ x, y: y - hauteurCarte + 10, width: 3, height: hauteurCarte - 20, color: accent });
+    coupe(libelle, normal, 9, largeurCarte - 28).forEach((l, k) => texte(l, x + 14, { taille: 9, couleur: GRIS, y: y - 18 - 11 * k }));
+    texte(euros(cents), x + 14, { police: gras, taille: 15, couleur: c, y: y - 50 });
+  });
+  y -= hauteurCarte + 8;
 
+  // --- Par logement ---------------------------------------------------------------------------------------------------------------
   titre("Par logement");
   if (r.logements.length === 0) paragraphe("Aucun loyer encaissé en " + r.annee + ".");
   else {
-    const colonnes = [MARGE + UTILE - 3 * 92, MARGE + UTILE - 2 * 92, MARGE + UTILE - 92, MARGE + UTILE];
+    const col = [MARGE + UTILE - 3 * 84, MARGE + UTILE - 2 * 84, MARGE + UTILE - 84, MARGE + UTILE];
+    const entete = () => {
+      place(40);
+      page.drawRectangle({ x: MARGE, y: y - 7, width: UTILE, height: 22, color: LAVE });
+      texte("Logement", MARGE + 8, { police: gras, taille: 9, couleur: GRIS });
+      ["Loyers", "Charges reçues", "Récupérables", "À votre charge"].forEach((t, i) => droite(t, col[i] - 4, { police: gras, taille: 9, couleur: GRIS }));
+      y -= 26;
+    };
+    entete();
+    r.logements.forEach((l, k) => {
+      const lignes = coupe(l.designation, normal, 10.5, col[0] - MARGE - 8 - 86 - (l.meuble ? 46 : 0));
+      const hauteur = 10 + 13 * lignes.length;
+      if (y - hauteur < BAS) { nouvellePage(); y -= 4; entete(); }
+      if (k % 2 === 1) page.drawRectangle({ x: MARGE, y: y - hauteur + 12, width: UTILE, height: hauteur, color: rgb(0.985, 0.99, 0.995) });
+      lignes.forEach((n, i) => texte(n, MARGE + 8, { y: y - 13 * i }));
+      if (l.meuble) { const w = largeurDe(lignes[lignes.length - 1], normal, 10.5); rectangleRond(page, MARGE + 8 + w + 8, y - 13 * (lignes.length - 1) - 2, 38, 13, 6, { fond: LAVE, trait: FILET }); texte("meublé", MARGE + 8 + w + 14, { taille: 8, couleur: GRIS, y: y - 13 * (lignes.length - 1) + 1 }); }
+      [l.loyersCents, l.chargesCents, l.recuperablesCents, l.proprietaireCents].forEach((c, i) => droite(euros(c), col[i] - 4, { y }));
+      y -= hauteur;
+    });
+    // Total
     place(30);
-    texte("Logement", MARGE, { police: gras, taille: 9.5, couleur: GRIS });
-    ["Loyers", "Charges reçues", "Récupérables", "À votre charge"].forEach((t, i) => droite(t, colonnes[i], { police: gras, taille: 9.5 }));
-    y -= 20;
-    for (const l of r.logements) {
-      const nom = coupe(l.designation + (l.meuble ? " (meublé)" : ""), normal, 10.5, colonnes[0] - 110 - MARGE);
-      place(15 * nom.length + 6);
-      const haut = y;
-      nom.forEach((n, i) => { y = haut - 15 * i; texte(n, MARGE); });
-      y = haut;
-      [l.loyersCents, l.chargesCents, l.recuperablesCents, l.proprietaireCents].forEach((c, i) => droite(euros(c), colonnes[i]));
-      y = haut - 15 * nom.length - 4; trait(); y -= 2;
-    }
-    if (r.sansLogement.length) { y -= 6; paragraphe(`Dépenses sans logement précisé : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Elles n'entrent pas dans les calculs ci-dessous.`, { couleur: GRIS, taille: 9.5 }); }
+    page.drawLine({ start: { x: MARGE, y: y + 9 }, end: { x: MARGE + UTILE, y: y + 9 }, thickness: 1.2, color: MARINE });
+    y -= 6;
+    texte("Total", MARGE + 8, { police: gras });
+    const somme = (f: (l: LigneLogement) => number) => r.logements.reduce((t, l) => t + f(l), 0);
+    [somme((l) => l.loyersCents), somme((l) => l.chargesCents), somme((l) => l.recuperablesCents), somme((l) => l.proprietaireCents)].forEach((c, i) => droite(euros(c), col[i] - 4, { police: gras }));
+    y -= 22;
+    if (r.sansLogement.length) paragraphe(`Dépenses sans logement précisé : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Elles n'entrent pas dans les calculs ci-dessous.`, { couleur: GRIS, taille: 9 });
   }
 
+  // --- Location nue ---------------------------------------------------------------------------------------------------------------
   const f = r.foncier;
   if (f) {
     titre("Location nue : revenus fonciers");
     paragraphe(`Loyers hors charges encaissés en ${r.annee} : ${euros(f.recettesCents)}, pour ${f.nbLocaux} logement${f.nbLocaux > 1 ? "s" : ""}.`);
     y -= 4;
-    if (f.micro.possible) paragraphe(`Micro-foncier : abattement forfaitaire de ${f.micro.abattementPct} %, sans justificatif. Loyers à reporter sur la déclaration 2042, case 4BE. Revenu imposable : ${euros(f.micro.imposableCents)}.`);
-    else paragraphe(`Micro-foncier non ouvert : vos loyers dépassent ${euros(f.micro.plafondCents)} sur l'année. Le régime réel s'applique.`);
-    y -= 4;
-    paragraphe("Régime réel (déclaration 2044) :", { couleur: GRIS });
-    const droiteX = MARGE + UTILE;
-    place(20); texte("211", MARGE, { couleur: GRIS }); texte("Loyers bruts encaissés", MARGE + 34); droite(euros(f.recettesCents), droiteX); y -= 17;
-    for (const l of f.reel.lignes) { place(20); texte(l.ligne, MARGE, { couleur: GRIS }); texte(coupe(l.libelle, normal, 10.5, UTILE - 120)[0], MARGE + 34); droite(euros(-l.cents), droiteX); y -= 17; }
-    place(24); trait(); y -= 6; texte(f.reel.resultatCents < 0 ? "Déficit foncier" : "Revenu imposable", MARGE + 34, { police: gras }); droite(euros(f.reel.resultatCents), droiteX, { police: gras }); y -= 20;
-    paragraphe(`À titre indicatif, le régime qui donne le revenu imposable le plus bas est le ${f.plusFavorable === "micro" ? "micro-foncier" : "régime réel"}.`, { couleur: GRIS, taille: 9.5 });
+    // Deux encadrés côte à côte : micro-foncier, régime réel.
+    const meilleur = (x: "micro" | "reel") => f.plusFavorable === x && f.micro.possible;
+    const micro = f.micro.possible
+      ? [`Abattement forfaitaire de ${f.micro.abattementPct} %, sans justificatif. Loyers à reporter sur la déclaration 2042, case 4BE.`, `Revenu imposable : ${euros(f.micro.imposableCents)}`]
+      : [`Non ouvert : vos loyers dépassent ${euros(f.micro.plafondCents)} sur l'année.`, "Le régime réel s'applique."];
+    const demi = (UTILE - 14) / 2;
+    const lignesMicro = micro[0] ? coupe(micro[0], normal, 9.5, demi - 24) : [];
+    // Régime réel : chaque libellé peut tenir sur plusieurs lignes ; la hauteur de l'encadré en tient compte.
+    const largeurLibelle = demi - 12 - 34 - 70;
+    const reel = [{ code: "211", lignes: coupe("Loyers bruts encaissés", normal, 9, largeurLibelle), cents: f.recettesCents },
+      ...f.reel.lignes.map((l) => ({ code: l.ligne, lignes: coupe(l.libelle, normal, 9, largeurLibelle), cents: -l.cents }))];
+    const hauteurReel = 40 + reel.reduce((t, l) => t + 11 * l.lignes.length + 3, 0) + 8 + 18;
+    const hauteurEncadre = Math.max(40 + 12 * lignesMicro.length + 30, hauteurReel);
+    place(hauteurEncadre + 10);
+    const haut = y;
+    for (const [i, nomEncadre] of (["Micro-foncier", "Régime réel"] as const).entries()) {
+      const x = MARGE + i * (demi + 14);
+      const est = (i === 0 ? meilleur("micro") : meilleur("reel"));
+      rectangleRond(page, x, haut - hauteurEncadre, demi, hauteurEncadre, 8, { fond: est ? rgb(0.93, 0.98, 0.95) : undefined, trait: est ? VERT : FILET });
+      texte(nomEncadre, x + 12, { police: gras, taille: 11.5, y: haut - 20 });
+      if (est) { const w = 118; rectangleRond(page, x + demi - w - 10, haut - 25, w, 15, 7, { fond: VERT }); texte("Revenu imposable le plus bas", x + demi - w - 4, { police: gras, taille: 7, couleur: BLANC, y: haut - 20 }); }
+      if (i === 0) {
+        lignesMicro.forEach((l, k) => texte(l, x + 12, { taille: 9.5, couleur: GRIS, y: haut - 40 - 12 * k }));
+        texte(micro[1], x + 12, { police: gras, y: haut - 40 - 12 * lignesMicro.length - 16 });
+      } else {
+        let yy = haut - 40;
+        for (const l of reel) {
+          texte(l.code, x + 12, { taille: 9, couleur: GRIS, y: yy });
+          l.lignes.forEach((t, k) => texte(t, x + 34, { taille: 9, y: yy - 11 * k }));
+          droite(euros(l.cents), x + demi - 12, { taille: 9, y: yy });
+          yy -= 11 * l.lignes.length + 3;
+        }
+        page.drawLine({ start: { x: x + 12, y: yy + 9 }, end: { x: x + demi - 12, y: yy + 9 }, thickness: 0.6, color: FILET }); yy -= 4;
+        texte(f.reel.resultatCents < 0 ? "Déficit foncier" : "Revenu imposable", x + 34, { taille: 9.5, police: gras, y: yy });
+        droite(euros(f.reel.resultatCents), x + demi - 12, { taille: 9.5, police: gras, y: yy });
+      }
+    }
+    y = haut - hauteurEncadre - 12;
   }
 
+  // --- Location meublée -----------------------------------------------------------------------------------------------------------
   const m = r.meuble;
   if (m) {
     titre("Location meublée");
     paragraphe(`Recettes encaissées en ${r.annee}, charges comprises : ${euros(m.recettesCents)}.`);
     paragraphe(m.micro.possible ? `Micro-BIC, abattement de ${m.micro.abattementPct} % : revenu imposable de ${euros(m.micro.imposableCents)}.` : `Le micro-BIC n'est pas ouvert : vos recettes dépassent ${euros(m.micro.plafondCents)}.`);
-    paragraphe(`Au régime réel, vos ${euros(m.chargesCents)} de dépenses se déduisent, ainsi que l'amortissement du logement et des meubles : ce calcul demande une comptabilité, à confier à un expert-comptable.`, { couleur: GRIS, taille: 9.5 });
+    paragraphe(`Au régime réel, vos ${euros(m.chargesCents)} de dépenses se déduisent, ainsi que l'amortissement du logement et des meubles : ce calcul demande une comptabilité, à confier à un expert-comptable.`, { couleur: GRIS, taille: 9 });
   }
 
-  y -= 14;
-  paragraphe("Ces chiffres préparent votre déclaration ; ils ne remplacent pas un conseil fiscal. Vérifiez les seuils et les numéros de ligne sur les formulaires de l'année, et le choix du régime avec votre conseiller.", { couleur: GRIS, taille: 9 });
-
+  // --- Pied de chaque page : la mention fiscale (dernière page) et la numérotation -----------------------------------------------
   const pages = pdf.getPages();
-  pages.forEach((p, i) => p.drawText(net(`${r.bailleur.nom}, récapitulatif ${r.annee}, page ${i + 1} sur ${pages.length}`), { x: MARGE, y: 28, font: normal, size: 8.5, color: GRIS }));
+  const mention = coupe("Ces chiffres préparent votre déclaration ; ils ne remplacent pas un conseil fiscal. Vérifiez les seuils et les numéros de ligne sur les formulaires de l'année, et le choix du régime avec votre conseiller.", normal, 8.5, UTILE - 20);
+  const derniere = pages[pages.length - 1];
+  rectangleRond(derniere, MARGE, 40, UTILE, 12 + 11 * mention.length, 6, { fond: LAVE });
+  mention.forEach((l, i) => derniere.drawText(net(l), { x: MARGE + 10, y: 40 + 12 + 11 * mention.length - 15 - 11 * i, font: normal, size: 8.5, color: GRIS }));
+  pages.forEach((p, i) => {
+    p.drawLine({ start: { x: MARGE, y: 30 }, end: { x: MARGE + UTILE, y: 30 }, thickness: 0.5, color: FILET });
+    p.drawText(net(`${r.bailleur.nom}, récapitulatif ${r.annee}${faitLe ? `, édité le ${dateLongue(faitLe)}` : ""}`), { x: MARGE, y: 18, font: normal, size: 8, color: GRIS });
+    const num = net(`Page ${i + 1} sur ${pages.length}`);
+    p.drawText(num, { x: MARGE + UTILE - normal.widthOfTextAtSize(num, 8), y: 18, font: normal, size: 8, color: GRIS });
+  });
   return pdf.save();
 }
