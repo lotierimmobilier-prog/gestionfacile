@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { blocAdresse } from "./adresse-postale";
+import { NOM_PRODUIT } from "./produit";
 import type { Quittance } from "./quittance";
 
 /** Contenu d'un document A4 : un titre, des paragraphes, un tableau de montants, une mention finale. */
@@ -55,18 +56,36 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
     y -= 8;
   }
 
-  y -= 18;
+  // Bandeau de couleur en tête de page : discret, il ne touche ni l'adresse de l'expéditeur ni la fenêtre du destinataire.
+  page.drawRectangle({ x: 0, y: 841.89 - 7, width: 595.28, height: 7, color: accent });
+
+  // Montants : un encadré clair, le total en valeur.
+  y -= 10;
+  const hauteurLignes = q.lignes.reduce((h, [libelle]) => h + (libelle.startsWith("Total") ? 39 : 26), 0) + 14;
+  page.drawSvgPath(`M 8 0 H ${largeur - 8} Q ${largeur} 0 ${largeur} 8 V ${hauteurLignes - 8} Q ${largeur} ${hauteurLignes} ${largeur - 8} ${hauteurLignes} H 8 Q 0 ${hauteurLignes} 0 ${hauteurLignes - 8} V 8 Q 0 0 8 0 Z`,
+    { x: marge, y: y + 14 + 2, color: rgb(0.953, 0.973, 0.988) });
+  y -= 6;
   for (const [libelle, montant] of q.lignes) {
-    const fort = libelle.startsWith("Total") || libelle === "Reste dû";
-    if (libelle.startsWith("Total")) { page.drawLine({ start: { x: marge, y: y + 16 }, end: { x: marge + largeur, y: y + 16 }, thickness: 1.2, color: MARINE }); }
-    ecrire(libelle, marge, y, { police: fort ? gras : normal, taille: 12 });
+    const total = libelle.startsWith("Total"), fort = total || libelle === "Reste dû";
+    if (total) { page.drawLine({ start: { x: marge + 16, y: y + 21 }, end: { x: marge + largeur - 16, y: y + 21 }, thickness: 1, color: MARINE }); y -= 9; }
+    const taille = total ? 14 : 12;
+    ecrire(libelle, marge + 16, y, { police: fort ? gras : normal, taille });
     const m = net(montant), police = fort ? gras : normal;
-    ecrire(m, marge + largeur - police.widthOfTextAtSize(m, 12), y, { police, taille: 12 });
-    y -= 26;
+    ecrire(m, marge + largeur - 16 - police.widthOfTextAtSize(m, taille), y, { police, taille, couleur: total ? accent : MARINE });
+    y -= total ? 30 : 26;
   }
-  y -= 14;
+  y -= 22;
   ecrire(q.mention, marge, y, { taille: 11 });
-  ecrire(bailleur.nom, marge + largeur - gras.widthOfTextAtSize(net(bailleur.nom), 11), y - 44, { police: gras, taille: 11 });
+  // Signature : la place de signer, puis le nom du bailleur.
+  const nomBailleur = net(bailleur.nom);
+  const xSignature = marge + largeur - Math.max(gras.widthOfTextAtSize(nomBailleur, 11), 120);
+  ecrire("Le bailleur", xSignature, y - 30, { taille: 9, couleur: GRIS });
+  page.drawLine({ start: { x: xSignature, y: y - 76 }, end: { x: marge + largeur, y: y - 76 }, thickness: 0.6, color: GRIS });
+  ecrire(nomBailleur, marge + largeur - gras.widthOfTextAtSize(nomBailleur, 11), y - 90, { police: gras, taille: 11 });
+
+  // Pied de page.
+  page.drawLine({ start: { x: marge, y: 44 }, end: { x: marge + largeur, y: 44 }, thickness: 0.5, color: rgb(0.88, 0.9, 0.93) });
+  ecrire(`Document établi avec ${NOM_PRODUIT}`, marge, 30, { taille: 8, couleur: GRIS });
   return pdf.save();
 }
 
