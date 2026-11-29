@@ -5,7 +5,7 @@ import { dateLongue } from "@/lib/dates";
 
 export const metadata = {
   title: "Guides du bailleur",
-  description: "Les règles du bail d'habitation expliquées simplement, chacune avec sa source officielle : révision du loyer, dépôt de garantie.",
+  description: "Les règles du bail d'habitation expliquées simplement, chacune avec sa source officielle : révision du loyer, dépôt de garantie, quittance, charges, congé, préavis, état des lieux, impayés.",
   alternates: { canonical: "/guides" },
 };
 

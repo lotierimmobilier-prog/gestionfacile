@@ -9,7 +9,7 @@ export type Guide = {
   publieLe: string; misAJourLe: string;
 };
 
-export const GUIDES: Guide[] = [
+const GUIDES_DE_BASE: Guide[] = [
   {
     slug: "revision-loyer-irl",
     titre: "Réviser un loyer avec l'IRL : la formule et les délais",
@@ -72,4 +72,7 @@ export const GUIDES: Guide[] = [
   },
 ];
 
+import { GUIDES_SUPPLEMENT } from "./guides-supplement";
+
+export const GUIDES: Guide[] = [...GUIDES_DE_BASE, ...GUIDES_SUPPLEMENT];
 export const guideParSlug = (slug: string) => GUIDES.find((g) => g.slug === slug);
