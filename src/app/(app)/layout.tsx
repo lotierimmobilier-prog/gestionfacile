@@ -20,7 +20,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
   const logoAgence = Boolean(marque?.logo_base64);
   return (
     <div style={styleDeMarque(marque)} className="flex min-h-screen flex-col bg-lave">
-      <header className="bg-page">
+      <header className="bg-page pt-[env(safe-area-inset-top)]">
         <div className="mx-auto max-w-6xl px-5 md:px-8">
           <div className="flex items-center justify-between gap-6 pb-2 pt-4">
             <Link href="/tableau-de-bord" className="flex items-center">

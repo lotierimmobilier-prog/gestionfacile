@@ -1,3 +1,4 @@
+import { InstallerApplication } from "@/components/application-mobile";
 import { ChampsAdresse } from "@/components/champs-adresse";
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
@@ -60,6 +61,10 @@ export default async function Parametres() {
             </div>
           ))}
         </dl>
+      </Partie>
+      <Partie titre="Application sur votre téléphone" id="application">
+        <p className="mb-4 max-w-xl text-zinc">Installez Quittancio sur l'écran d'accueil de votre téléphone : il s'ouvre en plein écran, comme une application, et vous retrouvez vos loyers en un geste.</p>
+        <InstallerApplication />
       </Partie>
       {personnalisable && proprietaire ? (
         <Partie titre="Personnalisation de l'agence">

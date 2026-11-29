@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
     ] },
+      // Le service worker ne se met jamais en cache : une mise à jour doit arriver tout de suite.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       // Le dernier en-tête déclaré l'emporte : un PDF téléchargé reste dans un bac à sable, sans aucune ressource.
       { source: "/documents/:id/telecharger", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
       { source: "/espace/:jeton/documents/:id", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
