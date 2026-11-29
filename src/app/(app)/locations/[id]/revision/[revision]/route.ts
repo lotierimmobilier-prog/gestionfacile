@@ -23,7 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     bailleur: bailleur.nom, locataire: nomLocataires(location), logement, trimestre: r.trimestre,
     anneeAncienne: r.annee_ancienne, anneeNouvelle: r.annee_nouvelle, indiceAncien: Number(r.indice_ancien), indiceNouveau: Number(r.indice_nouveau),
     ancienLoyerCents: r.ancien_loyer_cents, nouveauLoyerCents: r.nouveau_loyer_cents, chargesCents: location.charges_cents,
-    demandeeLe: r.demandee_le, faitLe: aujourdhuiParis(),
+    demandeeLe: r.demandee_le, faitLe: aujourdhuiParis(), indiceCode: r.indice_code,
   });
   const pdf = await documentEnPdf(lettre, bailleur, nomLocataires(location), logement, c.marque);
   return new Response(Buffer.from(pdf), {

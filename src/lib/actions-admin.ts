@@ -40,3 +40,22 @@ export async function changerLotsGratuits(_: Retour, f: FormData): Promise<Retou
   revalidatePath("/", "layout");
   return { info: `L'offre gratuite comprend maintenant ${lots} logement${lots > 1 ? "s" : ""}.` };
 }
+
+/**
+ * Enregistre un indice publié par l'Insee (IRL ou ILC). Chaque valeur est lue sur la publication officielle : rien n'est jamais préenregistré
+ * pour l'ILC. La base vérifie que l'appelant administre la plateforme.
+ */
+export async function enregistrerIndice(_: Retour, f: FormData): Promise<Retour> {
+  const code = String(f.get("code") ?? ""), annee = Number(f.get("annee")), trimestre = Number(f.get("trimestre"));
+  const valeur = Number(String(f.get("valeur") ?? "").trim().replace(",", ".")), publie = String(f.get("publie_le") ?? "");
+  if (!["IRL", "ILC"].includes(code)) return { erreur: "Choisissez l'indice : IRL ou ILC." };
+  if (!Number.isInteger(annee) || annee < 1990 || annee > 2100) return { erreur: "Indiquez l'année de l'indice." };
+  if (![1, 2, 3, 4].includes(trimestre)) return { erreur: "Indiquez le trimestre (1 à 4)." };
+  if (!Number.isFinite(valeur) || valeur <= 0 || valeur > 9999) return { erreur: "Indiquez la valeur de l'indice, par exemple 148,06." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(publie)) return { erreur: "Indiquez la date de publication." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("admin_enregistrer_indice", { p_code: code, p_zone: "metropole", p_annee: annee, p_trimestre: trimestre, p_valeur: valeur, p_publie_le: publie });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/admin");
+  return { info: `${code} du ${trimestre === 1 ? "1er" : `${trimestre}e`} trimestre ${annee} enregistré : ${valeur.toFixed(2).replace(".", ",")}.` };
+}

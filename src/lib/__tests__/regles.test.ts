@@ -1162,3 +1162,21 @@ describe("carnet d'adresses et travaux", () => {
     expect(libelleStatut("inconnu")).toBe("inconnu");
   });
 });
+
+describe("lettre de révision : IRL ou ILC", () => {
+  const base = { bailleur: "Alice", locataire: "Café du Port", logement: "5 quai Neuf 34500 Béziers", trimestre: 2, anneeAncienne: 2001, anneeNouvelle: 2002,
+    indiceAncien: 100, indiceNouveau: 103, ancienLoyerCents: 100000, nouveauLoyerCents: 103000, chargesCents: 0, demandeeLe: "2026-11-29", faitLe: "2026-11-29" };
+  it("cite l'ILC et parle d'un local pour un bail commercial", () => {
+    const l = composerLettreRevision({ ...base, indiceCode: "ILC" });
+    expect(l.paragraphes[1]).toContain("Le bail du local situé");
+    expect(l.paragraphes[1]).toContain("indice des loyers commerciaux (ILC)");
+    expect(l.paragraphes[3]).toContain("1 000,00 € × 103,00 ÷ 100,00 = 1 030,00 €");
+  });
+  it("reste identique à avant pour un logement : IRL et « logement »", () => {
+    for (const d of [base, { ...base, indiceCode: "IRL" as const }]) {
+      const l = composerLettreRevision(d);
+      expect(l.paragraphes[1]).toContain("Le bail du logement situé");
+      expect(l.paragraphes[1]).toContain("indice de référence des loyers (IRL)");
+    }
+  });
+});

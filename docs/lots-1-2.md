@@ -572,3 +572,10 @@ Quittance du locataire (lien) : logo lu à part par `espace_logo(jeton)` (migrat
 - **Carnet d'adresses** (`/carnet`) et **travaux et interventions** (`/travaux`, fiche `/travaux/[id]`) : migration `20261127000030_travaux_carnet.sql`, 22 vérifications
   (`supabase/tests/99_travaux_carnet.sql`). Toutes les offres. Une intervention tient à un logement (et peut citer un contact du carnet), a un état (à faire, en cours,
   terminée, annulée), des dates et un coût ; ses photos et factures sont rangées dans l'espace de documents, au logement, et rattachées à la fiche.
+
+## Révision par l'ILC (baux commerciaux)
+
+Migration `20261127000031_revision_ilc.sql`, vérifications `supabase/tests/99_revision_ilc.sql` (8). Un bail commercial se révise par l'ILC (même calcul que l'IRL ; pas de gel
+des loyers F et G, propre au logement). La révision garde son indice (`revisions.indice_code`) et la lettre le cite. **Aucune valeur d'ILC n'est préremplie** : l'administration
+saisit chaque indice publié par l'Insee (Administration › Indices de révision des loyers), recopié de la publication officielle. Tant qu'il manque, l'écran le dit et ne calcule rien.
+Baux professionnels (ILAT) : toujours à venir.

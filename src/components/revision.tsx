@@ -13,8 +13,8 @@ const indice = (v?: number) => Number(v ?? 0).toFixed(2).replace(".", ",");
 export function CalculRevision({ s }: { s: Simulation }) {
   return (
     <dl className="chiffres grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-[15px]">
-      <dt className="text-zinc">IRL du {trimestreLisible(s.trimestre!)} {s.annee_ancienne}</dt><dd className="text-right">{indice(s.indice_ancien)}</dd>
-      <dt className="text-zinc">IRL du {trimestreLisible(s.trimestre!)} {s.annee_nouvelle}</dt><dd className="text-right">{indice(s.indice_nouveau)}</dd>
+      <dt className="text-zinc">{s.indice_code ?? "IRL"} du {trimestreLisible(s.trimestre!)} {s.annee_ancienne}</dt><dd className="text-right">{indice(s.indice_ancien)}</dd>
+      <dt className="text-zinc">{s.indice_code ?? "IRL"} du {trimestreLisible(s.trimestre!)} {s.annee_nouvelle}</dt><dd className="text-right">{indice(s.indice_nouveau)}</dd>
       <dt className="text-zinc">Loyer actuel hors charges</dt><dd className="text-right">{euros(s.ancien_loyer_cents!)}</dd>
       <dt className="border-t border-filet pt-2 font-semibold">Nouveau loyer hors charges</dt>
       <dd className="border-t border-filet pt-2 text-right font-semibold">{euros(s.nouveau_loyer_cents!)}</dd>
@@ -39,7 +39,7 @@ export async function BlocRevision({ bail, trimestre, gerer }: { bail: Bail; tri
         <form method="get" className="space-y-3">
           <p className="text-[15px] text-zinc">La révision annuelle est possible depuis le {dateLongue(s.date_revision!)}. Indiquez l'indice inscrit dans le bail pour voir le calcul.</p>
           <div className="flex flex-wrap items-end gap-3">
-            <Champ libelle="Trimestre de référence de l'IRL" aide="Il figure dans la clause de révision du bail. S'il n'y figure pas, retenez le dernier indice publié à la date de signature.">
+            <Champ libelle={`Trimestre de référence de l'${s.indice_code ?? "IRL"}`} aide="Il figure dans la clause de révision du bail. S'il n'y figure pas, retenez le dernier indice publié à la date de signature.">
               <select name="trimestre" className={classeSaisie} defaultValue="">
                 <option value="" disabled>Choisir…</option>
                 {[1, 2, 3, 4].map((t) => <option key={t} value={t}>{trimestreLisible(t)}</option>)}

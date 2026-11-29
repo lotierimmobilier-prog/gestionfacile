@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { LogoProduit } from "@/components/marque";
 import { Carte, Etat } from "@/components/ui";
-import { changerLotsGratuits, changerOffre, changerStockage } from "@/lib/actions-admin";
+import { changerLotsGratuits, changerOffre, changerStockage, enregistrerIndice } from "@/lib/actions-admin";
 import { dateLongue } from "@/lib/dates";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Plan, StatutAbonnement, TypeOrganisation } from "@/lib/types";
@@ -29,9 +29,11 @@ export default async function Administration() {
   const { data: admin } = await supabase.rpc("est_admin_plateforme");
   if (!admin) notFound();
 
-  const [{ data: comptes }, { data: plans }] = await Promise.all([
+  const [{ data: comptes }, { data: plans }, { data: indicesLus }] = await Promise.all([
     supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom, lots_max, stockage_max_octets").order("ordre"),
+    supabase.from("indices").select("code, annee, trimestre, valeur, publie_le").eq("zone", "metropole").order("annee", { ascending: false }).order("trimestre", { ascending: false }).limit(60),
   ]);
+  const indices = (indicesLus ?? []) as { code: string; annee: number; trimestre: number; valeur: number; publie_le: string }[];
   const liste = (comptes ?? []) as Compte[];
   const offres = (plans ?? []) as (Pick<Plan, "code" | "nom" | "lots_max"> & { stockage_max_octets: number })[];
   const lotsGratuits = offres.find((o) => o.code === "gratuit")?.lots_max ?? 2;
@@ -67,6 +69,32 @@ export default async function Administration() {
               <input name="lots" type="number" min={1} max={50} step={1} required defaultValue={lotsGratuits} className={`mt-1 block w-28 ${champ}`} />
             </label>
           </Formulaire>
+        </Carte>
+
+        <Carte>
+          <h2 className="text-xl">Indices de révision des loyers</h2>
+          <p className="mt-1 max-w-2xl text-[15px] text-zinc">
+            L'IRL (logements) et l'ILC (locaux commerciaux), publiés chaque trimestre par l'Insee. Recopiez la valeur exacte de la publication officielle : aucun indice d'ILC
+            n'est préenregistré, et tant qu'il manque, la révision d'un bail commercial l'annonce sans rien calculer. Une révision demande l'indice du trimestre de référence
+            de l'année en cours et celui de l'année précédente.
+          </p>
+          <Formulaire action={enregistrerIndice} envoyer="Enregistrer l'indice" className="mt-4 flex flex-wrap items-end gap-3 space-y-0!">
+            <label className="text-sm font-semibold">Indice
+              <select name="code" defaultValue="ILC" className={`mt-1 block ${champ}`}><option value="ILC">ILC (commercial)</option><option value="IRL">IRL (habitation)</option></select>
+            </label>
+            <label className="text-sm font-semibold">Année<input name="annee" type="number" min={1990} max={2100} required className={`mt-1 block w-24 ${champ}`} /></label>
+            <label className="text-sm font-semibold">Trimestre
+              <select name="trimestre" defaultValue="1" className={`mt-1 block ${champ}`}>{[1, 2, 3, 4].map((t) => <option key={t} value={t}>{t}</option>)}</select>
+            </label>
+            <label className="text-sm font-semibold">Valeur<input name="valeur" inputMode="decimal" required placeholder="148,06" className={`mt-1 block w-28 ${champ}`} /></label>
+            <label className="text-sm font-semibold">Publié le<input name="publie_le" type="date" required className={`mt-1 block ${champ}`} /></label>
+          </Formulaire>
+          <p className="mt-4 text-sm text-zinc">
+            Déjà enregistrés : {indices.length === 0 ? "aucun." : ["IRL", "ILC"].map((c) => {
+              const l = indices.filter((x) => x.code === c);
+              return `${c} : ${l.length === 0 ? "aucun" : l.slice(0, 4).map((x) => `${x.trimestre === 1 ? "1er" : `${x.trimestre}e`} trim. ${x.annee} = ${Number(x.valeur).toFixed(2).replace(".", ",")}`).join(", ")}`;
+            }).join(". ") + "."}
+          </p>
         </Carte>
 
         <Carte>
