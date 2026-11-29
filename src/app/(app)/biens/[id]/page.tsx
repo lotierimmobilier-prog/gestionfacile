@@ -51,6 +51,9 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
               <Champ libelle="Surface habitable (m²)"><input name="surface" inputMode="decimal" defaultValue={lot.surface_m2 ?? ""} className={classeSaisie} /></Champ>
               <Champ libelle="Pièces principales"><input name="pieces" type="number" min={1} defaultValue={lot.nb_pieces ?? ""} className={classeSaisie} /></Champ>
             </div>
+            <Champ libelle="Référence fiscale du logement" aide="Le numéro fiscal du local (invariant), indiqué sur votre avis de taxe foncière. Facultatif ; il se reprend tout seul d'un bail signé avec Signabail.">
+              <input name="reference_fiscale" autoComplete="off" placeholder="Ex. 69123A456789" defaultValue={(lot as { reference_fiscale?: string | null }).reference_fiscale ?? ""} className={classeSaisie} />
+            </Champ>
             <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" name="meuble" defaultChecked={lot.meuble} className="h-4 w-4 accent-email" />Logement loué meublé</label>
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ libelle="Classe du DPE" aide="La lettre du diagnostic de performance énergétique. Pour un logement classé F ou G, la loi interdit d'augmenter le loyer : Quittancio refusera la révision.">

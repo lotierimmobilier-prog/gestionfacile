@@ -977,6 +977,18 @@ describe("liaison avec Signabail et Constatio : messages signés", () => {
     expect(r.ok && r.message.locataires[0].nom.length).toBe(120);
     expect(r.ok && r.message.logement.adresse.length).toBe(200);
   });
+  it("le bloc « reprise » (version 2) est lu, borné et ignoré hors d'un bail signé", () => {
+    const reprise = { logement: { adresse: "12 rue des Lilas", reference_fiscale: "ab1234567890", surface_m2: 41.5, nb_pieces: 2.5 }, locataires: [{ nom: "Durand", prenom: "Camille", email: "c@exemple.fr" }, { prenom: "sans nom" }],
+      bail: { type: "vide", date_debut: "2026-12-01", date_fin: "pas une date", loyer_cents: 65000, charges_cents: -5, depot_garantie_cents: 65000.5 } };
+    const r = lireMessage(message({ reprise }));
+    expect(r.ok && r.message.reprise).toMatchObject({ logement: { reference_fiscale: "ab1234567890", surface_m2: 41.5, nb_pieces: undefined }, locataires: [{ nom: "Durand", prenom: "Camille" }],
+      bail: { date_debut: "2026-12-01", date_fin: undefined, loyer_cents: 65000, charges_cents: undefined, depot_garantie_cents: undefined } });
+    expect(r.ok && r.message.reprise?.locataires.length).toBe(1);
+    const sans = lireMessage(message());
+    expect(sans.ok && sans.message.reprise).toBeNull();
+    const edl = lireMessage(message({ source: "constatio", type: "edl.termine", reprise }));
+    expect(edl.ok && edl.message.reprise).toBeNull();
+  });
   it("l'empreinte est le SHA-256 du fichier", () => {
     expect(empreinteSha256(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });

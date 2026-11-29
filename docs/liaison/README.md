@@ -33,7 +33,27 @@ séparément et se livre sous forme de correctifs à appliquer dans chaque dép�
 }
 ```
 
-Minimisation : ni loyer, ni dépôt de garantie, ni naissance, ni e-mail ou téléphone des locataires.
+Minimisation (version 1) : ni loyer, ni dépôt de garantie, ni naissance, ni e-mail ou téléphone des locataires.
+
+### Version 2 : la reprise complète du bail signé (Signabail seulement, bloc facultatif)
+
+Décision de Jerome (2026-11-29) : « reprendre tout si signé via Signabail ». Un bloc `reprise` s'ajoute au message `bail.signe`.
+Sans lui, rien ne change (version 1). Ignoré pour Constatio.
+
+```json
+"reprise": {
+  "logement": { "adresse": "...", "code_postal": "...", "ville": "...", "type": "appartement", "surface_m2": 41.5, "nb_pieces": 2, "reference_fiscale": "69123A456789", "dpe_classe": "C" },
+  "locataires": [{ "civilite": "Mme", "prenom": "...", "nom": "...", "email": "...", "telephone": "..." }],
+  "bail": { "type": "vide", "date_debut": "2026-12-01", "date_fin": null, "loyer_cents": 65000, "charges_cents": 5000, "mode_charges": "provision",
+            "depot_garantie_cents": 65000, "jour_echeance": 1, "terme": "a_echoir" }
+}
+```
+
+Ce que fait Quittancio (`reprendre_bail_signe`, clé de service seulement, migration 52) : crée le logement s'il n'existe pas (adresse ambiguë ou
+limite de l'offre atteinte : rien n'est créé), complète seulement les champs VIDES d'un logement existant, reprend ou crée les locataires,
+crée la location avec ses échéances et rattache le PDF à cette location. Une location déjà en cours n'est jamais remplacée ; un bail
+commencé il y a plus de 62 jours ou aux montants illisibles ne crée rien. Le journal dit `complete`, `partielle` ou `aucune`, avec le motif.
+La réponse porte `reprise: "complete" | "partielle" | "aucune"`. Le code d'envoi côté Signabail reste à ajouter dans le dépôt Signabail.
 
 | `statut` | Sens | L'expéditeur… |
 |---|---|---|

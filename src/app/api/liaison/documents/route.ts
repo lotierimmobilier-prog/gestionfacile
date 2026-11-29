@@ -43,5 +43,12 @@ export async function POST(requete: Request) {
     p_refus: verdict.ok ? null : verdict.erreur,
   });
   if (error) { console.error("liaison", error.code); return json(500, { statut: "erreur" }); }
+  // Version 2 : le bail signé apporte aussi le logement, les locataires et les conditions. Une reprise qui échoue ne perd pas le document, déjà rangé.
+  const resultat = data as { statut?: string; document_id?: string } | null;
+  if (m.reprise && resultat?.statut === "recu" && resultat.document_id) {
+    const reprise = await clientService().rpc("reprendre_bail_signe", { p_document: resultat.document_id, p_reprise: m.reprise });
+    if (reprise.error) console.error("liaison reprise", reprise.error.code);
+    else return json(200, { ...resultat, reprise: (reprise.data as { reprise?: string } | null)?.reprise ?? "aucune" });
+  }
   return json(200, data);
 }

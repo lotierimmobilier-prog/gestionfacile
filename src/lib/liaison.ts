@@ -26,15 +26,44 @@ export function verifierSignature(secret: string, entete: string | null, corps: 
   return recu.length === attendu.length && timingSafeEqual(recu, attendu);
 }
 
+/** Version 2 (facultative) : tout ce que Signabail sait du bail signé, pour que Quittancio crée la location sans ressaisie. */
+export type Reprise = {
+  logement: { adresse?: string; code_postal?: string; ville?: string; designation?: string; type?: string; surface_m2?: number; nb_pieces?: number; reference_fiscale?: string; dpe_classe?: string };
+  locataires: { civilite?: string; prenom?: string; nom: string; email?: string; telephone?: string }[];
+  bail: { type?: string; date_debut?: string; date_fin?: string; loyer_cents?: number; charges_cents?: number; mode_charges?: string; depot_garantie_cents?: number; jour_echeance?: number; terme?: string };
+};
+
 export type MessageLiaison = {
   id: string; source: Source; type: TypeMessage; test: boolean;
   compte: { id: string | null; email: string };
   logement: { adresse: string; code_postal: string | null };
   locataires: { nom: string }[];
   document: { nom: string; pdf_base64: string; sha256: string | null };
+  reprise: Reprise | null;
 };
 
 const texte = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+const entier = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100_000_000 ? v : undefined);
+const date = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+
+/** Le bloc « reprise » : chaque valeur est contrôlée en forme et en longueur ; ce qui n'est pas lisible est simplement ignoré. */
+function lireReprise(v: unknown): Reprise | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>, lg = (r.logement ?? {}) as Record<string, unknown>, bl = (r.bail ?? {}) as Record<string, unknown>;
+  const decimal = (x: unknown) => (typeof x === "number" && x > 0 && x < 100000 ? x : undefined);
+  const locataires = (Array.isArray(r.locataires) ? r.locataires : []).slice(0, 10).map((l) => {
+    const o = (l ?? {}) as Record<string, unknown>;
+    return { civilite: texte(o.civilite, 20) || undefined, prenom: texte(o.prenom, 120), nom: texte(o.nom, 120), email: texte(o.email, 254) || undefined, telephone: texte(o.telephone, 30) || undefined };
+  }).filter((l) => l.nom);
+  return {
+    logement: { adresse: texte(lg.adresse, 200) || undefined, code_postal: texte(lg.code_postal, 10) || undefined, ville: texte(lg.ville, 100) || undefined, designation: texte(lg.designation, 120) || undefined,
+      type: texte(lg.type, 30) || undefined, surface_m2: decimal(lg.surface_m2), nb_pieces: entier(lg.nb_pieces), reference_fiscale: texte(lg.reference_fiscale, 40) || undefined, dpe_classe: texte(lg.dpe_classe, 1).toUpperCase() || undefined },
+    locataires,
+    bail: { type: texte(bl.type, 30) || undefined, date_debut: date(bl.date_debut), date_fin: date(bl.date_fin), loyer_cents: entier(bl.loyer_cents), charges_cents: entier(bl.charges_cents),
+      mode_charges: texte(bl.mode_charges, 12) || undefined, depot_garantie_cents: entier(bl.depot_garantie_cents), jour_echeance: entier(bl.jour_echeance), terme: texte(bl.terme, 10) || undefined },
+  };
+}
 
 /** Lit et valide un message. Rien de ce qui arrive de l'extérieur n'est repris sans contrôle de forme et de longueur. */
 export function lireMessage(json: unknown): { ok: true; message: MessageLiaison } | { ok: false; motif: string } {
@@ -59,6 +88,7 @@ export function lireMessage(json: unknown): { ok: true; message: MessageLiaison 
       compte: { id: texte(compte.id, 200) || null, email },
       logement: { adresse: texte(log.adresse, 200), code_postal: texte(log.code_postal, 10) || null },
       locataires, document: { nom: texte(doc.nom, 200) || "Document", pdf_base64: base64, sha256: /^[0-9a-f]{64}$/.test(sha) ? sha : null },
+      reprise: m.source === "signabail" && m.type === "bail.signe" ? lireReprise(m.reprise) : null,
     },
   };
 }
