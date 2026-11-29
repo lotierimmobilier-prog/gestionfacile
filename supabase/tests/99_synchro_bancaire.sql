@@ -47,6 +47,15 @@ select t.vaut('la date de synchronisation est notée', $$select derniere_synchro
 select public.noter_synchro(t.id('cx'), 'La banque a répondu 500');
 select t.vaut('une erreur est gardée, sans effacer la dernière réussite', $$select (derniere_erreur = 'La banque a répondu 500') and derniere_synchro is not null from public.connexions_bancaires where id = t.id('cx')$$, 'true');
 
+-- Référence de la banque : elle identifie l'opération même si le libellé change d'une lecture à l'autre.
+select t.vaut('une opération avec référence', $$select (public.importer_operations_banque(t.id('cx'), jsonb_build_array(
+  jsonb_build_object('date', current_date - 2, 'libelle', 'VIR LIBELLE V1', 'montant_cents', 7000, 'reference', 'H1:REF-1'))) ->> 'importees')$$, '1');
+select t.vaut('la même référence, libellé reformulé : pas de doublon', $$select (public.importer_operations_banque(t.id('cx'), jsonb_build_array(
+  jsonb_build_object('date', current_date - 2, 'libelle', 'VIR LIBELLE V2 REFORMULE', 'montant_cents', 7000, 'reference', 'H1:REF-1'))) ->> 'doublons')$$, '1');
+select t.vaut('deux références différentes le même jour, même somme et même libellé : deux lignes', $$select (public.importer_operations_banque(t.id('cx'), jsonb_build_array(
+  jsonb_build_object('date', current_date - 2, 'libelle', 'VIR PAREIL', 'montant_cents', 3000, 'reference', 'H1:REF-2'),
+  jsonb_build_object('date', current_date - 2, 'libelle', 'VIR PAREIL', 'montant_cents', 3000, 'reference', 'H1:REF-3'))) ->> 'importees')$$, '2');
+
 -- Le même virement lu par un fichier : alerte de doublon avec l'opération déjà rapprochée.
 select t.connecter(t.id('alice'));
 with l as (insert into public.lots (organisation_id, designation) values (t.id('org_alice'), 'A') returning id)
@@ -57,6 +66,13 @@ select public.importer_releve(t.id('org_alice'), 'releve.csv', 'csv', jsonb_buil
 insert into t.ids select 'ligne_csv', id from public.releves_lignes where libelle = 'VIR SEPA CAMILLE DURAND LOYER';
 select t.refuse('le même virement lu depuis un fichier est signalé', $$select public.rapprocher_ligne(t.id('ligne_csv'), t.id('bail_a'))$$, 'GF100');
 select t.refuse('un utilisateur ne peut pas se servir du format réservé au serveur', $$select public.importer_releve(t.id('org_alice'), 'x', 'banque', '[{"date":"2026-11-03","libelle":"x","montant_cents":100}]')$$, 'GF100');
+
+-- Une autorisation retirée par le client ou expirée côté banque met la connexion en « expirée ».
+select t.role('service_role');
+select public.noter_synchro(t.id('cx'), 'Autorisation retirée', true);
+select t.vaut('connexion expirée et motif gardé', $$select statut || '/' || derniere_erreur from public.connexions_bancaires where id = t.id('cx')$$, 'expiree/Autorisation retirée');
+update public.connexions_bancaires set statut = 'active' where id = t.id('cx');
+select t.connecter(t.id('alice'));
 
 -- Déconnexion, cloisonnement, rôles.
 select t.connecter(t.id('denis'));
@@ -70,3 +86,11 @@ select t.vaut('une banque déconnectée n''est plus synchronisée', $$select cou
 update public.connexions_bancaires set statut = 'active', valide_jusqu_au = now() - interval '1 day' where id = t.id('cx');
 select t.vaut('un consentement échu n''est pas synchronisé et passe en expirée', $$select count(*) from public.connexions_a_synchroniser()$$, '0');
 select t.vaut('statut expirée', $$select statut from public.connexions_bancaires where id = t.id('cx')$$, 'expiree');
+
+-- Renouvellement : le nouveau consentement de la même banque remplace l'ancien.
+select t.role('service_role');
+update public.connexions_bancaires set statut = 'active', valide_jusqu_au = now() + interval '5 days' where id = t.id('cx');
+select t.connecter(t.id('alice'));
+insert into t.ids select 'cx2', public.demarrer_connexion_bancaire(t.id('org_alice'), 'Ma Banque', 'FR', repeat('r', 30), now() + interval '170 days');
+select public.finaliser_connexion_bancaire(repeat('r', 30), '[{"uid":"u2","nom":"Compte courant","iban_fin":"1234"}]');
+select t.vaut('l''ancien consentement est remplacé', $$select (select statut from public.connexions_bancaires_visibles where id = t.id('cx')) || '/' || (select statut from public.connexions_bancaires_visibles where id = t.id('cx2'))$$, 'revoquee/active');

@@ -70,7 +70,7 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
             <p className="max-w-2xl text-[15px] text-zinc">La lecture automatique de votre compte, sans fichier à déposer, fait partie des offres Plus et Pro Agence. <Link href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</Link></p>
           ) : (
             <>
-              <p className="max-w-2xl text-[15px] text-zinc">Votre banque vous demande une autorisation en ligne (valable 90 jours) ; ensuite, les virements reçus arrivent chaque nuit dans « À rapprocher ». Nous ne pouvons que <strong>lire</strong> les opérations : aucun mouvement n'est possible.</p>
+              <p className="max-w-2xl text-[15px] text-zinc">Votre banque vous demande une autorisation en ligne, valable plusieurs mois (la durée est fixée par votre banque, six mois au plus) ; ensuite, les virements reçus arrivent chaque nuit dans « À rapprocher ». Nous ne pouvons que <strong>lire</strong> les opérations : aucun mouvement n'est possible, et vous pouvez retirer votre accord à tout moment, ici ou sur <a href="https://enablebanking.com/data-sharing-consents/" rel="noopener" className="font-semibold text-email underline-offset-4 hover:underline">la page de gestion des consentements</a>.</p>
               {connexions.length > 0 && (
                 <ul className="mt-5 divide-y divide-filet">
                   {connexions.map((x) => {
@@ -81,7 +81,7 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
                           <p className="font-semibold">{x.banque} <Etat ton={e.ton}>{e.libelle}</Etat></p>
                           <p className="text-sm text-zinc">
                             {x.comptes.map((k) => `${k.nom ?? "Compte"}${k.iban_fin ? ` (IBAN se terminant par ${k.iban_fin})` : ""}`).join(", ") || "Comptes en cours de lecture"}.
-                            {x.derniere_synchro ? ` Dernière lecture le ${dateLongue(x.derniere_synchro.slice(0, 10))}.` : ""} Autorisation valable jusqu'au {dateLongue(x.valide_jusqu_au.slice(0, 10))}.
+                            {x.derniere_synchro ? ` Dernière lecture le ${dateLongue(x.derniere_synchro.slice(0, 10))}.` : ""} Autorisation valable jusqu'au {dateLongue(x.valide_jusqu_au.slice(0, 10))}.{x.derniere_erreur ? ` ${x.derniere_erreur}` : ""}
                           </p>
                         </div>
                         {gerer && x.statut === "active" && (

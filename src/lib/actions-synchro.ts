@@ -2,11 +2,12 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Retour } from "./actions-compte";
 import { synchroniserConnexion, type Connexion } from "./banque-synchro";
 import { lireErreur } from "./erreurs";
-import { echeanceConsentement, typeUtilisateur } from "./open-banking";
+import { adresseIpVisiteur, echeanceConsentement, entetesPsu, typeUtilisateur } from "./open-banking";
 import { demarrerAutorisation, listerBanques, synchroDisponible } from "./open-banking-api";
 import { URL_SITE } from "./produit";
 import { contexte } from "./session";
@@ -26,7 +27,7 @@ export async function demarrerConnexionBancaire(_: Retour, f: FormData): Promise
     // Le nom est vérifié dans la liste des banques de l'agrégateur : on n'envoie jamais ce que le navigateur invente.
     const banque = (await listerBanques("FR")).find((b) => b.nom === nom);
     if (!banque) return { erreur: "Cette banque n'est pas proposée. Choisissez-en une dans la liste." };
-    const etat = randomBytes(24).toString("base64url"), jusquAu = echeanceConsentement(new Date());
+    const etat = randomBytes(24).toString("base64url"), jusquAu = echeanceConsentement(new Date(), banque.consentementMaxS);
     const supabase = await supabaseServeur();
     const { error } = await supabase.rpc("demarrer_connexion_bancaire", { p_org: c.organisation.id, p_banque: banque.nom, p_pays: banque.pays, p_jeton: etat, p_valide_jusqu: jusquAu.toISOString() });
     if (error) return { erreur: lireErreur(error).message };
@@ -49,9 +50,13 @@ export async function synchroniserMaintenant(_: Retour, f: FormData): Promise<Re
   const { data } = await service.rpc("connexions_a_synchroniser", { p_org: c.organisation.id });
   const connexion = ((data ?? []) as Connexion[]).find((x) => x.id === texte(f, "connexion"));
   if (!connexion) return { erreur: "Cette connexion n'est plus active. Reconnectez votre banque." };
-  const b = await synchroniserConnexion(service, connexion);
+  // Lecture déclenchée par l'utilisateur : on transmet SES en-têtes, ce qui évite la limite de lectures « en arrière-plan ».
+  const h = await headers();
+  const banque = (await listerBanques("FR").catch(() => [])).find((b) => b.nom === connexion.banque);
+  const psu = entetesPsu(banque?.psuRequis ?? [], { ip: adresseIpVisiteur(h), userAgent: h.get("user-agent") ?? undefined, accept: h.get("accept") ?? undefined, acceptEncoding: h.get("accept-encoding") ?? undefined, acceptLanguage: h.get("accept-language") ?? undefined });
+  const b = await synchroniserConnexion(service, connexion, { psu });
   revalidatePath("/", "layout");
-  if (b.erreur) return { erreur: "La banque n'a pas pu être lue. Réessayez dans quelques minutes ; si cela continue, reconnectez-la." };
+  if (b.erreur) return { erreur: b.erreur };
   return { info: b.importees ? `${b.importees} nouvelle${b.importees > 1 ? "s" : ""} entrée${b.importees > 1 ? "s" : ""} d'argent à rapprocher.` : "Aucune nouvelle entrée d'argent depuis la dernière lecture." };
 }
 

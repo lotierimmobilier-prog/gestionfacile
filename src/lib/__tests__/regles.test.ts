@@ -748,7 +748,7 @@ describe("rapprochement d'une entrée d'argent avec une location", () => {
 });
 
 import { generateKeyPairSync, createVerify } from "node:crypto";
-import { CONSENTEMENT_JOURS, construireJwt, dateDepartSynchro, echeanceConsentement, etatConnexion, joursRestants, lireBanques, lireComptes, lireOperations, normaliserPem, typeUtilisateur } from "../open-banking";
+import { adresseIpVisiteur, construireJwt, dateDepartSynchro, echeanceConsentement, entetesPsu, etatConnexion, joursRestants, lireBanques, lireComptes, lireErreurAgregateur, lireOperations, normaliserPem, typeUtilisateur } from "../open-banking";
 
 describe("open banking : règles pures", () => {
   it("le jeton est signé en RS256 avec la clé de l'application, valable une heure", () => {
@@ -761,12 +761,15 @@ describe("open banking : règles pures", () => {
     expect(createVerify("RSA-SHA256").update(`${h}.${p}`).verify(publicKey, Buffer.from(s, "base64url"))).toBe(true);
     expect(normaliserPem("-----BEGIN-----\\nabc\\n-----END-----")).toBe("-----BEGIN-----\nabc\n-----END-----");
   });
-  it("le consentement dure 90 jours ; on prévient quand il reste deux semaines", () => {
+  it("le consentement dure ce que la banque autorise (180 jours au plus), 90 sans indication ; on prévient deux semaines avant", () => {
     const t = new Date("2026-11-29T10:00:00Z");
-    expect(echeanceConsentement(t).toISOString()).toBe("2027-02-27T10:00:00.000Z");
-    expect(CONSENTEMENT_JOURS).toBe(90);
+    expect(echeanceConsentement(t).toISOString()).toBe("2027-02-26T10:00:00.000Z");                       // 90 jours, moins une journée de marge
+    expect(echeanceConsentement(t, 180 * 86_400).toISOString()).toBe("2027-05-27T10:00:00.000Z");          // 180 jours
+    expect(echeanceConsentement(t, 400 * 86_400).toISOString()).toBe("2027-05-27T10:00:00.000Z");          // jamais au-delà de 180
+    expect(echeanceConsentement(t, 30 * 86_400).toISOString()).toBe("2026-12-28T10:00:00.000Z");           // une banque plus stricte
+    expect(echeanceConsentement(t, 3600).toISOString()).toBe("2026-11-30T10:00:00.000Z");                  // au moins un jour
     expect(joursRestants("2026-12-09T10:00:00Z", t)).toBe(10);
-    expect(etatConnexion({ statut: "active", valide_jusqu_au: "2027-02-27T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "ok", renouveler: false });
+    expect(etatConnexion({ statut: "active", valide_jusqu_au: "2027-02-26T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "ok", renouveler: false });
     expect(etatConnexion({ statut: "active", valide_jusqu_au: "2026-12-09T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "alerte", renouveler: true, libelle: "Autorisation à renouveler dans 10 jours" });
     expect(etatConnexion({ statut: "active", valide_jusqu_au: "2026-11-28T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "bloquant", renouveler: true });
     expect(etatConnexion({ statut: "expiree", valide_jusqu_au: "2027-02-27T10:00:00Z", derniere_erreur: null }, t).renouveler).toBe(true);
@@ -783,13 +786,36 @@ describe("open banking : règles pures", () => {
     expect(typeUtilisateur(["personal"], true)).toBe("personal");
     expect(typeUtilisateur(undefined, true)).toBe("personal");
   });
-  it("liste de banques triée, entrées sans nom écartées", () => {
-    expect(lireBanques({ aspsps: [{ name: "Zèbre Banque", country: "FR", psu_types: ["personal"] }, { name: "Alpha", country: "FR", logo: "https://x/y.png" }, { country: "FR" }] }).map((b) => b.nom)).toEqual(["Alpha", "Zèbre Banque"]);
+  it("liste de banques triée, avec la durée de consentement et les en-têtes exigés ; entrées sans nom écartées", () => {
+    const l = lireBanques({ aspsps: [{ name: "Zèbre Banque", country: "FR", psu_types: ["personal"], maximum_consent_validity: 15552000, required_psu_headers: ["Psu-Ip-Address", "Psu-User-Agent"] },
+      { name: "Alpha", country: "FR", logo: "https://x/y.png" }, { country: "FR" }] });
+    expect(l.map((b) => b.nom)).toEqual(["Alpha", "Zèbre Banque"]);
+    expect(l[1]).toMatchObject({ consentementMaxS: 15552000, psuRequis: ["Psu-Ip-Address", "Psu-User-Agent"] });
+    expect(l[0]).toMatchObject({ consentementMaxS: null, psuRequis: [] });
     expect(lireBanques(null)).toEqual([]);
+  });
+  it("en-têtes de l'utilisateur : tous ceux qu'exige la banque, sinon aucun", () => {
+    const v = { ip: "203.0.113.7", userAgent: "Mozilla/5.0", acceptLanguage: "fr-FR" };
+    expect(entetesPsu(["Psu-Ip-Address", "Psu-User-Agent"], v)).toEqual({ "Psu-Ip-Address": "203.0.113.7", "Psu-User-Agent": "Mozilla/5.0", "Psu-Accept-language": "fr-FR" });
+    expect(entetesPsu([], v)).not.toBeNull();                                         // rien d'exigé : on donne ce que l'on a, c'est une lecture « en ligne »
+    expect(entetesPsu(["psu-ip-address"], v)).not.toBeNull();                         // casse ignorée
+    expect(entetesPsu(["Psu-Ip-Address", "Psu-Geo-Location"], v)).toBeNull();         // exigé mais introuvable : tout ou rien
+    expect(entetesPsu(["Psu-Ip-Address"], {})).toBeNull();
+    expect(adresseIpVisiteur({ get: (n) => (n === "x-forwarded-for" ? "203.0.113.7, 10.0.0.1" : null) })).toBe("203.0.113.7");
+    expect(adresseIpVisiteur({ get: () => null })).toBeUndefined();
+  });
+  it("erreurs de l'agrégateur dites en clair, sans reprendre le texte de la banque", () => {
+    expect(lireErreurAgregateur(401, "EXPIRED_SESSION")).toMatchObject({ autorisationPerdue: true });
+    expect(lireErreurAgregateur(403, "REVOKED_SESSION").autorisationPerdue).toBe(true);
+    expect(lireErreurAgregateur(429, "ASPSP_RATE_LIMIT_EXCEEDED")).toMatchObject({ autorisationPerdue: false, message: "Votre banque limite le nombre de lectures automatiques par jour : nouvelle tentative plus tard." });
+    expect(lireErreurAgregateur(429, null).message).toContain("limite");
+    expect(lireErreurAgregateur(422, "WRONG_TRANSACTIONS_PERIOD").message).toContain("Reconnectez");
+    expect(lireErreurAgregateur(500, "ASPSP_ERROR")).toMatchObject({ autorisationPerdue: false, message: "Votre banque n'a pas pu être lue (erreur 500, ASPSP_ERROR). Nouvelle tentative plus tard." });
   });
   it("comptes : identifiant, nom et quatre derniers chiffres de l'IBAN seulement", () => {
     expect(lireComptes({ accounts: [{ uid: "u1", account_id: { iban: "FR76 3000 6000 0112 3456 7890 189" }, name: "Compte courant" }, "u2", { name: "sans uid" }] }))
-      .toEqual([{ uid: "u1", nom: "Compte courant", iban_fin: "0189" }, { uid: "u2", nom: null, iban_fin: null }]);
+      .toEqual([{ hash: null, uid: "u1", nom: "Compte courant", iban_fin: "0189" }, { hash: null, uid: "u2", nom: null, iban_fin: null }]);
+    expect(lireComptes({ accounts: [{ uid: "u1", identification_hash: "h-immuable" }] })[0].hash).toBe("h-immuable");
   });
   it("opérations : crédits comptabilisés seulement, libellé avec le donneur d'ordre, suite de la pagination", () => {
     const page = lireOperations({
@@ -810,5 +836,9 @@ describe("open banking : règles pures", () => {
     expect(page.suite).toBe("page2");
     expect(page.ignorees).toBe(2);                       // date illisible, montant à trois décimales : jamais devinés
     expect(lireOperations({}).suite).toBeNull();
+    // La référence d'opération (propre à un compte) identifie la ligne d'une lecture à l'autre.
+    const avecRef = lireOperations({ transactions: [{ credit_debit_indicator: "CRDT", status: "BOOK", booking_date: "2026-11-03", transaction_amount: { amount: "10.00" }, entry_reference: "R1" }] }, "hash-compte");
+    expect(avecRef.lignes[0].reference).toBe("hash-compte:R1");
+    expect(lireOperations({ transactions: [{ credit_debit_indicator: "CRDT", status: "BOOK", booking_date: "2026-11-03", transaction_amount: { amount: "10.00" }, entry_reference: "R1" }] }).lignes[0].reference).toBeUndefined();
   });
 });

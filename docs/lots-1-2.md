@@ -422,18 +422,26 @@ sans validation (Collab la garde désactivée par défaut : ici, rien ne s'enreg
 Migration `20261127000020_synchro_bancaire.sql`, vérifications `supabase/tests/99_synchro_bancaire.sql` (28). Section
 « Synchronisation automatique de votre banque » de la page `/rapprochement`.
 
+**Vérifié contre la documentation officielle** (spécification OpenAPI et FAQ d'Enable Banking, lues le 29 novembre 2026) :
+jeton RS256, corps de `/auth` et `/sessions`, forme des opérations, états `BOOK` et `PDNG`. Quatre points corrigés d'après elle :
+la durée du consentement est fixée par la banque (`maximum_consent_validity`, 180 jours pour la plupart ; plus de 90 jours en dur) ;
+une lecture déclenchée par le bailleur transmet ses en-têtes (« PSU »), ce qui évite la limite de lectures en arrière-plan
+(souvent 4 par jour), alors que la lecture de nuit n'en transmet aucun ; l'identifiant d'une opération est sa référence
+(`entry_reference`, jointe à l'identifiant stable du compte) et non plus date + montant + libellé ; un consentement retiré ou
+expiré est reconnu à son code d'erreur, avec un message clair qui ne reprend jamais le texte de la banque.
+
 **Principe** (le même que dans Collab, `enable-banking.ts`) : l'agrégateur agréé Enable Banking lit le compte du bailleur
 après un consentement DSP2 donné sur le site de sa banque. Lecture seule : aucun mouvement n'est possible.
 1. Le bailleur choisit sa banque (liste de l'agrégateur, vérifiée côté serveur) ; un jeton à usage unique, valable une
    demi-heure, relie le retour de la banque à sa demande (`/api/banque/retour`).
 2. Le serveur échange le code contre l'accès aux comptes (seuls l'identifiant du compte et les quatre derniers chiffres de
-   l'IBAN sont gardés) et lit les 90 derniers jours.
+   l'IBAN sont gardés) et lit les 90 derniers jours (au-delà, beaucoup de banques refusent après la première heure).
 3. Chaque nuit (`POST /api/cron/banque`, secret `CRON_SECRET`), et à la demande (« Lire maintenant »), les nouvelles
    entrées d'argent arrivent dans les mêmes relevés que l'import de fichier, avec le même dédoublonnage. Seuls les crédits
    comptabilisés sont lus ; une opération « en attente » est attendue.
 4. Le bailleur rapproche comme d'habitude : rien ne s'enregistre sans son clic. Le même virement lu par deux sources
    (fichier puis banque) est signalé comme doublon probable.
-5. Le consentement dure 90 jours : un rappel apparaît sur le tableau de bord 14 jours avant, et à l'expiration la lecture
+5. Le consentement dure ce que la banque autorise (six mois au plus) : un rappel apparaît sur le tableau de bord 14 jours avant, et à l'expiration la lecture
    s'arrête avec un message clair. Un compte en échec n'empêche pas les autres ; la date de dernière réussite n'avance que
    si tout a réussi (leçon de l'audit de Collab du 5 octobre 2026).
 

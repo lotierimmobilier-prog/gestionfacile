@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { synchroniserConnexion, type Connexion } from "@/lib/banque-synchro";
-import { creerSession, synchroDisponible } from "@/lib/open-banking-api";
+import { adresseIpVisiteur, entetesPsu } from "@/lib/open-banking";
+import { creerSession, listerBanques, synchroDisponible } from "@/lib/open-banking-api";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import { clientService } from "@/lib/supabase/service";
 
@@ -20,8 +21,14 @@ export async function GET(requete: NextRequest) {
     if (error) return vers("/rapprochement?banque=lien#synchro");
     // Première lecture : les 90 derniers jours.
     const service = clientService();
-    const { data: c } = await service.from("connexions_bancaires").select("id, organisation_id, comptes, derniere_synchro").eq("id", id).single();
-    if (c) await synchroniserConnexion(service, c as Connexion);
+    const { data: c } = await service.from("connexions_bancaires").select("id, organisation_id, banque, comptes, derniere_synchro").eq("id", id).single();
+    if (c) {
+      // Le bailleur est présent : la première lecture transmet ses en-têtes (pas de limite de lectures en arrière-plan).
+      const banque = (await listerBanques("FR").catch(() => [])).find((b) => b.nom === c.banque);
+      const h = requete.headers;
+      const psu = entetesPsu(banque?.psuRequis ?? [], { ip: adresseIpVisiteur(h), userAgent: h.get("user-agent") ?? undefined, accept: h.get("accept") ?? undefined, acceptEncoding: h.get("accept-encoding") ?? undefined, acceptLanguage: h.get("accept-language") ?? undefined });
+      await synchroniserConnexion(service, c as Connexion, { psu });
+    }
     return vers("/rapprochement?banque=ok#a-traiter");
   } catch (e) {
     console.error("retour bancaire", (e as Error).message);

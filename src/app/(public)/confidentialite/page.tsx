@@ -20,6 +20,7 @@ export default function Confidentialite() {
           <li>Votre compte : nom, prénom, adresse e-mail, mot de passe (jamais conservé en clair). Pour vous connecter et vous écrire au sujet du service.</li>
           <li>Votre gestion : logements, baux, locataires, loyers, paiements, dépenses, documents produits. Pour vous fournir le service.</li>
           <li>Coordonnées bancaires (IBAN), si vous préparez des prélèvements : elles sont chiffrées.</li>
+          <li>Synchronisation bancaire (facultative, offres payantes) : si vous la choisissez, nous lisons les virements reçus sur votre compte, en lecture seule, par l'intermédiaire d'Enable Banking, prestataire agréé. Nous ne gardons que le nom de la banque, un identifiant de compte et les quatre derniers chiffres de l'IBAN. Vous pouvez retirer votre accord à tout moment depuis la page « Rapprochement » ou sur enablebanking.com/data-sharing-consents.</li>
           <li>Journal des actions : qui a fait quoi et quand, pour la sécurité et la preuve.</li>
         </ul>
         <p>Le traitement repose sur l'exécution du contrat qui nous lie. Nous ne vendons aucune donnée et n'affichons aucune publicité.</p>

@@ -979,8 +979,10 @@ test("erreur de saisie : une location sans paiement se supprime, avec un paiemen
 test("synchronisation bancaire : consentement, lecture des virements, renouvellement, passage de nuit, offre gratuite", async ({ page, request }) => {
   const http = await import("node:http");
   const jour = (moins: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - moins * 86400000));
-  let nouvelle = false;
+  let nouvelle = false, retiree = false;
   const appels: string[] = [];
+  const lectures: { psu: boolean }[] = [];                    // une entrée par lecture d'opérations : l'utilisateur était-il présent ?
+  let echeanceDemandee = "";
   // Banque simulée : même forme de réponses que l'agrégateur, sur deux pages, avec un débit et une opération en attente.
   const banque = http.createServer((req, res) => {
     const url = new URL(req.url!, "http://x");
@@ -992,13 +994,16 @@ test("synchronisation bancaire : consentement, lecture des virements, renouvelle
     let corps = "";
     req.on("data", (d) => (corps += d));
     req.on("end", () => {
-      if (url.pathname === "/aspsps") return json({ aspsps: [{ name: "Banque de Test", country: "FR", psu_types: ["personal", "business"] }] });
-      if (url.pathname === "/auth") return json({ url: `http://127.0.0.1:54399/consentement?state=${JSON.parse(corps).state}` });
-      if (url.pathname === "/sessions") return json({ session_id: "s1", accounts: [{ uid: "acc-1", account_id: { iban: "FR7630006000011234567890189" }, name: "Compte courant" }] });
-      if (url.pathname === "/accounts/acc-1/transactions") {
-        const credit = (date: string, montant: string, nom: string, motif: string, status = "BOOK") => ({ credit_debit_indicator: "CRDT", status, booking_date: date, transaction_amount: { amount: montant, currency: "EUR" }, debtor: { name: nom }, remittance_information: [motif] });
-        if (url.searchParams.get("continuation_key") === "p2") return json({ transactions: [credit(jour(3), "80.00", "", "CHEQUE 1234"), credit(jour(2), "300.00", "PETIT", "EN ATTENTE", "PDNG"), ...(nouvelle ? [credit(jour(1), "45.00", "MARIE", "VIREMENT")] : [])] });
-        return json({ continuation_key: "p2", transactions: [credit(jour(5), "650.00", "DURAND CAMILLE", "LOYER"), { credit_debit_indicator: "DBIT", status: "BOOK", booking_date: jour(4), transaction_amount: { amount: "75.40" } }] });
+      // La banque exige l'adresse et le navigateur de l'utilisateur ; elle accepte six mois de consentement.
+      if (url.pathname === "/aspsps") return json({ aspsps: [{ name: "Banque de Test", country: "FR", psu_types: ["personal", "business"], maximum_consent_validity: 15552000, required_psu_headers: ["Psu-Ip-Address", "Psu-User-Agent"] }] });
+      if (url.pathname === "/auth") { const b = JSON.parse(corps); echeanceDemandee = b.access.valid_until; return json({ url: `http://127.0.0.1:54399/consentement?state=${b.state}` }); }
+      if (url.pathname === "/sessions") return json({ session_id: "s1", accounts: [{ uid: `acc-${appels.length}`, identification_hash: "hash-immuable", account_id: { iban: "FR7630006000011234567890189" }, name: "Compte courant" }] });
+      if (/^\/accounts\/acc-\d+\/transactions$/.test(url.pathname)) {
+        lectures.push({ psu: !!req.headers["psu-ip-address"] && !!req.headers["psu-user-agent"] });
+        if (retiree) { res.writeHead(403, { "content-type": "application/json" }); return res.end(JSON.stringify({ message: "texte de la banque à ne jamais afficher", code: 403, error: "REVOKED_SESSION" })); }
+        const credit = (ref: string, date: string, montant: string, nom: string, motif: string, status = "BOOK") => ({ entry_reference: ref, credit_debit_indicator: "CRDT", status, booking_date: date, transaction_amount: { amount: montant, currency: "EUR" }, debtor: { name: nom }, remittance_information: [motif] });
+        if (url.searchParams.get("continuation_key") === "p2") return json({ transactions: [credit("R-2", jour(3), "80.00", "", "CHEQUE 1234"), credit("R-X", jour(2), "300.00", "PETIT", "EN ATTENTE", "PDNG"), ...(nouvelle ? [credit("R-3", jour(1), "45.00", "MARIE", "VIREMENT")] : [])] });
+        return json({ continuation_key: "p2", transactions: [credit("R-1", jour(5), "650.00", "DURAND CAMILLE", "LOYER"), { credit_debit_indicator: "DBIT", status: "BOOK", booking_date: jour(4), transaction_amount: { amount: "75.40" } }] });
       }
       res.writeHead(404); res.end();
     });
@@ -1019,11 +1024,17 @@ test("synchronisation bancaire : consentement, lecture des virements, renouvelle
     await page.getByRole("button", { name: "Créer la location" }).click();
     await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
 
+    // L'adresse du visiteur, telle que la transmet un serveur frontal : la banque simulée l'exige pour une lecture « en ligne ».
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.7" });
+
     // Consentement : la banque (simulée) renvoie au site, qui lit tout de suite les 90 derniers jours.
     await page.goto("/rapprochement");
     await page.getByLabel("Votre banque").selectOption("Banque de Test");
     await page.getByRole("button", { name: "Connecter ma banque" }).click();
     await expect(page.getByText("Banque connectée.")).toBeVisible();
+    // Consentement demandé pour la durée de la banque (180 jours, moins une journée de marge).
+    expect(Math.round((new Date(echeanceDemandee).getTime() - Date.now()) / 86400000)).toBe(179);
+    expect(lectures.at(-1)).toEqual({ psu: true });                              // le bailleur était présent : ses en-têtes sont transmis
     await expect(page.getByText("IBAN se terminant par 0189")).toBeVisible();
     await expect(page.getByText("Connectée", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "À rapprocher (2)" })).toBeVisible();      // le débit et l'opération en attente sont écartés
@@ -1036,13 +1047,33 @@ test("synchronisation bancaire : consentement, lecture des virements, renouvelle
     nouvelle = true;
     await page.getByRole("button", { name: "Lire maintenant" }).click();
     await expect(page.getByText("1 nouvelle entrée d'argent à rapprocher.")).toBeVisible();
+    expect(lectures.at(-1)).toEqual({ psu: true });
     await page.getByRole("button", { name: "Lire maintenant" }).click();
     await expect(page.getByText("Aucune nouvelle entrée d'argent depuis la dernière lecture.")).toBeVisible();
+
+    // L'utilisateur retire son accord auprès de sa banque : message clair (sans le texte de la banque), connexion expirée.
+    retiree = true;
+    await page.getByRole("button", { name: "Lire maintenant" }).click();
+    await expect(page.getByText("L'autorisation a expiré ou a été retirée : reconnectez votre banque.").first()).toBeVisible();
+    await expect(page.getByText("texte de la banque à ne jamais afficher")).toHaveCount(0);
+    await expect(page.getByText("Autorisation expirée : les opérations ne sont plus lues")).toBeVisible();
+    await page.goto("/tableau-de-bord");
+    await expect(page.getByText("L'autorisation de Banque de Test a expiré")).toBeVisible();
+
+    // Renouvellement : le nouveau consentement remplace l'ancien, et les mêmes opérations ne reviennent pas (référence de la banque).
+    retiree = false;
+    await page.goto("/rapprochement");
+    await page.getByLabel("Votre banque").selectOption("Banque de Test");
+    await page.getByRole("button", { name: "Renouveler l'autorisation" }).click();
+    await expect(page.getByText("Banque connectée.")).toBeVisible();
+    await expect(page.getByText("IBAN se terminant par 0189")).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "À rapprocher (2)" })).toBeVisible();
 
     // Un lien de retour inventé ne mène à rien ; le passage de nuit exige son secret et ne relit rien de plus.
     await page.goto("/api/banque/retour?state=inventé-inventé-inventé-inventé&code=x");
     await expect(page.getByText("La connexion n'a pas pu aboutir")).toBeVisible();
     expect((await request.post("/api/cron/banque")).status()).toBe(401);
+    const lecturesAvantNuit = lectures.length;
     const nuit = async () => (await request.post("/api/cron/banque", { headers: { authorization: "Bearer secret-local-de-developpement" } })).json();
     await nuit();                                                              // vide ce que des comptes d'essai d'autres parcours auraient en attente
     const bilanNuit = await nuit();
@@ -1053,6 +1084,7 @@ test("synchronisation bancaire : consentement, lecture des virements, renouvelle
     await page.getByRole("button", { name: /^Déconnecter/ }).click();
     await expect(page.getByText("IBAN se terminant par 0189")).toHaveCount(0);
     expect((await nuit()).connexions).toBe(bilanNuit.connexions - 1);          // la connexion déconnectée n'est plus lue
+    expect(lectures.slice(lecturesAvantNuit).every((l) => !l.psu)).toBe(true); // la lecture de nuit ne transmet jamais d'en-têtes d'utilisateur
 
     // Offre gratuite : aucune connexion, et l'agrégateur n'est même pas interrogé.
     await page.context().clearCookies();

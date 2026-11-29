@@ -2,7 +2,7 @@
 // Trois formats : CSV (le plus courant), OFX et CAMT.053 (XML bancaire européen). Aucune connexion à la banque.
 // Seuls les crédits (argent reçu) nous intéressent : un loyer est une entrée d'argent.
 
-export type LigneReleve = { date: string; libelle: string; montantCents: number };
+export type LigneReleve = { date: string; libelle: string; montantCents: number; /** Référence stable donnée par la banque (open banking) : elle identifie l'opération d'une lecture à l'autre. */ reference?: string };
 export type FormatReleve = "csv" | "ofx" | "camt" | "qif";
 export type ResultatLecture = { lignes: LigneReleve[]; format: FormatReleve; ignorees: number };
 export class ErreurReleve extends Error {}

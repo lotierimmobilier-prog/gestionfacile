@@ -5,7 +5,10 @@ import { createSign } from "node:crypto";
 import type { LigneReleve } from "./releve";
 import { lireMontant } from "./releve";
 
-export const CONSENTEMENT_JOURS = 90;           // durée du consentement DSP2, à renouveler ensuite
+// Durée du consentement : fixée par la banque (« maximum_consent_validity », 180 jours pour la plupart).
+// Source : documentation d'Enable Banking, FAQ « How long is session validity? ».
+export const CONSENTEMENT_MAX_JOURS = 180;
+export const CONSENTEMENT_DEFAUT_JOURS = 90;    // si la banque n'indique rien
 export const RAPPEL_JOURS = 14;                 // on prévient le bailleur quand il reste moins de 14 jours
 export const PREMIERE_SYNCHRO_JOURS = 90;       // ce que l'on remonte au premier passage
 export const CHEVAUCHEMENT_JOURS = 3;           // on relit les derniers jours : le dédoublonnage évite les doublons
@@ -24,7 +27,12 @@ export function construireJwt(appId: string, clePriveePem: string, maintenantS =
 export const normaliserPem = (brut: string) => brut.trim().replace(/\\n/g, "\n");
 
 const jour = 86_400_000;
-export const echeanceConsentement = (maintenant: Date) => new Date(maintenant.getTime() + CONSENTEMENT_JOURS * jour);
+/** Échéance demandée : ce que la banque autorise, sans dépasser 180 jours ; 90 jours si elle ne le dit pas. */
+export function echeanceConsentement(maintenant: Date, maxSecondes?: number | null): Date {
+  const jours = maxSecondes && maxSecondes > 0 ? Math.min(CONSENTEMENT_MAX_JOURS, Math.floor(maxSecondes / 86_400)) : CONSENTEMENT_DEFAUT_JOURS;
+  // Une journée de marge : la banque refuse parfois une échéance qui touche exactement son maximum.
+  return new Date(maintenant.getTime() + Math.max(1, jours - 1) * jour);
+}
 export const joursRestants = (jusquAu: string | Date, maintenant: Date) => Math.ceil((new Date(jusquAu).getTime() - maintenant.getTime()) / jour);
 
 /** Date de départ de la lecture : un peu avant la dernière réussite, ou 90 jours en arrière au premier passage. */
@@ -37,27 +45,30 @@ export function dateDepartSynchro(derniere: string | Date | null, maintenant: Da
 export const typeUtilisateur = (psuTypes: string[] | undefined, agence: boolean): "business" | "personal" =>
   agence && psuTypes?.includes("business") ? "business" : "personal";
 
-export type Banque = { nom: string; pays: string; logo: string | null; psuTypes: string[] };
+export type Banque = { nom: string; pays: string; logo: string | null; psuTypes: string[]; consentementMaxS: number | null; psuRequis: string[] };
 export function lireBanques(json: unknown): Banque[] {
   const liste = (json as { aspsps?: unknown[] } | null)?.aspsps;
   if (!Array.isArray(liste)) return [];
   return liste.flatMap((a) => {
     const o = a as Record<string, unknown>;
-    return typeof o.name === "string" && o.name ? [{ nom: o.name, pays: String(o.country ?? "FR"), logo: typeof o.logo === "string" ? o.logo : null, psuTypes: Array.isArray(o.psu_types) ? (o.psu_types as string[]) : [] }] : [];
+    return typeof o.name === "string" && o.name ? [{ nom: o.name, pays: String(o.country ?? "FR"), logo: typeof o.logo === "string" ? o.logo : null, psuTypes: Array.isArray(o.psu_types) ? (o.psu_types as string[]) : [],
+      consentementMaxS: typeof o.maximum_consent_validity === "number" ? o.maximum_consent_validity : null,
+      psuRequis: Array.isArray(o.required_psu_headers) ? (o.required_psu_headers as unknown[]).map(String) : [] }] : [];
   }).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 }
 
-export type CompteBanque = { uid: string; nom: string | null; iban_fin: string | null };
+export type CompteBanque = { uid: string; nom: string | null; iban_fin: string | null; /** Identifiant du compte qui ne change pas d'un consentement à l'autre (identification_hash). */ hash?: string | null };
 export function lireComptes(json: unknown): CompteBanque[] {
   const brut = (json as { accounts?: unknown[] } | null)?.accounts;
   if (!Array.isArray(brut)) return [];
   const out: CompteBanque[] = [];
   for (const a of brut) {
-    if (typeof a === "string") { out.push({ uid: a, nom: null, iban_fin: null }); continue; }
+    if (typeof a === "string") { out.push({ uid: a, nom: null, iban_fin: null, hash: null }); continue; }
     const o = (a ?? {}) as Record<string, unknown>;
     const uid = String(o.uid ?? o.account_uid ?? "");
     const iban = String((o.account_id as Record<string, unknown> | undefined)?.iban ?? o.iban ?? "").replace(/\s/g, "");
-    if (uid) out.push({ uid, nom: typeof o.name === "string" ? o.name.slice(0, 120) : typeof o.product === "string" ? o.product.slice(0, 120) : null, iban_fin: iban.length >= 4 ? iban.slice(-4) : null });
+    const hash = typeof o.identification_hash === "string" ? o.identification_hash : null;
+    if (uid) out.push({ hash, uid, nom: typeof o.name === "string" ? o.name.slice(0, 120) : typeof o.product === "string" ? o.product.slice(0, 120) : null, iban_fin: iban.length >= 4 ? iban.slice(-4) : null });
   }
   return out;
 }
@@ -69,7 +80,7 @@ export type PageOperations = { lignes: LigneReleve[]; suite: string | null; igno
  * Une opération encore en attente (« PDNG ») peut changer ou disparaître : on l'attend. Le libellé reprend le nom du
  * donneur d'ordre et la communication, pour reconnaître le locataire.
  */
-export function lireOperations(json: unknown): PageOperations {
+export function lireOperations(json: unknown, cleCompte?: string | null): PageOperations {
   const d = (json ?? {}) as { transactions?: unknown[]; continuation_key?: unknown };
   const lignes: LigneReleve[] = []; let ignorees = 0;
   for (const t of Array.isArray(d.transactions) ? d.transactions : []) {
@@ -81,7 +92,9 @@ export function lireOperations(json: unknown): PageOperations {
     if (cents === null || cents <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { ignorees++; continue; }
     const rem = Array.isArray(o.remittance_information) ? (o.remittance_information as unknown[]).map(String).join(" ") : "";
     const debiteur = String((o.debtor as Record<string, unknown> | undefined)?.name ?? "");
-    lignes.push({ date, libelle: `${debiteur} ${rem}`.replace(/\s+/g, " ").trim().slice(0, 400) || "Virement reçu", montantCents: cents });
+    // La référence d'opération identifie la ligne d'une lecture à l'autre (elle n'est unique que par compte : on y joint le compte).
+    const ref = typeof o.entry_reference === "string" && o.entry_reference && cleCompte ? `${cleCompte}:${o.entry_reference}` : undefined;
+    lignes.push({ date, libelle: `${debiteur} ${rem}`.replace(/\s+/g, " ").trim().slice(0, 400) || "Virement reçu", montantCents: cents, ...(ref ? { reference: ref } : {}) });
   }
   return { lignes, suite: typeof d.continuation_key === "string" && d.continuation_key ? d.continuation_key : null, ignorees };
 }
@@ -95,4 +108,37 @@ export function etatConnexion(c: EtatConnexion, maintenant: Date): { ton: "ok" |
   const j = joursRestants(c.valide_jusqu_au, maintenant);
   if (j <= RAPPEL_JOURS) return { ton: "alerte", libelle: `Autorisation à renouveler dans ${j} jour${j > 1 ? "s" : ""}`, renouveler: true };
   return { ton: c.derniere_erreur ? "alerte" : "ok", libelle: c.derniere_erreur ? "Dernière lecture en échec" : "Connectée", renouveler: false };
+}
+
+// --- En-têtes de l'utilisateur présent (PSU) ---------------------------------------------------------
+// Règle de l'agrégateur (FAQ « What are the PSU headers… ») : une lecture déclenchée par l'utilisateur transmet SES
+// en-têtes, ce qui lève la limite de lectures « en arrière-plan » (souvent 4 par jour) ; une lecture programmée n'en
+// transmet aucun. Si la banque en exige, il faut les fournir tous ou aucun (sinon l'erreur PSU_HEADER_NOT_PROVIDED).
+const ENTETES_PSU: [nom: string, cle: string][] = [
+  ["Psu-Ip-Address", "ip"], ["Psu-User-Agent", "userAgent"], ["Psu-Referer", "referer"], ["Psu-Accept", "accept"],
+  ["Psu-Accept-Charset", "acceptCharset"], ["Psu-Accept-Encoding", "acceptEncoding"], ["Psu-Accept-language", "acceptLanguage"],
+];
+export type ValeursPsu = Partial<Record<"ip" | "userAgent" | "referer" | "accept" | "acceptCharset" | "acceptEncoding" | "acceptLanguage", string>>;
+
+/** Les en-têtes à transmettre, ou null (lecture « en arrière-plan ») si l'on ne peut pas fournir tout ce que la banque exige. */
+export function entetesPsu(requis: string[], valeurs: ValeursPsu): Record<string, string> | null {
+  const fournis: Record<string, string> = {};
+  for (const [nom, cle] of ENTETES_PSU) { const v = valeurs[cle as keyof ValeursPsu]?.trim(); if (v) fournis[nom] = v.slice(0, 500); }
+  if (Object.keys(fournis).length === 0) return null;
+  const connus = new Set(Object.keys(fournis).map((n) => n.toLowerCase()));
+  return requis.every((r) => connus.has(r.toLowerCase())) ? fournis : null;
+}
+
+/** L'adresse IP du visiteur, telle que la voit le serveur frontal (premier maillon de X-Forwarded-For). */
+export const adresseIpVisiteur = (h: { get(n: string): string | null }) => (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim() || undefined;
+
+// --- Erreurs de l'agrégateur ----------------------------------------------------------------------------
+const AUTORISATION_PERDUE = new Set(["EXPIRED_SESSION", "CLOSED_SESSION", "REVOKED_SESSION", "SESSION_DOES_NOT_EXIST", "ACCESS_DENIED", "UNAUTHORIZED_ACCESS"]);
+export type ErreurLue = { message: string; autorisationPerdue: boolean };
+/** Dit en clair ce qui s'est passé, sans jamais reprendre ce que la banque a écrit. */
+export function lireErreurAgregateur(status: number, code: string | null): ErreurLue {
+  if (code && AUTORISATION_PERDUE.has(code)) return { message: "L'autorisation a expiré ou a été retirée : reconnectez votre banque.", autorisationPerdue: true };
+  if (status === 429 || code === "ASPSP_RATE_LIMIT_EXCEEDED") return { message: "Votre banque limite le nombre de lectures automatiques par jour : nouvelle tentative plus tard.", autorisationPerdue: false };
+  if (code === "WRONG_TRANSACTIONS_PERIOD" || code === "DATE_FROM_IN_FUTURE") return { message: "Votre banque refuse cette période de lecture. Reconnectez-la pour repartir d'une autorisation récente.", autorisationPerdue: false };
+  return { message: `Votre banque n'a pas pu être lue (erreur ${status}${code ? `, ${code}` : ""}). Nouvelle tentative plus tard.`, autorisationPerdue: false };
 }

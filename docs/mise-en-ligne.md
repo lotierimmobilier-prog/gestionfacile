@@ -63,10 +63,14 @@ Tant que les deux variables ci-dessous ne sont pas réglées, la fonction n'est 
 1. Contrat avec l'agrégateur : Enable Banking facture au volume (nombre de comptes lus par mois, avec un minimum
    mensuel). Le mode gratuit ne permet de relier que les comptes du titulaire de l'application. Contact :
    info@enablebanking.com. LOTIER a déjà un contrat pour Collab.
-2. Créer une application Enable Banking pour Quittancio, y déclarer l'adresse de retour
-   `https://quittancio.fr/api/banque/retour`, et télécharger sa clé privée.
+2. Créer une application Enable Banking pour Quittancio (panneau de contrôle) et y renseigner :
+   - l'adresse de retour `https://quittancio.fr/api/banque/retour` ;
+   - les liens vers les conditions (`/conditions`) et la politique de confidentialité (`/confidentialite`), et l'adresse e-mail de
+     protection des données : l'agrégateur les exige en production, car le client les voit au moment de son consentement ;
+   - puis télécharger la clé privée de l'application.
 3. Régler `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_CLE_PRIVEE` (clé PEM, jamais dans le dépôt).
-4. Programmer un second appel quotidien : `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/banque`.
+4. Programmer un second appel quotidien (une seule lecture par nuit : les banques limitent souvent à 4 les lectures sans
+   l'utilisateur présent) : `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/banque`.
 5. Essayer d'abord avec le mode « sandbox » de l'agrégateur, puis avec un vrai compte.
 
 ## 5. Recette avant ouverture

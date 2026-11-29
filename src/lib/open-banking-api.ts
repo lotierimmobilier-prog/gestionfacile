@@ -1,11 +1,16 @@
 import "server-only";
-import { construireJwt, lireBanques, lireComptes, lireOperations, normaliserPem, type Banque, type CompteBanque } from "./open-banking";
+import { construireJwt, lireErreurAgregateur, lireBanques, lireComptes, lireOperations, normaliserPem, type Banque, type CompteBanque } from "./open-banking";
 import type { LigneReleve } from "./releve";
 
 // Appels à l'API d'Enable Banking (agrégateur agréé, comme dans Collab). Sans identifiants sur le serveur, la
 // synchronisation n'est pas proposée et aucun appel n'est jamais fait : c'est ce qui garantit qu'elle ne coûte rien
 // tant que le contrat de l'agrégateur n'est pas signé.
 const API_PRODUCTION = "https://api.enablebanking.com";
+
+/** Une réponse en erreur de l'agrégateur : on ne garde que le statut et le code (jamais le texte, qui peut citer la banque). */
+export class ErreurAgregateur extends Error {
+  constructor(readonly status: number, readonly code: string | null) { super(`L'agrégateur bancaire a répondu ${status}${code ? ` (${code})` : ""}.`); }
+}
 
 export function configuration() {
   const appId = process.env.ENABLE_BANKING_APP_ID?.trim(), cle = process.env.ENABLE_BANKING_CLE_PRIVEE;
@@ -15,6 +20,7 @@ export function configuration() {
   return { appId, cle: normaliserPem(cle), base };
 }
 export const synchroDisponible = () => configuration() !== null;
+export { lireErreurAgregateur };
 
 async function appel(chemin: string, init: RequestInit & { revalider?: number } = {}) {
   const c = configuration();
@@ -25,7 +31,10 @@ async function appel(chemin: string, init: RequestInit & { revalider?: number } 
     ...(revalider ? { next: { revalidate: revalider } } : { cache: "no-store" as const }),
   });
   // Rien de ce que dit la banque (libellés, montants, IBAN) n'entre dans un message d'erreur ni dans un journal.
-  if (!r.ok) throw new Error(`L'agrégateur bancaire a répondu ${r.status}.`);
+  if (!r.ok) {
+    const corps = (await r.json().catch(() => null)) as { error?: unknown } | null;
+    throw new ErreurAgregateur(r.status, typeof corps?.error === "string" ? corps.error : null);
+  }
   return r.json() as Promise<unknown>;
 }
 
@@ -53,12 +62,12 @@ export async function creerSession(code: string): Promise<CompteBanque[]> {
 }
 
 /** Les entrées d'argent d'un compte depuis une date (incluse), page après page (plafonné à dix pages). */
-export async function lireEntrees(uid: string, depuis: string, maxPages = 10): Promise<{ lignes: LigneReleve[]; ignorees: number }> {
+export async function lireEntrees(compte: CompteBanque, depuis: string, o: { psu?: Record<string, string> | null; maxPages?: number } = {}): Promise<{ lignes: LigneReleve[]; ignorees: number }> {
   const lignes: LigneReleve[] = []; let ignorees = 0, suite: string | null = null;
-  for (let page = 0; page < maxPages; page++) {
+  for (let page = 0; page < (o.maxPages ?? 10); page++) {
     const qs = new URLSearchParams({ date_from: depuis });
     if (suite) qs.set("continuation_key", suite);
-    const p = lireOperations(await appel(`/accounts/${encodeURIComponent(uid)}/transactions?${qs}`));
+    const p = lireOperations(await appel(`/accounts/${encodeURIComponent(compte.uid)}/transactions?${qs}`, { headers: o.psu ?? {} }), compte.hash);
     lignes.push(...p.lignes); ignorees += p.ignorees; suite = p.suite;
     if (!suite) break;
   }
