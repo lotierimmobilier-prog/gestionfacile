@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TOUS_LES_ARTICLES } from "../../contenu/blog";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { GUIDES } from "../../contenu/guides";
+import { illustrationDe, PHOTOS } from "../../contenu/illustrations";
 
 // Le contenu éditorial suit une règle : pas de publication sans source officielle datée, un résumé court en tête, des slugs uniques.
 describe("contenu éditorial", () => {
@@ -32,5 +35,21 @@ describe("contenu éditorial", () => {
   });
   it("un article a un statut connu", () => {
     expect(TOUS_LES_ARTICLES.every((a) => a.statut === "brouillon" || a.statut === "publie")).toBe(true);
+  });
+
+  it("illustre chaque guide et chaque article d'une photo libre, avec un texte alternatif, son auteur et sa licence", () => {
+    for (const x of tous) {
+      const i = illustrationDe(x.slug, x.titre);
+      expect(i, x.slug).not.toBeNull();
+      expect(i!.alt.length, x.slug).toBeGreaterThan(30);
+      expect(i!.alt.length, x.slug).toBeLessThanOrEqual(220);
+      expect(i!.auteur && i!.licence && i!.urlSource.startsWith("https://commons.wikimedia.org/wiki/File:"), x.slug).toBeTruthy();
+    }
+  });
+  it("n'utilise que des licences libres et des fichiers présents", () => {
+    for (const p of Object.values(PHOTOS)) {
+      expect(p.licence, p.id).toMatch(/^(CC0|CC BY(-SA)? \d\.\d)$/);
+      expect(existsSync(join(process.cwd(), "public", p.fichier)), p.id).toBe(true);
+    }
   });
 });

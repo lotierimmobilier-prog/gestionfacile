@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd, donneesArticle, donneesFaqArticle, donneesFil } from "@/components/donnees-structurees";
+import { Photo } from "@/components/illustration";
 import { LienBouton } from "@/components/ui";
 import { ARTICLES, articleParSlug, articlesLies, dureeLecture } from "@/contenu/blog";
+import { illustrationDe } from "@/contenu/illustrations";
 import { dateLongue } from "@/lib/dates";
 import { lotsGratuits } from "@/lib/offre-gratuite";
 
@@ -16,7 +18,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!a) return {};
   return {
     title: a.titre, description: a.description, keywords: a.motsCles, alternates: { canonical: `/blog/${a.slug}` },
-    openGraph: { type: "article", title: a.titre, description: a.description, url: `/blog/${a.slug}`, publishedTime: a.publieLe, modifiedTime: a.misAJourLe, section: a.categorie, tags: a.motsCles },
+    openGraph: { type: "article", title: a.titre, description: a.description, url: `/blog/${a.slug}`, publishedTime: a.publieLe, modifiedTime: a.misAJourLe, section: a.categorie, tags: a.motsCles,
+      ...(illustrationDe(a.slug, a.titre) ? { images: [{ url: illustrationDe(a.slug, a.titre)!.fichier, alt: illustrationDe(a.slug, a.titre)!.alt }] } : {}) },
   };
 }
 
@@ -25,14 +28,16 @@ export default async function PageArticle({ params }: { params: Promise<{ slug: 
   if (!a) notFound();
   const lots = await lotsGratuits();
   const lies = articlesLies(a);
+  const photo = illustrationDe(a.slug, a.titre);
   return (
     <article className="max-w-3xl">
-      <JsonLd donnees={donneesArticle(a)} />
+      <JsonLd donnees={donneesArticle(a, photo?.fichier)} />
       <JsonLd donnees={donneesFaqArticle(a)} />
       <JsonLd donnees={donneesFil([{ nom: "Accueil", chemin: "/" }, { nom: "Blog", chemin: "/blog" }, { nom: a.titre, chemin: `/blog/${a.slug}` }])} />
       <nav aria-label="Fil d'Ariane" className="text-[15px] font-semibold text-email"><Link href="/blog" className="underline-offset-4 hover:underline">Blog</Link> <span className="text-zinc">/ {a.categorie}</span></nav>
       <h1 className="mt-4 text-[32px] sm:text-[44px]">{a.titre}</h1>
       <p className="mt-2 text-sm text-zinc">Publié le <time dateTime={a.publieLe}>{dateLongue(a.publieLe)}</time> · mis à jour le <time dateTime={a.misAJourLe}>{dateLongue(a.misAJourLe)}</time> · {dureeLecture(a)} min de lecture</p>
+      {photo && <Photo i={photo} />}
       <p className="mt-6 rounded-(--radius-carte) bg-lave p-6 text-xl font-medium leading-normal">{a.resume}</p>
 
       <nav aria-label="Sommaire" className="mt-8 text-[15px]">

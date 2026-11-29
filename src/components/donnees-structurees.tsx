@@ -27,10 +27,10 @@ export const donneesFaq = (lots: number) => ({
   mainEntity: faq(lots).map((q) => ({ "@type": "Question", name: q.question, acceptedAnswer: { "@type": "Answer", text: q.reponse } })),
 });
 
-export const donneesGuide = (g: Guide) => ({
+export const donneesGuide = (g: Guide, image?: string) => ({
   "@context": "https://schema.org", "@type": "Article", headline: g.titre, description: g.description, inLanguage: "fr-FR",
   datePublished: g.publieLe, dateModified: g.misAJourLe, mainEntityOfPage: `${URL_SITE}/guides/${g.slug}`,
-  author: editeur, publisher: editeur, citation: g.sources.map((s) => s.url),
+  author: editeur, publisher: editeur, citation: g.sources.map((s) => s.url), ...(image ? { image: `${URL_SITE}${image}` } : {}),
 });
 
 export const donneesFil = (etapes: { nom: string; chemin: string }[]) => ({
@@ -39,10 +39,10 @@ export const donneesFil = (etapes: { nom: string; chemin: string }[]) => ({
 });
 
 /** Article de blog : Article schema (mots-clés, sources citées) ; la foire aux questions est déclarée à part (FAQPage). */
-export const donneesArticle = (a: Article) => ({
+export const donneesArticle = (a: Article, image?: string) => ({
   "@context": "https://schema.org", "@type": "Article", headline: a.titre, description: a.description, inLanguage: "fr-FR", keywords: a.motsCles.join(", "),
   articleSection: a.categorie, datePublished: a.publieLe, dateModified: a.misAJourLe, mainEntityOfPage: `${URL_SITE}/blog/${a.slug}`,
-  author: editeur, publisher: editeur, citation: a.sources.map((s) => s.url),
+  author: editeur, publisher: editeur, citation: a.sources.map((s) => s.url), ...(image ? { image: `${URL_SITE}${image}` } : {}),
 });
 export const donneesFaqArticle = (a: Article) => ({
   "@context": "https://schema.org", "@type": "FAQPage",
