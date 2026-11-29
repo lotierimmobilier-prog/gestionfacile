@@ -25,6 +25,8 @@ export type EtatCompte = {
   releves?: number;
   /** Baux arrivés à leur date de révision annuelle. */
   revisions?: number;
+  /** Demandes de réparation faites par des locataires, à accepter ou refuser. */
+  demandesLocataires?: number;
   /** Tâches saisies par le bailleur, en retard ou proches (déjà triées par échéance). */
   rappels?: { id: string; titre: string; jours: number }[];
   retards?: { bailId: string; locataire: string; logement: string; resteCents: number; echeances: number }[];
@@ -79,6 +81,11 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
       titre: etat.revisions > 1 ? `${etat.revisions} loyers à réviser` : "Un loyer à réviser",
       detail: "La date anniversaire est passée : le calcul avec l'indice de référence des loyers est prêt.",
       action: "Voir les révisions", href: "/revisions" });
+  }
+  if (etat.demandesLocataires) {
+    taches.push({ code: "demandes_locataires", ton: "alerte", etiquette: "Locataire",
+      titre: etat.demandesLocataires > 1 ? `${etat.demandesLocataires} demandes de réparation de vos locataires` : "Une demande de réparation de votre locataire",
+      detail: "Acceptez-la pour la planifier dans vos travaux, ou refusez-la : le locataire voit la suite donnée.", action: "Voir les demandes", href: "/travaux?etat=demande" });
   }
   for (const r of (etat.rappels ?? []).slice(0, 5)) {
     taches.push({ code: `rappel_${r.id}`, ton: r.jours < 0 ? "bloquant" : r.jours <= 2 ? "alerte" : "info", etiquette: r.jours < 0 ? "En retard" : undefined,

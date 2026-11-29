@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
-import { Carte, Partie } from "@/components/ui";
+import { Formulaire } from "@/components/formulaires";
+import { Champ, Carte, Etat, Partie, classeSaisie } from "@/components/ui";
+import { signalerProbleme } from "@/lib/actions-espace";
 import { euros } from "@/lib/argent";
 import { dechiffrer } from "@/lib/chiffrement";
 import { formaterIban } from "@/lib/courriel";
@@ -30,6 +32,8 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
   const { data } = await supabase.rpc("espace_locataire", { p_jeton: jeton });
   const e = data as Espace | null;
   if (!e) notFound();
+  const { data: demandesLues } = await supabase.rpc("demandes_locataire", { p_jeton: jeton });
+  const demandes = (demandesLues ?? []) as { titre: string; cree_le: string; etat: "envoyee" | "acceptee" | "en_cours" | "terminee" | "refusee" }[];
   const couleur = e.bailleur.couleur && couleurAcceptable(e.bailleur.couleur) ? declinaisons(e.bailleur.couleur) : null;
   const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce } as CSSProperties) : undefined;
   const loyers = e.echeances.filter((x) => x.nature !== "remboursement");
@@ -99,6 +103,26 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
               </li>
             ))}
           </ul>
+        </Partie>
+        <Partie titre="Un problème dans le logement ?" id="probleme">
+          <Formulaire action={signalerProbleme} envoyer="Envoyer à mon bailleur" className="max-w-xl">
+            <input type="hidden" name="jeton" value={jeton} />
+            <p className="text-[15px] text-zinc">Une fuite, une panne, quelque chose qui ne marche plus : décrivez-le, votre bailleur est prévenu. En cas d'urgence (fuite importante, odeur de gaz), appelez-le directement.</p>
+            <Champ libelle="Quel est le problème ?"><input name="titre" required minLength={3} maxLength={120} placeholder="Fuite sous l'évier de la cuisine" className={classeSaisie} /></Champ>
+            <Champ libelle="Détails (facultatif)"><textarea name="description" rows={3} maxLength={1000} placeholder="Depuis quand, où, ce que vous avez constaté…" className={`${classeSaisie} py-3`} /></Champ>
+          </Formulaire>
+          {demandes.length > 0 && (
+            <ul className="mt-6 divide-y divide-filet border-t border-filet pt-2 text-[15px]">
+              {demandes.map((d, i) => (
+                <li key={`${d.cree_le}-${i}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                  <span><span className="font-semibold">{d.titre}</span> <span className="text-zinc">, envoyée le {dateLongue(d.cree_le)}</span></span>
+                  <Etat ton={d.etat === "terminee" ? "ok" : d.etat === "refusee" ? "neutre" : d.etat === "envoyee" ? "alerte" : "marque"}>
+                    {{ envoyee: "Envoyée", acceptee: "Prise en compte", en_cours: "En cours", terminee: "Terminée", refusee: "Non retenue" }[d.etat]}
+                  </Etat>
+                </li>
+              ))}
+            </ul>
+          )}
         </Partie>
         <p className="px-1 text-sm text-zinc">Cet espace vous est personnel : ne transmettez pas son adresse. Géré avec {NOM_PRODUIT}.</p>
       </main>

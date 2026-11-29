@@ -18,7 +18,7 @@ export default async function Travaux({ searchParams }: { searchParams: Promise<
   const filtre = STATUTS_TRAVAUX.some((s) => s.code === demande) ? demande : undefined;
   const supabase = await supabaseServeur();
   const [{ data: i }, { data: l }, { data: k }] = await Promise.all([
-    supabase.from("interventions").select("id, lot_id, bail_id, contact_id, titre, description, nature, statut, date_prevue, date_realisee, cout_cents, created_at").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }),
+    supabase.from("interventions").select("id, lot_id, bail_id, contact_id, titre, description, nature, statut, date_prevue, date_realisee, cout_cents, created_at, origine").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }),
     supabase.from("lots").select("id, designation, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
     supabase.from("contacts").select("id, nom, categorie").eq("organisation_id", c.organisation.id).order("nom"),
   ]);
@@ -84,10 +84,15 @@ export default async function Travaux({ searchParams }: { searchParams: Promise<
                       {x.cout_cents !== null ? `, ${euros(x.cout_cents)}` : ""}
                     </p>
                   </div>
-                  <Etat ton={TON_STATUT[x.statut] ?? "neutre"}>{libelleStatut(x.statut)}</Etat>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {x.origine === "locataire" && <Etat ton="neutre">Signalée par le locataire</Etat>}
+                    <Etat ton={TON_STATUT[x.statut] ?? "neutre"}>{libelleStatut(x.statut)}</Etat>
+                  </span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href={`/travaux/${x.id}`} className="inline-flex min-h-11 items-center rounded-full bg-email-pale px-4 text-[15px] font-semibold text-email hover:bg-email hover:text-white">Ouvrir la fiche<span className="sr-only"> : {x.titre}</span></Link>
+                  {gerer && x.statut === "demande" && <EtatBouton id={x.id} statut="a_faire" libelle="Accepter la demande" nom={x.titre} />}
+                  {gerer && x.statut === "demande" && <EtatBouton id={x.id} statut="annule" libelle="Refuser" nom={x.titre} />}
                   {gerer && x.statut === "a_faire" && <EtatBouton id={x.id} statut="en_cours" libelle="Démarrer" nom={x.titre} />}
                   {gerer && (x.statut === "a_faire" || x.statut === "en_cours") && <EtatBouton id={x.id} statut="termine" libelle="Marquer terminée" nom={x.titre} />}
                 </div>

@@ -12,18 +12,18 @@ export const NATURES_TRAVAUX = [
 export const libelleNature = (code: string) => NATURES_TRAVAUX.find((n) => n.code === code)?.libelle ?? code;
 
 export const STATUTS_TRAVAUX = [
-  { code: "a_faire", libelle: "À faire" }, { code: "en_cours", libelle: "En cours" }, { code: "termine", libelle: "Terminée" }, { code: "annule", libelle: "Annulée" },
+  { code: "demande", libelle: "Demande du locataire" }, { code: "a_faire", libelle: "À faire" }, { code: "en_cours", libelle: "En cours" }, { code: "termine", libelle: "Terminée" }, { code: "annule", libelle: "Annulée" },
 ] as const;
 export const libelleStatut = (code: string) => STATUTS_TRAVAUX.find((s) => s.code === code)?.libelle ?? code;
 
 export type Contact = { id: string; nom: string; categorie: string; societe: string | null; telephone: string | null; email: string | null; adresse: string | null; notes: string | null };
 export type Intervention = {
   id: string; lot_id: string; bail_id: string | null; contact_id: string | null; titre: string; description: string | null; nature: string; statut: string;
-  date_prevue: string | null; date_realisee: string | null; cout_cents: number | null; created_at: string;
+  date_prevue: string | null; date_realisee: string | null; cout_cents: number | null; created_at: string; origine?: string;
 };
 
 /** Numéro de téléphone pour un lien « appeler » : chiffres et + seulement. */
 export const lienTelephone = (t: string) => `tel:${t.replace(/[^\d+]/g, "")}`;
 
 /** Couleur de la pastille d'état d'une intervention. */
-export const TON_STATUT: Record<string, "neutre" | "ok" | "alerte" | "bloquant" | "marque"> = { a_faire: "alerte", en_cours: "marque", termine: "ok", annule: "neutre" };
+export const TON_STATUT: Record<string, "neutre" | "ok" | "alerte" | "bloquant" | "marque"> = { demande: "bloquant", a_faire: "alerte", en_cours: "marque", termine: "ok", annule: "neutre" };

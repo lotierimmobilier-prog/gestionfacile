@@ -596,3 +596,10 @@ charges ÷ prix) et nette (moins les dépenses à la charge du propriétaire), e
 
 Migration `20261127000033_rappels.sql`, vérifications `supabase/tests/99_rappels.sql` (14). Page `/taches` (menu « Tâches ») : une tâche, une échéance, un logement facultatif, une répétition (mensuelle,
 trimestrielle, annuelle : en cochant, la suivante est créée par la base à la date suivante). Les tâches en retard ou à moins de sept jours apparaissent sur le tableau de bord (cinq au plus).
+
+## Demandes de réparation du locataire
+
+Migration `20261127000034_demandes_locataire.sql`, vérifications `supabase/tests/99_demandes_locataire.sql` (18). Depuis son espace (lien personnel, sans compte), le locataire décrit un problème :
+cela crée une intervention « demande » (origine locataire) rattachée à sa location. Le bailleur la voit dans Travaux et sur le tableau de bord, l'accepte (« à faire ») ou la refuse ; le locataire suit
+l'état en mots simples (envoyée, prise en compte, en cours, terminée, non retenue), sans voir coût ni prestataire. Texte seulement ; 3 demandes par jour et 10 en attente au plus par location ;
+titre et détail bornés et nettoyés par la base ; un lien invalide ou révoqué reçoit toujours la même réponse.
