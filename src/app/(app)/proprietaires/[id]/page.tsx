@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { modifierProprietaire } from "@/lib/actions-pro";
+import { modifierProprietaire, rattacherLot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
 import { dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
@@ -31,6 +31,13 @@ export default async function FicheProprietaire({ params }: { params: Promise<{ 
   const lots = (lotsLus ?? []) as Lot[];
   const { data: bauxLus } = lots.length ? await supabase.from("baux").select("id, lot_id, statut, loyer_cents, charges_cents, bail_parties(locataires(id, prenom, nom))").in("lot_id", lots.map((l) => l.id)).eq("statut", "actif") : { data: [] };
   const baux = (bauxLus ?? []) as unknown as Bail[];
+  // Logements qu'on peut lui attribuer : sans propriétaire et sans location (le rattachement se fait avant la première location).
+  const [{ data: tousLots }, { data: tousBaux }] = await Promise.all([
+    supabase.from("lots").select("id, designation, adresse, code_postal, ville, mandat_id").eq("organisation_id", c.organisation.id).eq("est_demo", false).is("mandat_id", null).order("designation"),
+    supabase.from("baux").select("lot_id").eq("organisation_id", c.organisation.id).eq("est_demo", false),
+  ]);
+  const loues = new Set((tousBaux ?? []).map((b) => b.lot_id as string));
+  const libres = ((tousLots ?? []) as Lot[]).filter((l) => !loues.has(l.id));
   const loyerMensuel = baux.reduce((s, b) => s + b.loyer_cents + b.charges_cents, 0);
   const gerer = peutGerer(c.role);
   const nom = [p.civilite, p.prenom, p.nom].filter(Boolean).join(" ");
@@ -87,6 +94,24 @@ export default async function FicheProprietaire({ params }: { params: Promise<{ 
               );
             })}
           </ul>
+        )}
+        {gerer && p.mandats.length > 0 && (
+          <div className="mt-6 rounded-2xl bg-lave p-4">
+            <h3 className="font-semibold">Attribuer un logement à ce propriétaire</h3>
+            {libres.length === 0 ? <p className="mt-1 text-[15px] text-zinc">Aucun logement libre : tous sont déjà attribués à un propriétaire ou loués. Ajoutez un logement depuis la page Biens.</p> : (
+              <Formulaire action={rattacherLot} envoyer="Attribuer ce logement" className="mt-3 flex flex-wrap items-end gap-3 space-y-0!">
+                {p.mandats.length === 1 ? <input type="hidden" name="mandat" value={p.mandats[0].id} /> : (
+                  <Champ libelle="Mandat"><select name="mandat" className={classeSaisie}>{p.mandats.map((m) => <option key={m.id} value={m.id}>Mandat n° {m.numero}</option>)}</select></Champ>
+                )}
+                <Champ libelle="Logement">
+                  <select name="lot" defaultValue="" className={classeSaisie}>
+                    <option value="" disabled>Choisir…</option>
+                    {libres.map((l) => <option key={l.id} value={l.id}>{l.designation}{adresseDe(l) ? ` : ${adresseDe(l)}` : ""}</option>)}
+                  </select>
+                </Champ>
+              </Formulaire>
+            )}
+          </div>
         )}
         <p className="mt-4 text-[15px] text-zinc">{p.mandats.map((m) => `Mandat n° ${m.numero} depuis le ${dateLongue(m.date_debut)}`).join(" · ")}.</p>
       </Partie>
