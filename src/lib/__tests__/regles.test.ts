@@ -1147,3 +1147,18 @@ describe("photos dans les documents", () => {
     expect((await photoEnPdf(new Uint8Array(0), "image/jpeg", "a.jpg")).ok).toBe(false);
   });
 });
+
+import { lienTelephone, libelleContact, libelleNature, libelleStatut } from "../travaux";
+describe("carnet d'adresses et travaux", () => {
+  it("fabrique un lien d'appel propre, sans espace ni caractère étranger", () => {
+    expect(lienTelephone("04 72 00 00 00")).toBe("tel:0472000000");
+    expect(lienTelephone("+33 (0)4.72.00.00.00")).toBe("tel:+330472000000");
+    expect(lienTelephone("06 12 34 56 78 ; rm")).toBe("tel:0612345678");
+  });
+  it("donne des libellés en français, et rend le code lui-même s'il est inconnu", () => {
+    expect(libelleContact("prestataire")).toBe("Prestataire");
+    expect(libelleNature("sinistre")).toBe("Sinistre");
+    expect(libelleStatut("termine")).toBe("Terminée");
+    expect(libelleStatut("inconnu")).toBe("inconnu");
+  });
+});

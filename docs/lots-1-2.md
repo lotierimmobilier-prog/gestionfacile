@@ -564,3 +564,11 @@ Le logo choisi dans Paramètres (offres Plus et Pro) figure sur les quittances, 
 par e-mail ou téléchargés. Lettre : au-dessus du nom de l'expéditeur, sans toucher à la fenêtre d'enveloppe. Récapitulatif : sur une pastille blanche du bandeau.
 `src/lib/logo-pdf.ts` : PNG et JPEG directement, WebP converti en PNG (`sharp`) ; un logo illisible n'empêche jamais le document de sortir.
 Quittance du locataire (lien) : logo lu à part par `espace_logo(jeton)` (migration `20261127000029_logo_espace.sql`, 5 vérifications), car trop lourd pour l'espace.
+
+## Photos, carnet d'adresses, travaux et interventions
+
+- **Photos** : l'espace de documents accepte une photo (JPEG, PNG, WebP, 12 Mo avant réduction) en plus des PDF. Elle est redressée, réduite à 1 600 px, privée de ses
+  métadonnées (position GPS) et transformée en PDF d'une page, puis suit le contrôle habituel (2 Mo, espace de l'offre). `src/lib/photo-pdf.ts`.
+- **Carnet d'adresses** (`/carnet`) et **travaux et interventions** (`/travaux`, fiche `/travaux/[id]`) : migration `20261127000030_travaux_carnet.sql`, 22 vérifications
+  (`supabase/tests/99_travaux_carnet.sql`). Toutes les offres. Une intervention tient à un logement (et peut citer un contact du carnet), a un état (à faire, en cours,
+  terminée, annulée), des dates et un coût ; ses photos et factures sont rangées dans l'espace de documents, au logement, et rattachées à la fiche.
