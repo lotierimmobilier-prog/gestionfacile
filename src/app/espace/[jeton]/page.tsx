@@ -20,7 +20,7 @@ export const metadata = { title: "Espace locataire", robots: { index: false, fol
 
 export type Espace = {
   bailleur: { nom: string; adresse: string | null; code_postal: string | null; ville: string | null; couleur: string | null };
-  paiement: { titulaire: string; iban_chiffre: string } | null;
+  paiement: { titulaire: string; iban_chiffre: string; banque?: string | null } | null;
   documents: { id: string; nom: string; categorie: string; taille_octets: number }[];
   locataire: string; logement: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null };
   loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; solde_cents: number; echeances: EcheanceEtat[];
@@ -66,6 +66,7 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
           <Partie titre="Pour payer votre loyer" id="payer">
             <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
               <div><dt className="text-sm text-zinc">Virement à l'ordre de</dt><dd className="font-semibold">{e.paiement.titulaire}</dd></div>
+              {e.paiement.banque && <div><dt className="text-sm text-zinc">Banque</dt><dd className="font-semibold">{e.paiement.banque}</dd></div>}
               <div><dt className="text-sm text-zinc">IBAN</dt><dd className="chiffres break-all font-semibold">{iban}</dd></div>
               <div className="sm:col-span-2"><dt className="text-sm text-zinc">Référence à indiquer</dt><dd className="font-semibold">Loyer {prochaine ? periodeLisible(prochaine.periode_debut, prochaine.periode_fin) : "du mois"}, {e.locataire}</dd></div>
             </dl>

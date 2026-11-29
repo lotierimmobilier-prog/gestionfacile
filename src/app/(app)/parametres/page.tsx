@@ -35,7 +35,7 @@ export default async function Parametres() {
     supabase.from("liaison_documents").select("id, source, type, nom, statut, motif, created_at").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }).limit(6),
   ]) : [{ data: null }, { data: null }];
   const [{ data: paiementActuel }, { data: alerteActuelle }, { data: envoisActuels }] = await Promise.all([
-    supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin").eq("organisation_id", c.organisation.id).maybeSingle(),
+    supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin, banque").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_alertes").select("prevenir_paiement, prevenir_retard, rapprochement_auto, revision_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto, groupe_25").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
@@ -175,10 +175,11 @@ export default async function Parametres() {
 
       <Partie titre="Où vos locataires paient" id="paiement">
         <p className="max-w-2xl text-[15px] text-zinc">Le compte sur lequel vos locataires virent leur loyer. Ils le retrouvent dans leur espace et sur leur avis d'échéance, avec la référence à indiquer. Il est chiffré dès son enregistrement ; l'écran n'en montre ensuite que les quatre derniers caractères.</p>
-        {paiementActuel && <p className="mt-3 text-[15px]">Compte enregistré : {paiementActuel.titulaire}, IBAN se terminant par <strong>{paiementActuel.iban_fin}</strong>.</p>}
+        {paiementActuel && <p className="mt-3 text-[15px]">Compte enregistré : {paiementActuel.titulaire}{paiementActuel.banque ? `, ${paiementActuel.banque}` : ""}, IBAN se terminant par <strong>{paiementActuel.iban_fin}</strong>.</p>}
         {peutGerer(c.role) ? (
           <Formulaire action={enregistrerCoordonneesPaiement} envoyer={paiementActuel ? "Remplacer le compte" : "Enregistrer le compte"} className="mt-4 max-w-2xl">
             <Champ libelle="Titulaire du compte"><input name="titulaire" required defaultValue={paiementActuel?.titulaire ?? ""} autoComplete="off" className={classeSaisie} /></Champ>
+            <Champ libelle="Nom de la banque" aide="Par exemple Crédit Agricole ou Caisse d'Épargne : il figure avec l'IBAN sur l'avis d'échéance et dans l'espace du locataire."><input name="banque" required defaultValue={paiementActuel?.banque ?? ""} autoComplete="off" className={classeSaisie} /></Champ>
             <Champ libelle="IBAN"><input name="iban" required autoComplete="off" placeholder="FR76 …" className={classeSaisie} /></Champ>
           </Formulaire>
         ) : <p className="mt-3 text-zinc">Seule l'équipe de gestion règle ces coordonnées.</p>}

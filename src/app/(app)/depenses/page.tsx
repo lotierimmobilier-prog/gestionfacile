@@ -1,8 +1,11 @@
+import { ChampFichier } from "@/components/champ-fichier";
+import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { Formulaire } from "@/components/formulaires";
 import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { annulerDepense, enregistrerDepense } from "@/lib/actions-depenses";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
+import { PHOTO_MAX_OCTETS } from "@/lib/photo-pdf";
 import { CATEGORIES_DEPENSE, libelleCategorie, type Depense } from "@/lib/depenses";
 import { peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
@@ -59,6 +62,10 @@ export default async function Depenses() {
               </Champ>
             </div>
             <Champ libelle="Fournisseur"><input name="fournisseur" className={classeSaisie} /></Champ>
+            <div>
+              <ChampFichier nom="fichier" libelle="Facture (PDF ou photo, facultatif)" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" maxOctets={PHOTO_MAX_OCTETS} className={classeSaisie} />
+              <p className="mt-1 text-sm text-zinc">Une photo est transformée en PDF léger, sans sa position GPS. La facture est aussi rangée dans « Documents », avec le logement concerné.</p>
+            </div>
           </Formulaire>
         </Partie>
       )}
@@ -75,6 +82,12 @@ export default async function Depenses() {
                     {nomLot(x.lot_id) ? `, ${nomLot(x.lot_id)}` : ""}{x.fournisseur ? `, ${x.fournisseur}` : ""}
                   </p>
                 </div>
+                {x.document_id && (
+                  <span className="flex items-center gap-1 text-sm">
+                    <VisionneusePdf src={`/documents/${x.document_id}/voir`} nom={`facture, ${x.libelle}`} className="rounded-full px-3 py-2 font-semibold text-email hover:bg-email-pale" />
+                    <a href={`/documents/${x.document_id}/telecharger`} className="rounded-full px-3 py-2 font-semibold text-email hover:bg-email-pale">Télécharger<span className="sr-only"> la facture {x.libelle}</span></a>
+                  </span>
+                )}
                 {x.recuperable && !x.annulee_le && <Etat ton="marque">Récupérable</Etat>}
                 <p className={`chiffres font-semibold ${x.annulee_le ? "text-zinc line-through" : ""}`}>{euros(x.montant_cents)}</p>
                 {x.annulee_le ? <Etat>Annulée</Etat> : gerer && (

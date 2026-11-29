@@ -41,11 +41,11 @@ export const nomExpediteur = (bailleur: string) => `${bailleur.replace(/[\r\n"<>
 /** « FR76 3000 6000 0112 3456 7890 189 » : l'IBAN par groupes de quatre, comme sur un relevé d'identité bancaire. */
 export const formaterIban = (iban: string) => iban.replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim();
 
-export type Paiement = { titulaire: string; iban: string } | null;
+export type Paiement = { titulaire: string; iban: string; banque?: string | null } | null;
 
 /** Où et comment payer : le titulaire, l'IBAN, et la référence à indiquer pour que le virement soit reconnu. */
 const blocPaiement = (p: Paiement, reference: string) => p
-  ? `\n\nPour payer par virement :\n- Titulaire du compte : ${p.titulaire}\n- IBAN : ${formaterIban(p.iban)}\n- Référence à indiquer : ${reference}`
+  ? `\n\nPour payer par virement :\n- Titulaire du compte : ${p.titulaire}${p.banque ? `\n- Banque : ${p.banque}` : ""}\n- IBAN : ${formaterIban(p.iban)}\n- Référence à indiquer : ${reference}`
   : "";
 
 /** L'avis d'échéance : ce qui est à payer, pour quand, et où. Il part quelques jours avant la date. */

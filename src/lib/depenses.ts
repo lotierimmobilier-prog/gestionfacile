@@ -23,6 +23,8 @@ export type CategorieDepense = (typeof CATEGORIES_DEPENSE)[number]["categories"]
 export type Depense = {
   id: string; lot_id: string | null; date_paiement: string; libelle: string; fournisseur: string | null;
   montant_cents: number; categorie: CategorieDepense; recuperable: boolean; annulee_le: string | null;
+  /** La facture jointe : un document du compte. */
+  document_id?: string | null;
 };
 
 export const libelleCategorie = (code: string) =>

@@ -14,11 +14,17 @@ const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
 export async function enregistrerCoordonneesPaiement(_: Retour, f: FormData): Promise<Retour> {
   const { organisation } = await contexte();
   if (!texte(f, "titulaire")) return { erreur: "Indiquez le titulaire du compte." };
+  if (!texte(f, "banque")) return { erreur: "Indiquez le nom de la banque : vos locataires le retrouvent avec l'IBAN." };
+  if (texte(f, "banque").length > 120) return { erreur: "Le nom de la banque est trop long (120 caractères au plus)." };
   if (!ibanValide(texte(f, "iban"))) return { erreur: "Cet IBAN n'est pas valide. Vérifiez-le sur votre relevé d'identité bancaire." };
   const iban = normaliserIban(texte(f, "iban"));
+  let chiffre: string;
+  try { chiffre = chiffrer(iban); } catch { return { erreur: "Le chiffrement n'est pas réglé sur le serveur : l'IBAN n'a pas été enregistré. Prévenez l'administrateur du site." }; }
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("enregistrer_coordonnees_paiement", { p_org: organisation.id, p_titulaire: texte(f, "titulaire"), p_iban_chiffre: chiffrer(iban), p_iban_fin: iban.slice(-4) });
+  const { error } = await supabase.rpc("enregistrer_coordonnees_paiement", { p_org: organisation.id, p_titulaire: texte(f, "titulaire"), p_iban_chiffre: chiffre, p_iban_fin: iban.slice(-4) });
   if (error) return { erreur: lireErreur(error).message };
+  const b = await supabase.rpc("regler_banque_paiement", { p_org: organisation.id, p_banque: texte(f, "banque") });
+  if (b.error) return { erreur: lireErreur(b.error).message };
   revalidatePath("/", "layout");
   return { info: "Coordonnées enregistrées. Vos locataires les verront dans leur espace et sur leur avis d'échéance." };
 }

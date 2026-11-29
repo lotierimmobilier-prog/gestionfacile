@@ -14,7 +14,7 @@ export type DonneesAppel = {
   aide: AideLogement | null;
   /** Ce qui reste dû sur les mois déjà échus (loyers non réglés), en centimes. */
   arrieresCents: number;
-  paiement: { titulaire: string; iban: string } | null;
+  paiement: { titulaire: string; iban: string; banque?: string | null } | null;
   reference: string; faitLe: string;
 };
 
@@ -34,7 +34,7 @@ export function composerAppelLoyer(d: DonneesAppel): Appel {
     paragraphes.push(`Aide au logement : ${ORGANISME[d.aide.organisme]} verse directement au bailleur une aide dont le montant prévisionnel est de ${euros(aide)}, reprise du dernier versement connu. Ce montant peut changer : si l'aide réellement versée est différente, l'écart est régularisé le mois suivant.`);
   }
   if (d.arrieresCents > 0) paragraphes.push(`Un solde de ${euros(d.arrieresCents)} reste dû sur les mois précédents. Il est ajouté au montant à régler.`);
-  if (d.paiement) paragraphes.push(`Règlement par virement à ${d.paiement.titulaire}, IBAN ${iban(d.paiement.iban)}, en indiquant : ${d.reference}.`);
+  if (d.paiement) paragraphes.push(`Règlement par virement à ${d.paiement.titulaire}${d.paiement.banque ? ` (${d.paiement.banque})` : ""}, IBAN ${iban(d.paiement.iban)}, en indiquant : ${d.reference}.`);
   const lignes: [string, string][] = [["Loyer", euros(d.loyerCents)]];
   if (d.chargesCents > 0) lignes.push([d.modeCharges === "forfait" ? "Forfait de charges" : "Provision pour charges", euros(d.chargesCents)]);
   lignes.push(["Total de l'échéance", euros(total)]);

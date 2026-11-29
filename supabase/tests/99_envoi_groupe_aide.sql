@@ -45,3 +45,11 @@ select t.connecter(t.id('bruno'));
 select t.refuse('un autre compte ne règle pas l''aide', $$select public.regler_aide_logement(t.id('bail'), 'caf', 1000)$$, '42501');
 select t.refuse('ni l''envoi groupé', $$select public.regler_envoi_groupe(t.id('org_alice'), false)$$, '42501');
 select t.refuse('un utilisateur n''appelle pas la liste des envois', $$select * from public.envois_groupes_a_faire()$$, '42501');
+
+-- IBAN pour l'attestation CAF : le propriétaire seul
+select t.role('service_role');
+insert into public.coordonnees_paiement (organisation_id, titulaire, iban_chiffre, iban_fin) values (t.id('org_alice'), 'Alice', 'xxxxxxxxxxxxxxxxxxxxxxxx', '1234');
+select t.connecter(t.id('alice'));
+select t.vaut('le propriétaire reçoit l''IBAN chiffré', $$select public.iban_chiffre_pour_attestation(t.id('org_alice'))$$, 'xxxxxxxxxxxxxxxxxxxxxxxx');
+select t.connecter(t.id('bruno'));
+select t.refuse('un autre compte non', $$select public.iban_chiffre_pour_attestation(t.id('org_alice'))$$, '42501');

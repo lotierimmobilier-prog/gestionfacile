@@ -14,12 +14,15 @@ import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, modifierLocataire, noterRecommande, reglerAideLogement, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
+import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, enregistrerPreavis, modifierLocataire, noterRecommande, reglerAideLogement, retirerPreavis, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
+import { ChampFichier } from "@/components/champ-fichier";
+import { PHOTO_MAX_OCTETS } from "@/lib/photo-pdf";
+import { libelleModeReception, MODES_RECEPTION_PREAVIS } from "@/lib/reprise";
 import { estProprietaire, peutGerer } from "@/lib/droits";
 import { LIBELLE_BAIL, lireLocation, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
@@ -73,6 +76,7 @@ export default async function FicheLocation({ params, searchParams }: {
     supabase.from("revisions").select("id, date_revision, demandee_le").eq("bail_id", id).is("annulee_le", null).order("created_at", { ascending: false }).limit(3),
     supabase.from("departs").select("id").eq("bail_id", id).maybeSingle(),
   ]);
+  const { data: preavis } = await supabase.from("preavis_recus").select("recu_le, mode, reduit, fin_preavis, document_id").eq("bail_id", id).maybeSingle();
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
     ...(revisionsFaites ?? []).map((r) => ({ valeur: `revision:${r.id}`, libelle: `Lettre de révision du loyer, ${dateLongue(r.demandee_le as string)}` })),
@@ -105,6 +109,49 @@ export default async function FicheLocation({ params, searchParams }: {
         </p>
       </header>
 
+      {location.statut === "actif" && (location.type === "vide" || location.type === "meuble" || location.type === "etudiant" || location.type === "mobilite") && (gerer || preavis) && (
+        <Partie titre="Préavis du locataire" id="preavis">
+          {preavis && (
+            <div className="rounded-2xl bg-lave p-5">
+              <p className="text-lg font-semibold">Préavis reçu le {dateLongue(preavis.recu_le as string)}</p>
+              <p className="mt-1 text-[15px] text-zinc">{libelleModeReception(preavis.mode as string)}. {preavis.reduit ? "Préavis réduit." : ""} Le préavis se termine le <strong className="text-encre">{dateLongue(preavis.fin_preavis as string)}</strong> : le locataire peut quitter le logement jusqu'à cette date. Pensez à fixer l'état des lieux de sortie.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {preavis.document_id && (
+                  <>
+                    <VisionneusePdf src={`/documents/${preavis.document_id}/voir`} nom="courrier de préavis" className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white" />
+                    <a href={`/documents/${preavis.document_id}/telecharger`} className="text-sm font-semibold text-email underline-offset-4 hover:underline">Télécharger le courrier</a>
+                  </>
+                )}
+                <LienBouton href={`/departs`} ton="discret">Préparer le départ</LienBouton>
+                {gerer && <form action={retirerPreavis}><input type="hidden" name="bail" value={id} /><button className="rounded-full px-3 py-2 text-sm font-semibold text-tampon hover:bg-tampon-pale">Retirer ce préavis</button></form>}
+              </div>
+            </div>
+          )}
+          {gerer && (
+            <Formulaire action={enregistrerPreavis} envoyer={preavis ? "Remplacer le préavis" : "Enregistrer le préavis"} className="mt-5 max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <p className="text-[15px] text-zinc">Le locataire vous a donné congé : notez quand vous l'avez reçu et par quelle voie. Le préavis est de {location.type === "vide" ? "3 mois, réduit à 1 mois en zone tendue ou dans les cas prévus par la loi" : "1 mois"} ; il court à partir de la réception (pour une recommandée, la date de première présentation).</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Champ libelle="Reçu le"><input name="recu_le" type="date" required max={aujourdhuiParis()} defaultValue={preavis ? (preavis.recu_le as string) : aujourdhuiParis()} className={classeSaisie} /></Champ>
+                <Champ libelle="Méthode de réception">
+                  <select name="mode" required defaultValue={(preavis?.mode as string) ?? ""} className={classeSaisie}>
+                    <option value="" disabled>Choisir…</option>
+                    {MODES_RECEPTION_PREAVIS.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
+                  </select>
+                </Champ>
+              </div>
+              {location.type === "vide" && (
+                <label className="flex items-start gap-3 text-[15px]"><input type="checkbox" name="reduit" defaultChecked={Boolean(preavis?.reduit)} className="mt-1 h-5 w-5 accent-(--color-email)" /><span>Préavis réduit à 1 mois <span className="text-zinc">(zone tendue ou motif prévu par la loi, justificatif joint au courrier)</span></span></label>
+              )}
+              <div>
+                <ChampFichier nom="fichier" libelle="Courrier du locataire (PDF ou photo)" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" maxOctets={PHOTO_MAX_OCTETS} className={classeSaisie} />
+                <p className="mt-1 text-sm text-zinc">Rangé aussi dans « Documents » de cette location, type « Courrier ».</p>
+              </div>
+            </Formulaire>
+          )}
+        </Partie>
+      )}
+
       {gerer && location.statut === "actif" && (
         <Partie titre="Aide au logement (CAF ou MSA)" id="aide">
           <Formulaire auto action={reglerAideLogement} envoyer="Enregistrer" className="max-w-2xl">
@@ -112,9 +159,9 @@ export default async function FicheLocation({ params, searchParams }: {
             <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez un paiement reçu de la CAF, il est mis à jour tout seul pour le mois suivant.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ libelle="Organisme">
-                <select name="organisme" defaultValue={location.aide_organisme ?? ""} className={classeSaisie}><option value="">Aucune aide</option><option value="caf">CAF</option><option value="msa">MSA</option></select>
+                <select name="organisme" defaultValue={location.aide_organisme ?? "caf"} className={classeSaisie}><option value="caf">CAF</option><option value="msa">MSA</option></select>
               </Champ>
-              <Champ libelle="Montant mensuel prévisionnel (€)" aide={location.aide_maj_le ? `Dernier montant retenu le ${dateLongue(location.aide_maj_le)}.` : undefined}>
+              <Champ libelle="Montant mensuel prévisionnel (€)" aide={location.aide_maj_le ? `Dernier montant retenu le ${dateLongue(location.aide_maj_le)}. Videz le champ pour retirer l'aide.` : "Videz le champ pour retirer l'aide."}>
                 <input name="montant" inputMode="decimal" defaultValue={location.aide_cents ? String((location.aide_cents / 100).toFixed(2)).replace(".", ",") : ""} placeholder="250,00" className={classeSaisie} />
               </Champ>
             </div>

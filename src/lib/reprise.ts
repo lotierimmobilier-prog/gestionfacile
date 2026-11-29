@@ -139,3 +139,11 @@ export function lireParametresReprise(q: Record<string, string | string[] | unde
 
 /** Ce qui manque pour délivrer la lettre : le bénéficiaire autre que le bailleur doit être nommé et localisé. */
 export const erreurReprise = (p: ParametresReprise) => p.beneficiaire !== "bailleur" && (!p.nom || !p.adresse) ? "Indiquez le nom et l'adresse de la personne qui occupera le logement." : null;
+
+// --- Préavis reçu du locataire --------------------------------------------------------------------------------------------
+export const MODES_RECEPTION_PREAVIS: { code: ModeRemise; libelle: string }[] = [
+  { code: "lrar", libelle: "Lettre recommandée avec avis de réception" },
+  { code: "commissaire", libelle: "Acte d'un commissaire de justice (ex-huissier)" },
+  { code: "main_propre", libelle: "Remise en main propre, contre récépissé ou émargement" },
+];
+export const libelleModeReception = (code: string) => MODES_RECEPTION_PREAVIS.find((m) => m.code === code)?.libelle ?? code;

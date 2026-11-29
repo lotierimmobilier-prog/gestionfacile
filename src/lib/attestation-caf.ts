@@ -7,7 +7,6 @@ import { dechiffrer } from "./chiffrement";
 import { aujourdhuiParis, moisAnnee, periodeLisible } from "./dates";
 import { lireLocation } from "./locations";
 import { contexte } from "./session";
-import { clientService } from "./supabase/service";
 import { supabaseServeur } from "./supabase/serveur";
 import type { EcheanceEtat } from "./types";
 
@@ -52,9 +51,9 @@ export async function champsCaf(bailId: string, options: { versementDirect: bool
 
   let iban = "";
   if (options.versementDirect) {
-    // L'IBAN n'est jamais lisible depuis le navigateur : lecture avec la clé de service, après la vérification d'accès ci-dessus.
-    const { data } = await clientService().from("coordonnees_paiement").select("iban_chiffre").eq("organisation_id", c.organisation.id).maybeSingle();
-    if (data?.iban_chiffre) { try { iban = dechiffrer(data.iban_chiffre as string).replace(/\s+/g, "").toUpperCase(); } catch { iban = ""; } }
+    // L'IBAN n'est jamais en clair en base : la fonction rend le texte chiffré au seul propriétaire, et ce serveur le déchiffre.
+    const { data: chiffre } = await supabase.rpc("iban_chiffre_pour_attestation", { p_org: c.organisation.id });
+    if (typeof chiffre === "string" && chiffre) { try { iban = dechiffrer(chiffre).replace(/\s+/g, "").toUpperCase(); } catch { iban = ""; } }
   }
   const noms = location.locataires.map((p) => [p.prenom, p.nom].filter(Boolean).join(" ")).filter(Boolean);
   const total = location.loyer_cents + location.charges_cents;

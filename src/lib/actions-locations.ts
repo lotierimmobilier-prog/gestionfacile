@@ -9,6 +9,7 @@ import { courrielEspace } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
 import { lireErreur } from "./erreurs";
 import { lireLocation } from "./locations";
+import { deposerDocument } from "./depot-document";
 import { versCentimes } from "./saisie";
 import { aujourdhuiParis } from "./dates";
 import type { Retour } from "./actions-compte";
@@ -242,14 +243,44 @@ export async function supprimerLocation(_: Retour, f: FormData): Promise<Retour>
   redirect("/locations");
 }
 
-/** Aide au logement du bail : organisme et montant mensuel prévisionnel. Zéro l'efface. Le versement de la CAF enregistré met ce montant à jour tout seul. */
+/**
+ * Aide au logement du bail : organisme et montant mensuel prévisionnel. Les saisies incomplètes ne sont jamais des erreurs, puisque le réglage s'enregistre
+ * tout seul à chaque champ : un montant sans organisme vaut CAF ; sans montant, il n'y a pas d'aide.
+ * Le versement de la CAF enregistré met ce montant à jour tout seul.
+ */
 export async function reglerAideLogement(_: Retour, f: FormData): Promise<Retour> {
   const brut = texte(f, "montant");
   const cents = brut ? versCentimes(brut) : 0;
-  if (cents === null) return { erreur: "Indiquez le montant de l'aide en euros. Exemple : 250" };
+  if (cents === null) return { erreur: "Le montant de l'aide n'est pas lisible. Exemple : 250 ou 250,50." };
+  const organisme = texte(f, "organisme");
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("regler_aide_logement", { p_bail: texte(f, "bail"), p_organisme: texte(f, "organisme") || null, p_cents: cents });
+  const { error } = await supabase.rpc("regler_aide_logement", { p_bail: texte(f, "bail"), p_organisme: cents > 0 ? organisme || "caf" : null, p_cents: cents });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath(`/locations/${texte(f, "bail")}`);
-  return { info: cents > 0 ? "Aide enregistrée : elle figurera sur l'appel de loyer." : "Aide retirée." };
+  return { info: cents > 0 ? "Aide enregistrée : elle figurera sur l'appel de loyer." : "Aucune aide enregistrée." };
+}
+
+/** Préavis reçu du locataire : date, méthode de réception et courrier en PDF. La base calcule la fin du préavis et refuse une date future. */
+export async function enregistrerPreavis(_: Retour, f: FormData): Promise<Retour> {
+  const bail = texte(f, "bail");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "recu_le"))) return { erreur: "Indiquez la date de réception du préavis." };
+  if (!["lrar", "commissaire", "main_propre"].includes(texte(f, "mode"))) return { erreur: "Choisissez comment le préavis a été reçu : un simple e-mail ne suffit pas." };
+  const supabase = await supabaseServeur();
+  let document: string | null = null;
+  const fichier = f.get("fichier");
+  if (fichier instanceof File && fichier.size > 0) {
+    const depot = await deposerDocument(f, { bail }, "courrier");
+    if (!depot.ok) return { erreur: depot.erreur };
+    document = depot.id;
+  }
+  const { data, error } = await supabase.rpc("enregistrer_preavis", { p_bail: bail, p_recu_le: texte(f, "recu_le"), p_mode: texte(f, "mode"), p_reduit: f.get("reduit") === "on", p_document: document });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath(`/locations/${bail}`);
+  return { info: `Préavis enregistré. Il se termine le ${String(data).split("-").reverse().join("/")}.` };
+}
+
+export async function retirerPreavis(f: FormData) {
+  const bail = texte(f, "bail");
+  await (await supabaseServeur()).rpc("retirer_preavis", { p_bail: bail });
+  revalidatePath(`/locations/${bail}`);
 }
