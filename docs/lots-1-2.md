@@ -471,3 +471,12 @@ Migration `20261127000022_parcours_locataire.sql`, vérifications `supabase/test
   chaque étape est indépendante. Les routes `/api/cron/relances` et `/api/cron/banque` restent disponibles.
 - **Affichage sur téléphone** : un contrôle de bout en bout vérifie que dix écrans ne débordent pas de la largeur (il a révélé un
   défaut sur la page « Loyers », corrigé).
+
+## La quittance, de bout en bout
+
+Un contrôle de bout en bout suit tout le chemin jusqu'à la quittance et en relit le PDF mot à mot : inscription, logement,
+location, adresse du bailleur, compte où payer, lien envoyé au locataire, paiement, quittance et avis automatiques, puis
+le texte du PDF (qui délivre, à qui, la somme, le détail loyer et charges, la période, l'adresse du bailleur).
+**Identité du bailleur** : Paramètres, « Le bailleur sur vos quittances » (toutes les offres), nom et adresse complète ;
+tant qu'elle manque, le tableau de bord le demande, car une quittance doit identifier celui qui la délivre
+(loi du 6 juillet 1989, art. 21).

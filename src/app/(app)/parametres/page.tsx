@@ -1,7 +1,7 @@
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
-import { enregistrerCoordonneesPaiement, reglerEnvois } from "@/lib/actions-parcours";
+import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerEnvois } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, estProprietaire, peutGerer } from "@/lib/droits";
@@ -121,6 +121,20 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
+      <Partie titre="Le bailleur sur vos quittances" id="bailleur">
+        <p className="max-w-2xl text-[15px] text-zinc">Une quittance doit dire qui la délivre. Ce nom et cette adresse figurent en en-tête de vos quittances, avis et courriers{c.marque?.raison_sociale || c.marque?.adresse ? " (la personnalisation de l'agence ci-dessous les remplace)" : ""}.</p>
+        {proprietaire ? (
+          <Formulaire action={enregistrerBailleur} envoyer="Enregistrer" className="mt-4 max-w-2xl">
+            <Champ libelle="Nom du bailleur" aide="Votre nom, ou celui de la société ou de l'indivision qui loue."><input name="nom" required defaultValue={c.organisation.nom} autoComplete="name" className={classeSaisie} /></Champ>
+            <Champ libelle="Adresse du bailleur"><input name="adresse" required defaultValue={c.organisation.adresse ?? ""} autoComplete="street-address" className={classeSaisie} /></Champ>
+            <div className="grid grid-cols-[8rem_1fr] gap-3">
+              <Champ libelle="Code postal du bailleur"><input name="code_postal" required inputMode="numeric" pattern="[0-9]{5}" defaultValue={c.organisation.code_postal ?? ""} autoComplete="postal-code" className={classeSaisie} /></Champ>
+              <Champ libelle="Ville du bailleur"><input name="ville" required defaultValue={c.organisation.ville ?? ""} autoComplete="address-level2" className={classeSaisie} /></Champ>
+            </div>
+          </Formulaire>
+        ) : <p className="mt-3 text-zinc">Seul le titulaire du compte règle ces informations.</p>}
+      </Partie>
+
       <Partie titre="Où vos locataires paient" id="paiement">
         <p className="max-w-2xl text-[15px] text-zinc">Le compte sur lequel vos locataires virent leur loyer. Ils le retrouvent dans leur espace et sur leur avis d'échéance, avec la référence à indiquer. Il est chiffré dès son enregistrement ; l'écran n'en montre ensuite que les quatre derniers caractères.</p>
         {paiementActuel && <p className="mt-3 text-[15px]">Compte enregistré : {paiementActuel.titulaire}, IBAN se terminant par <strong>{paiementActuel.iban_fin}</strong>.</p>}

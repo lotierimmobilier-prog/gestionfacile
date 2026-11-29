@@ -48,7 +48,9 @@ export default async function TableauDeBord() {
   const { data: aPaiement } = await supabase.from("coordonnees_paiement_visibles").select("iban_fin").eq("organisation_id", c.organisation.id).maybeSingle();
   const paiementAConfigurer = !aPaiement && locations.some((l) => l.statut === "actif" && !l.est_demo);
 
-  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, revisions: revisions ?? 0,
+  const bailleurAConfigurer = !(c.marque?.adresse || c.organisation.adresse) && locations.some((l) => l.statut === "actif" && !l.est_demo);
+
+  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });

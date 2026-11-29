@@ -21,7 +21,7 @@ export const contexte = cache(async (): Promise<Contexte> => {
   const [{ data: profil }, { data: membres }] = await Promise.all([
     supabase.from("profils").select("prenom").eq("id", auth.user.id).maybeSingle(),
     supabase.from("organisation_membres")
-      .select("role, organisations(id, type, nom, lots_annonces)")
+      .select("role, organisations(id, type, nom, lots_annonces, adresse, code_postal, ville)")
       .eq("user_id", auth.user.id).order("created_at").limit(1),
   ]);
   const membre = membres?.[0];

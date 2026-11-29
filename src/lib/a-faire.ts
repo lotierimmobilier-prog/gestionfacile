@@ -13,6 +13,8 @@ export type EtatCompte = {
   /** Échéances en retard : une tâche par location, avec le total dû. */
   /** Départs ouverts : dépôts de garantie à restituer. */
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
+  /** Le bailleur n'a pas d'adresse : ses quittances partiraient sans l'identifier. */
+  bailleurAConfigurer?: boolean;
   /** Aucun compte où les locataires paient n'est renseigné alors qu'une location est en cours. */
   paiementAConfigurer?: boolean;
   /** Autorisations bancaires à renouveler (ou déjà expirées) : sans elles, les virements ne sont plus lus. */
@@ -40,6 +42,10 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  if (etat.bailleurAConfigurer) {
+    taches.push({ code: "adresse_bailleur", ton: "alerte", titre: "Renseignez votre adresse de bailleur",
+      detail: "Une quittance doit identifier celui qui la délivre : votre nom et votre adresse figurent en en-tête.", action: "Compléter", href: "/parametres#bailleur" });
   }
   if (etat.paiementAConfigurer) {
     taches.push({ code: "coordonnees_paiement", ton: "alerte", titre: "Indiquez où vos locataires paient",

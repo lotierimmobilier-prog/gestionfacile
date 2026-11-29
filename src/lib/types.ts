@@ -5,7 +5,7 @@ export type Role = "proprietaire" | "gestionnaire" | "comptable" | "assistant" |
 export type StatutAbonnement = "actif" | "essai" | "suspendu" | "resilie";
 export type StatutLot = "vacant" | "loue" | "vendu" | "perdu";
 
-export type Organisation = { id: string; type: TypeOrganisation; nom: string; lots_annonces: number | null };
+export type Organisation = { id: string; type: TypeOrganisation; nom: string; lots_annonces: number | null; adresse: string | null; code_postal: string | null; ville: string | null };
 export type Plan = {
   code: string; nom: string; edition: Edition; lots_max: number | null;
   prix_mensuel_cents: number | null; essai_jours: number; ordre: number;

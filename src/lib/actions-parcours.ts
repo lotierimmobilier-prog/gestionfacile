@@ -33,3 +33,19 @@ export async function reglerEnvois(_: Retour, f: FormData): Promise<Retour> {
   revalidatePath("/", "layout");
   return { info: "Réglage enregistré. Le premier passage aura lieu cette nuit." };
 }
+
+/** Le bailleur tel qu'il figure sur ses quittances et ses courriers : nom, adresse. Réservé au titulaire du compte. */
+export async function enregistrerBailleur(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation, role } = await contexte();
+  if (role !== "proprietaire") return { erreur: "Seul le titulaire du compte règle ces informations." };
+  const nom = texte(f, "nom"), codePostal = texte(f, "code_postal");
+  if (!nom) return { erreur: "Indiquez le nom qui figurera sur vos quittances." };
+  if (!texte(f, "adresse") || !codePostal || !texte(f, "ville")) return { erreur: "Indiquez votre adresse complète : une quittance doit identifier le bailleur." };
+  if (!/^\d{5}$/.test(codePostal)) return { erreur: "Le code postal comporte 5 chiffres." };
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.from("organisations").update({ nom, adresse: texte(f, "adresse"), code_postal: codePostal, ville: texte(f, "ville") }).eq("id", organisation.id).select("id");
+  if (error) return { erreur: lireErreur(error).message };
+  if (!data?.length) return { erreur: "Votre rôle ne permet pas cette action." };
+  revalidatePath("/", "layout");
+  return { info: "Enregistré. Vos prochaines quittances et courriers portent ces informations." };
+}

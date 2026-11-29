@@ -1127,6 +1127,16 @@ test("parcours du locataire : où payer, lien par e-mail, avis d'échéance et q
   await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
   const fiche = page.url(), bailId = fiche.split("/").pop()!;
 
+  // Le bailleur s'identifie : sans adresse, la quittance ne dit pas qui la délivre.
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("Renseignez votre adresse de bailleur")).toBeVisible();
+  await page.goto("/parametres");
+  await page.getByLabel("Adresse du bailleur").fill("12 rue du Bailleur");
+  await page.getByLabel("Code postal du bailleur").fill("34500");
+  await page.getByLabel("Ville du bailleur").fill("Béziers");
+  await page.locator("form", { has: page.getByLabel("Ville du bailleur") }).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Enregistré. Vos prochaines quittances et courriers portent ces informations.")).toBeVisible();
+
   // Le tableau de bord rappelle qu'il faut dire où les locataires paient ; l'IBAN invalide est refusé, le bon est chiffré.
   await page.goto("/tableau-de-bord");
   await expect(page.getByText("Indiquez où vos locataires paient")).toBeVisible();
@@ -1196,6 +1206,22 @@ test("parcours du locataire : où payer, lien par e-mail, avis d'échéance et q
   expect(courriels().filter((m) => m.a === emailLocataire).length).toBe(messages.length);   // rien n'est parti deux fois
   await page.goto(fiche);
   await expect(page.getByText(/Avis d'échéance : loyer/).first()).toBeVisible();            // chaque envoi est tracé sur la fiche
+
+  // La quittance, relue mot à mot : qui la délivre, à qui, pour quoi, le détail loyer et charges (loi du 6 juillet 1989, art. 21).
+  const pdf = await page.request.get((await page.getByRole("link", { name: /^Quittance/ }).first().getAttribute("href"))!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  fs.writeFileSync("/tmp/quittance-parcours.pdf", await pdf.body());
+  const texte = execFileSync("pdftotext", ["-layout", "/tmp/quittance-parcours.pdf", "-"]).toString();
+  expect(texte).toContain("Agence Eva");
+  expect(texte).toContain("12 rue du Bailleur");
+  expect(texte).toContain("34500 Béziers");
+  expect(texte).toMatch(/Camille Durand/);
+  expect(texte).toContain("Quittance de loyer");
+  expect(texte).toMatch(/déclare avoir reçu de\s+Camille Durand la somme de 476,67 €/);
+  expect(texte).toMatch(/Loyer\s+\d+,\d{2} €/);
+  expect(texte).toMatch(/Provision pour charges\s+\d+,\d{2} €/);
+  expect(texte).toMatch(/Total\s+476,67 €/);
+  expect(texte).toMatch(/novembre 2026/);
 
   // Affichage sur téléphone : aucun écran ne déborde de la largeur.
   await page.setViewportSize({ width: 390, height: 844 });

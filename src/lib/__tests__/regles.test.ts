@@ -123,6 +123,10 @@ describe("liste « À faire »", () => {
     expect(t[0]).toMatchObject({ code: "depart_b1", ton: "alerte", detail: "À rendre au plus tard le 31 décembre 2026.", href: "/locations/b1#depart" });
     expect(t[1]).toMatchObject({ code: "depart_b2", ton: "bloquant", etiquette: "En retard" });
   });
+  it("sans adresse de bailleur, le tableau de bord le demande avant la première quittance", () => {
+    const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, bailleurAConfigurer: true });
+    expect(t.find((x) => x.code === "adresse_bailleur")).toMatchObject({ titre: "Renseignez votre adresse de bailleur", href: "/parametres#bailleur" });
+  });
   it("sans compte où payer, le tableau de bord le demande dès qu'une location est en cours", () => {
     const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, paiementAConfigurer: true });
     expect(t.find((x) => x.code === "coordonnees_paiement")).toMatchObject({ titre: "Indiquez où vos locataires paient", href: "/parametres#paiement" });
