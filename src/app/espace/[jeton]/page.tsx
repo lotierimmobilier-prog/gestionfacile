@@ -47,7 +47,7 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
       <main className="mx-auto max-w-3xl space-y-8 px-5 py-10">
         <header className="px-1">
           <p className="text-[15px] font-semibold text-email">{e.bailleur.nom}</p>
-          <h1 className="mt-2 text-[40px]">Bonjour {e.locataire}.</h1>
+          <h1 className="mt-2 text-[30px] sm:text-[40px]">Bonjour {e.locataire}.</h1>
           <p className="mt-2 text-lg text-zinc">{[e.logement.designation, adresseDe(e.logement)].filter(Boolean).join(", ")}</p>
         </header>
 

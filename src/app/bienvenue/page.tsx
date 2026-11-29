@@ -28,7 +28,7 @@ export default async function Bienvenue() {
   return (
     <main className="min-h-screen bg-lave px-5 pb-16 md:px-8">
       <p className="mx-auto max-w-xl py-6 md:max-w-3xl md:py-10"><LogoProduit /></p>
-      <div className="mx-auto max-w-xl rounded-(--radius-carte) bg-page p-6 sm:p-9 md:max-w-3xl md:p-12">
+      <div className="mx-auto max-w-xl rounded-(--radius-carte) border border-filet bg-page p-6 sm:p-9 md:max-w-3xl md:p-12">
         <h1 className="text-3xl sm:text-4xl">Bienvenue{profil?.prenom ? `, ${profil.prenom}` : ""}.</h1>
         <p className="mt-2 text-lg text-zinc">Trois questions, et votre espace est prêt.</p>
 

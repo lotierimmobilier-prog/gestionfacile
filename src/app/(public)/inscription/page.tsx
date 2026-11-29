@@ -13,10 +13,22 @@ export async function generateMetadata() {
   };
 }
 
-export default function Inscription() {
+export default async function Inscription() {
+  const n = await lotsGratuits();
   return (
-    <div className="mx-auto max-w-md rounded-(--radius-carte) bg-lave p-7 sm:p-9">
-      <h1 className="text-4xl">Créer un compte</h1>
+    <div className="mx-auto grid max-w-5xl items-start gap-12 lg:grid-cols-[1fr_28rem]">
+      <aside className="hidden pt-2 lg:block">
+        <h2 className="text-balance text-[34px] leading-[1.1]">Gratuit jusqu'à {n} logement{n > 1 ? "s" : ""}, sans limite de durée.</h2>
+        <dl className="mt-8 divide-y divide-filet border-y border-filet">
+          {[
+            ["Quittances et avis d'échéance", "Prêts à envoyer, au nom du bailleur, à la bonne date."],
+            ["Révision et charges", "Le nouveau loyer et le solde des charges sont calculés pour vous."],
+            ["Vos données restent à vous", "Vous les téléchargez en entier, à tout moment."],
+          ].map(([t, x]) => <div key={t} className="py-4"><dt className="font-semibold">{t}</dt><dd className="mt-0.5 text-zinc">{x}</dd></div>)}
+        </dl>
+      </aside>
+      <div className="mx-auto w-full max-w-md rounded-(--radius-carte) border border-filet bg-page p-6 sm:p-9 lg:max-w-none">
+      <h1 className="text-[32px] sm:text-4xl">Créer un compte</h1>
       <p className="mt-2 text-zinc">Trois minutes suffisent. Aucune carte bancaire n'est demandée.</p>
       <Formulaire action={inscrire} envoyer="Créer mon compte" className="mt-8">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -35,6 +47,7 @@ export default function Inscription() {
         </label>
       </Formulaire>
       <p className="mt-6 text-[15px] text-zinc">Déjà inscrit ? <Link href="/connexion" className="font-semibold text-email underline-offset-4 hover:underline">Se connecter</Link></p>
+      </div>
     </div>
   );
 }

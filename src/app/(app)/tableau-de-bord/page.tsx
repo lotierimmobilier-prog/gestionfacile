@@ -67,7 +67,7 @@ export default async function TableauDeBord() {
     <div className="space-y-10">
       <header className="flex flex-wrap items-end justify-between gap-6 px-1">
         <div className="max-w-xl">
-          <h1 className="text-[44px]">Bonjour{c.prenom ? ` ${c.prenom}` : ""}.</h1>
+          <h1 className="text-[32px] sm:text-[44px]">Bonjour{c.prenom ? ` ${c.prenom}` : ""}.</h1>
           <p className="mt-2 text-lg text-zinc">
             {enGestion.length === 0 ? "Aucun logement en gestion pour l'instant."
               : `${pluriel(enGestion.length, "logement")} en gestion, dont ${loues} loué${loues > 1 ? "s" : ""}.`}

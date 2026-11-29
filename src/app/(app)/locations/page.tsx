@@ -29,7 +29,7 @@ export default async function Locations() {
   return (
     <div className="space-y-10">
       <header className="px-1">
-        <h1 className="text-[44px]">Locations</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Locations</h1>
         <p className="mt-2 text-lg text-zinc">
           {locations.length === 0 ? "Aucune location pour l'instant." : `${enCours} location${enCours > 1 ? "s" : ""} en cours.`}{" "}
           <Link href="/departs" className="font-semibold text-email underline-offset-4 hover:underline">Voir les départs</Link>

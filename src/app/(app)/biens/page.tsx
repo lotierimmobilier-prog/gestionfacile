@@ -25,7 +25,7 @@ export default async function Biens() {
     <div className="space-y-10">
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <h1 className="text-[44px]">Biens</h1>
+          <h1 className="text-[32px] sm:text-[44px]">Biens</h1>
           <p className="mt-2 text-lg text-zinc">
             {quota.illimite ? `${c.quota.utilises} logement${s} en gestion.`
               : `${c.quota.utilises} logement${s} sur les ${c.quota.maximum} de votre offre ${c.plan.nom}.`}

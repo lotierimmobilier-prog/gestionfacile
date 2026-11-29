@@ -27,7 +27,7 @@ export default async function Banque() {
   return (
     <div className="space-y-10">
       <header className="px-1">
-        <h1 className="text-[44px]">Banque</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Banque</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Préparez ici les fichiers à déposer sur le site de votre banque : prélèvements des loyers et virements aux propriétaires.</p>
       </header>
 

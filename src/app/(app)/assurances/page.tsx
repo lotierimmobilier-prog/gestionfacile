@@ -46,7 +46,7 @@ export default async function Assurances({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-10">
       <header className="px-1">
-        <h1 className="text-[44px]">Garantie des loyers impayés</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Garantie des loyers impayés</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Le contrat souscrit pour vos propriétaires, les locations couvertes, et la cotisation à régler chaque mois à l'assureur.</p>
       </header>
 

@@ -36,7 +36,7 @@ export default async function Mandats() {
   return (
     <div className="space-y-10">
       <header className="px-1">
-        <h1 className="text-[44px]">Mandats</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Mandats</h1>
         <p className="mt-2 text-lg text-zinc">
           {mandats.length === 0 ? "Aucun mandat de gestion pour l'instant." : `${mandats.length} mandat${mandats.length > 1 ? "s" : ""} au registre.`}
         </p>

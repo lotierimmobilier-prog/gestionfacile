@@ -32,7 +32,7 @@ export default async function Loyers({ searchParams }: { searchParams: Promise<{
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <h1 className="text-[44px]">Loyers {annee}</h1>
+          <h1 className="text-[32px] sm:text-[44px]">Loyers {annee}</h1>
           <p className="chiffres mt-2 text-lg text-zinc">
             {echeances.length === 0 ? "Aucun loyer appelé cette année." : (
               <>{euros(recu)} reçus sur {euros(appele)} appelés.{" "}

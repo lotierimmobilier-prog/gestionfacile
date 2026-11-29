@@ -60,7 +60,7 @@ export default async function Parametres() {
 
   return (
     <div className="space-y-10">
-      <h1 className="px-1 text-[44px]">Paramètres</h1>
+      <h1 className="px-1 text-[32px] sm:text-[44px]">Paramètres</h1>
       <Partie titre="Votre compte">
         <dl>
           {fiche.map(([libelle, valeur]) => (

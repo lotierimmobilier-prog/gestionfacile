@@ -42,7 +42,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-8">
       <header className="px-1">
-        <h1 className="text-[44px]">Documents</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Documents</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Bail, état des lieux, assurance, diagnostics, factures : rangés au même endroit, retrouvés en un clic. PDF ou photos.</p>
       </header>
 

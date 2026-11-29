@@ -50,7 +50,7 @@ export default async function Administration() {
       </header>
       <main className="mx-auto max-w-6xl space-y-8 px-5 py-8 md:px-8 md:py-10">
         <div className="px-1">
-          <h1 className="text-[44px]">Administration</h1>
+          <h1 className="text-[32px] sm:text-[44px]">Administration</h1>
           <p className="mt-2 text-lg text-zinc">
             {total()} compte{total() > 1 ? "s" : ""} : {total("particulier")} particulier{total("particulier") > 1 ? "s" : ""}, {total("sci")} SCI, {total("agence")} agence{total("agence") > 1 ? "s" : ""}.
             Vous réglez ici l'offre de chaque compte ; leurs données restent privées.

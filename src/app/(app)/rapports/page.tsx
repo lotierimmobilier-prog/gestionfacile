@@ -35,7 +35,7 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-8">
       <header className="px-1">
-        <h1 className="text-[44px]">Rapports</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Rapports</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Ce que vos logements ont rapporté et coûté dans l'année, et de quoi préparer votre déclaration de revenus.</p>
         <nav aria-label="Année" className="mt-5 flex flex-wrap gap-2">
           {[courante, courante - 1, courante - 2].map((a) => (

@@ -30,7 +30,7 @@ export default async function Depenses() {
   return (
     <div className="space-y-10">
       <header className="px-1">
-        <h1 className="text-[44px]">Dépenses</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Dépenses</h1>
         <p className="chiffres mt-2 text-lg text-zinc">
           {deLAnnee.length === 0 ? `Aucune dépense enregistrée en ${annee}.`
             : `${euros(total)} en ${annee}, dont ${euros(recuperable)} récupérables auprès de vos locataires.`}

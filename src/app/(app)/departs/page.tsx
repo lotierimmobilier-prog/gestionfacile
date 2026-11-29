@@ -27,7 +27,7 @@ export default async function Departs() {
   return (
     <div className="space-y-8">
       <header className="px-1">
-        <h1 className="text-[44px]">Départs</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Départs</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Chaque départ suit le même chemin : remise des clés, retenues, décompte, restitution du dépôt de garantie dans le délai légal.</p>
       </header>
       {departs.length === 0 ? (

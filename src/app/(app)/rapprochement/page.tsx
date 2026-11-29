@@ -53,7 +53,7 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-8">
       <header className="px-1">
-        <h1 className="text-[44px]">Rapprochement bancaire</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Rapprochement bancaire</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Déposez le relevé de votre compte : chaque virement reçu est rapproché du bon locataire, et le paiement s'enregistre.</p>
       </header>
 

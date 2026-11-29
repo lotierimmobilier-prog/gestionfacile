@@ -27,7 +27,7 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
     <div className="space-y-8">
       <header className="px-1">
         <p className="text-[15px] font-semibold text-email"><Link href="/biens" className="underline-offset-4 hover:underline">Biens</Link></p>
-        <h1 className="mt-2 text-[40px]">{lot.designation}</h1>
+        <h1 className="mt-2 text-[30px] sm:text-[40px]">{lot.designation}</h1>
       </header>
       <Partie titre="Fiche du logement">
         <Formulaire action={enregistrerLogement} envoyer="Enregistrer la fiche" className="max-w-2xl">

@@ -21,7 +21,7 @@ export default async function Modeles() {
   return (
     <div className="space-y-8">
       <header className="px-1">
-        <h1 className="text-[44px]">Modèles de courriers</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Modèles de courriers</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Le texte de vos lettres de relance. La formule d'appel au locataire, le total dû et la date sont ajoutés d'eux-mêmes.</p>
       </header>
 

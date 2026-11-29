@@ -13,7 +13,7 @@ export default function Guides() {
   return (
     <div className="max-w-3xl">
       <JsonLd donnees={donneesFil([{ nom: "Accueil", chemin: "/" }, { nom: "Guides", chemin: "/guides" }])} />
-      <h1 className="text-[44px]">Guides du bailleur</h1>
+      <h1 className="text-[32px] sm:text-[44px]">Guides du bailleur</h1>
       <p className="mt-3 text-lg text-zinc">Les règles du bail d'habitation, expliquées simplement. Chaque guide cite sa source officielle et la date à laquelle nous l'avons consultée.</p>
       <ul className="mt-8 grid gap-4">
         {GUIDES.map((g) => (

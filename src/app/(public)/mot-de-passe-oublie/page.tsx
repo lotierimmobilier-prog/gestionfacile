@@ -7,7 +7,7 @@ export const metadata = { title: "Mot de passe oublié", robots: { index: false,
 
 export default function MotDePasseOublie() {
   return (
-    <div className="mx-auto max-w-md rounded-(--radius-carte) bg-lave p-7 sm:p-9">
+    <div className="mx-auto w-full max-w-md rounded-(--radius-carte) border border-filet bg-page p-6 sm:p-9">
       <h1 className="text-4xl">Mot de passe oublié</h1>
       <p className="mt-2 text-zinc">Indiquez l'adresse e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
       <Formulaire action={demanderNouveauMotDePasse} envoyer="Recevoir le lien" className="mt-8">

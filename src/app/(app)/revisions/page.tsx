@@ -29,7 +29,7 @@ export default async function Revisions() {
   return (
     <div className="space-y-8">
       <header className="px-1">
-        <h1 className="text-[44px]">Révisions de loyer</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Révisions de loyer</h1>
         <p className="mt-2 text-lg text-zinc">
           {lignes.length === 0 ? "Aucune révision à faire pour l'instant. Chaque bail y revient à sa date anniversaire."
             : `${lignes.length} bail${lignes.length > 1 ? "ux arrivés" : " arrivé"} à sa date de révision, dont ${possibles} prêt${possibles > 1 ? "s" : ""} à appliquer.`}

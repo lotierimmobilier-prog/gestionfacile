@@ -46,7 +46,7 @@ export default async function ComptesRendus({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-10">
       <header className="px-1">
-        <h1 className="text-[44px]">Comptes rendus de gestion</h1>
+        <h1 className="text-[32px] sm:text-[44px]">Comptes rendus de gestion</h1>
         <p className="mt-2 max-w-2xl text-lg text-zinc">Pour chaque mandat et chaque période : les loyers encaissés, vos honoraires, les dépenses payées, et ce qui revient au propriétaire.</p>
       </header>
 

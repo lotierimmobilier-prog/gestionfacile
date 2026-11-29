@@ -15,7 +15,7 @@ export default async function NouveauMotDePasse() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-5 py-10">
       <LogoProduit />
-      <div className="rounded-(--radius-carte) bg-lave p-7 sm:p-9">
+      <div className="rounded-(--radius-carte) border border-filet bg-page p-6 sm:p-9">
         <h1 className="text-4xl">Nouveau mot de passe</h1>
         <p className="mt-2 text-zinc">Pour le compte {data.user.email}.</p>
         <Formulaire action={changerMotDePasse} envoyer="Enregistrer le mot de passe" className="mt-8">

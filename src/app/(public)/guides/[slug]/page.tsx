@@ -30,7 +30,7 @@ export default async function PageGuide({ params }: { params: Promise<{ slug: st
       <nav aria-label="Fil d'Ariane" className="text-[15px] font-semibold text-email">
         <Link href="/guides" className="underline-offset-4 hover:underline">Guides</Link>
       </nav>
-      <h1 className="mt-4 text-[44px]">{g.titre}</h1>
+      <h1 className="mt-4 text-[32px] sm:text-[44px]">{g.titre}</h1>
       <p className="mt-2 text-sm text-zinc">Mis à jour le <time dateTime={g.misAJourLe}>{dateLongue(g.misAJourLe)}</time></p>
       <p className="mt-6 rounded-(--radius-carte) bg-lave p-6 text-xl font-medium leading-normal">{g.resume}</p>
 

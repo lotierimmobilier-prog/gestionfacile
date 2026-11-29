@@ -4,7 +4,7 @@ import { cloneElement, useId, type ComponentProps, type ReactElement, type React
 const base = "font-semibold disabled:opacity-50";
 const pilule = "inline-flex min-h-12 items-center justify-center rounded-full px-6 text-[16px]";
 const tons = {
-  plein: `${pilule} degrade text-white shadow-[0_10px_24px_-12px_rgba(1,19,49,.55)] hover:brightness-110`,
+  plein: `${pilule} degrade text-white hover:brightness-110`,
   contour: `${pilule} bg-email-pale text-email hover:bg-[color-mix(in_srgb,var(--color-email)_18%,white)]`,
   discret: "text-[16px] text-email underline-offset-4 hover:underline",
 };
@@ -51,7 +51,7 @@ export function numeroDePlaque(adresse: string | null, rang: number): string {
 
 /** Carte blanche arrondie, posée sur le fond pâle. */
 export function Carte({ className = "", ...props }: ComponentProps<"div">) {
-  return <div className={`rounded-(--radius-carte) bg-page p-6 sm:p-7 ${className}`} {...props} />;
+  return <div className={`rounded-(--radius-carte) border border-filet bg-page p-5 sm:p-7 ${className}`} {...props} />;
 }
 
 /** Partie de page : un titre, une action éventuelle, puis le contenu dans une carte. */
@@ -61,7 +61,7 @@ export function Partie({ titre, action, children, className = "", id, nue = fals
   return (
     <section id={id} className={`scroll-mt-8 ${className}`}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
-        <h2 className="text-[26px]">{titre}</h2>
+        <h2 className="text-[22px] sm:text-[26px]">{titre}</h2>
         {action}
       </div>
       {nue ? children : <Carte>{children}</Carte>}
