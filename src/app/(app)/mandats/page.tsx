@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
-import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { enregistrerIbanProprietaire } from "@/lib/actions-banque";
-import { creerMandat, rattacherLot } from "@/lib/actions-pro";
-import { creerAccesProprietaire, revoquerAccesProprietaire } from "@/lib/actions-proprietaire";
+import { nomProprietaire, type LotCourt, type Mandat } from "@/components/mandats/fiche-mandat";
+import { Bouton, Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
+import { creerMandat } from "@/lib/actions-pro";
 import { taux } from "@/lib/crg";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
@@ -12,25 +12,28 @@ import { supabaseServeur } from "@/lib/supabase/serveur";
 
 export const metadata = { title: "Mandats" };
 
-type Mandat = { id: string; numero: number; date_debut: string; taux_honoraires: number; proprietaires: { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; iban_fin: string | null } };
-type LotCourt = { id: string; designation: string; mandat_id: string | null; est_demo: boolean };
-const nomProprietaire = (p: Mandat["proprietaires"]) => [p.civilite, p.prenom, p.nom].filter(Boolean).join(" ");
+const sansAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Un numéro (« 12 », « n° 12 ») cherche le mandat ; un texte cherche dans le nom, le prénom, l'e-mail du propriétaire et ses logements. */
+function correspond(x: Mandat, lots: LotCourt[], q: string) {
+  const t = sansAccent(q.trim().replace(/^(mandat\s*)?n°?\s*/i, ""));
+  if (!t) return true;
+  if (/^\d+$/.test(t)) return String(x.numero) === t || String(x.numero).startsWith(t);
+  const foin = sansAccent([x.proprietaires.prenom, x.proprietaires.nom, x.proprietaires.email ?? "", ...lots.map((l) => l.designation)].join(" "));
+  return t.split(/\s+/).every((mot) => foin.includes(mot));
+}
 
-export default async function Mandats() {
+export default async function Mandats({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = "" } = await searchParams;
   const c = await contexte();
   if (c.plan.edition !== "pro") notFound();
   const supabase = await supabaseServeur();
-  const [{ data: m }, { data: l }, { data: b }, { data: avecAcces }] = await Promise.all([
+  const [{ data: m }, { data: l }] = await Promise.all([
     supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, proprietaires(id, civilite, prenom, nom, email, iban_fin)").eq("organisation_id", c.organisation.id).order("numero"),
     supabase.from("lots").select("id, designation, mandat_id, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
-    supabase.from("baux").select("lot_id").eq("organisation_id", c.organisation.id),
-    supabase.rpc("proprietaires_avec_acces", { p_org: c.organisation.id }),
   ]);
-  const accesActifs = new Set((avecAcces ?? []) as string[]);
   const mandats = (m ?? []) as unknown as Mandat[];
   const lots = ((l ?? []) as LotCourt[]).filter((x) => !x.est_demo);
-  const loues = new Set((b ?? []).map((x) => x.lot_id as string));
-  const libres = lots.filter((x) => !x.mandat_id && !loues.has(x.id));
+  const trouves = mandats.filter((x) => correspond(x, lots.filter((lot) => lot.mandat_id === x.id), q));
   const gerer = peutGerer(c.role);
 
   return (
@@ -44,65 +47,37 @@ export default async function Mandats() {
 
       {mandats.length > 0 && (
         <Partie titre="Registre des mandats" nue>
-          <ul className="space-y-4">
-            {mandats.map((x) => {
-              const siens = lots.filter((lot) => lot.mandat_id === x.id);
-              return (
-                <li key={x.id}>
-                  <Carte className="grid gap-x-10 gap-y-4 lg:grid-cols-[1fr_1fr]">
-                    <div>
-                      <h3 className="flex flex-wrap items-center gap-3 text-xl font-semibold">{nomProprietaire(x.proprietaires)}<Etat ton="marque">Mandat n° {x.numero}</Etat></h3>
-                      <p className="mt-1 text-[15px] text-zinc">
-                        Depuis le {dateLongue(x.date_debut)}. Honoraires : {taux(x.taux_honoraires)} % HT des encaissements.
-                      </p>
-                      <p className="mt-2 text-[15px]">{x.proprietaires.iban_fin ? `Reversements sur l'IBAN se terminant par ${x.proprietaires.iban_fin}.` : "IBAN du propriétaire à renseigner pour ses virements."}</p>
-                      <p className="mt-2 text-[15px]">{siens.length ? `Logements : ${siens.map((s) => s.designation).join(", ")}.` : "Aucun logement rattaché."}</p>
-                    </div>
-                    <div className="space-y-5">
-                    {gerer && (
-                      <Formulaire action={enregistrerIbanProprietaire} envoyer="Enregistrer l'IBAN" className="flex flex-wrap items-end gap-3 space-y-0!">
-                        <input type="hidden" name="proprietaire" value={x.proprietaires.id} />
-                        <Champ libelle={`IBAN du propriétaire, mandat n° ${x.numero}`}><input name="iban" required autoComplete="off" className={classeSaisie} /></Champ>
-                      </Formulaire>
-                    )}
-                    {gerer && (
-                      <div className="rounded-2xl bg-lave p-4">
-                        <h4 className="font-semibold">Espace en ligne du propriétaire</h4>
-                        <p className="mt-1 text-[15px] text-zinc">
-                          {accesActifs.has(x.proprietaires.id)
-                            ? "Un lien est actif : il voit ses logements, ses loyers et ses comptes rendus de gestion. Un nouveau lien remplace le précédent."
-                            : "Donnez-lui un lien personnel : il suit ses logements, ses loyers et télécharge ses comptes rendus de gestion, sans compte ni mot de passe."}
-                        </p>
-                        <Formulaire action={creerAccesProprietaire} envoyer={accesActifs.has(x.proprietaires.id) ? "Créer un nouveau lien" : "Créer le lien"} className="mt-3">
-                          <input type="hidden" name="proprietaire" value={x.proprietaires.id} />
-                          {x.proprietaires.email && (
-                            <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" name="envoyer" defaultChecked className="h-4 w-4 accent-email" />Envoyer le lien à {x.proprietaires.email}<span className="sr-only"> (mandat n° {x.numero})</span></label>
-                          )}
-                        </Formulaire>
-                        {accesActifs.has(x.proprietaires.id) && (
-                          <form action={revoquerAccesProprietaire} className="mt-2"><input type="hidden" name="proprietaire" value={x.proprietaires.id} />
-                            <button className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Révoquer le lien<span className="sr-only"> de {nomProprietaire(x.proprietaires)}</span></button></form>
-                        )}
-                      </div>
-                    )}
-                    {gerer && libres.length > 0 && (
-                      <Formulaire action={rattacherLot} envoyer="Rattacher ce logement" className="flex flex-wrap items-end gap-3 space-y-0!">
-                        <input type="hidden" name="mandat" value={x.id} />
-                        <Champ libelle={`Logement à rattacher au mandat n° ${x.numero}`}>
-                          <select name="lot" className={classeSaisie} defaultValue="">
-                            <option value="" disabled>Choisir…</option>
-                            {libres.map((s) => <option key={s.id} value={s.id}>{s.designation}</option>)}
-                          </select>
-                        </Champ>
-                      </Formulaire>
-                    )}
-                    </div>
-                  </Carte>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="mt-4 px-1 text-[15px] text-zinc">Un logement se rattache à son mandat avant sa première location : sa comptabilité en dépend.</p>
+          <form role="search" action="/mandats" className="mb-5 flex flex-wrap items-end gap-3">
+            <Champ libelle="Rechercher un mandat" aide="Numéro de mandat, nom du propriétaire, e-mail ou logement.">
+              <input name="q" type="search" defaultValue={q} placeholder="Ex. 12 ou Dupont" autoComplete="off" className={classeSaisie} />
+            </Champ>
+            <Bouton type="submit">Rechercher</Bouton>
+            {q && <Link href="/mandats" className="min-h-11 content-center px-2 font-semibold underline">Tout afficher</Link>}
+          </form>
+          {trouves.length === 0 ? (
+            <p className="px-1 text-zinc">Aucun mandat ne correspond à « {q} ».</p>
+          ) : (
+            <ul className="space-y-3">
+              {trouves.map((x) => {
+                const siens = lots.filter((lot) => lot.mandat_id === x.id);
+                return (
+                  <li key={x.id}>
+                    <Link href={`/mandats/${x.id}`} className="block">
+                      <Carte className="flex flex-wrap items-center justify-between gap-3 transition hover:shadow-md">
+                        <div>
+                          <p className="flex flex-wrap items-center gap-3 text-lg font-semibold">{nomProprietaire(x.proprietaires)}<Etat ton="marque">Mandat n° {x.numero}</Etat></p>
+                          <p className="mt-1 text-[15px] text-zinc">
+                            Depuis le {dateLongue(x.date_debut)} · {taux(x.taux_honoraires)} % HT · {siens.length ? `${siens.length} logement${siens.length > 1 ? "s" : ""}` : "aucun logement rattaché"}
+                          </p>
+                        </div>
+                        <span className="font-semibold text-email">Ouvrir la fiche →</span>
+                      </Carte>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Partie>
       )}
 
