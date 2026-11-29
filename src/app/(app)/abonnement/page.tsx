@@ -1,7 +1,7 @@
 import { ChoixFormule } from "@/components/choix-formule";
 import { Formulaire } from "@/components/formulaires";
 import { Carte, Message, Partie } from "@/components/ui";
-import { annulerDemandeOffre, resilierAbonnement } from "@/lib/actions-abonnement";
+import { annulerDemandeOffre, resilierAbonnement, testerFormule } from "@/lib/actions-abonnement";
 import { estProprietaire } from "@/lib/droits";
 import { NOM_PRODUIT } from "@/lib/produit";
 import { premierPrix, prixIllimite, prixPourLogements, type Palier } from "@/lib/tarifs";
@@ -52,6 +52,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
   const actuelle = plans.find((x) => x.code === c.plan.code);
   const fonctionsActuelles = actuelle ? actuelle.plan_fonctionnalites.map((x) => libelleDe.get(x.fonctionnalite_code) ?? x.fonctionnalite_code) : [];
   const titulaire = estProprietaire(c.role);
+  const { data: admin } = await supabase.rpc("est_admin_plateforme");
 
   return (
     <div className="space-y-8">
@@ -67,6 +68,24 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
         <Message ton="alerte">
           Votre offre {c.plan.nom} comprend {c.quota.maximum} logements et vous les utilisez tous. Pour en ajouter, passez à l'offre supérieure. Vos données actuelles restent intactes.
         </Message>
+      )}
+
+      {admin === true && (
+        <Partie titre="Tester une formule (administration)">
+          <Carte>
+            <p className="text-[15px] text-zinc">Réservé à l'administration : mettez ce compte sur une autre formule, tout de suite, pour la tester. Vos données ne sont pas touchées ; les pages et les options changent selon la formule. Le nom, le type du compte et les mentions légales de l'agence restent enregistrés.</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              {plans.map((pl) => (
+                <form key={pl.code} action={testerFormule}>
+                  <input type="hidden" name="plan" value={pl.code} />
+                  <button disabled={pl.code === c.plan.code} className={`min-h-11 rounded-full px-5 font-semibold ${pl.code === c.plan.code ? "bg-email-pale text-email" : "border border-filet hover:bg-zinc-pale"}`}>
+                    {pl.nom}{pl.code === c.plan.code ? " (actuelle)" : ""}
+                  </button>
+                </form>
+              ))}
+            </div>
+          </Carte>
+        </Partie>
       )}
 
       <Partie titre="Votre offre">

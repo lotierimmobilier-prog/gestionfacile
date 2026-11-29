@@ -40,3 +40,16 @@ export async function annulerDemandeOffre(f: FormData) {
   await supabase.rpc("annuler_demande_offre", { p_org: c.organisation.id });
   revalidatePath("/", "layout");
 }
+
+/** Réservé à l'administration de la plateforme : met le compte ouvert sur la formule choisie, tout de suite, pour la tester. Les données ne sont jamais touchées. */
+export async function testerFormule(f: FormData) {
+  const c = await contexte();
+  const plan = String(f.get("plan") ?? "");
+  if (!["gratuit", "plus", "pro"].includes(plan)) return;
+  const supabase = await supabaseServeur();
+  const { data: admin } = await supabase.rpc("est_admin_plateforme");
+  if (!admin) return;
+  const { error } = await supabase.rpc("admin_changer_offre", { p_org: c.organisation.id, p_plan: plan, p_statut: "actif", p_essai_fin: null });
+  if (error) console.error("tester formule", error.code);
+  revalidatePath("/", "layout");
+}
