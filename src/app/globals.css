@@ -57,3 +57,21 @@ h1, h2, .etroit {
   outline: 3px solid color-mix(in srgb, var(--color-email) 55%, white);
   outline-offset: 2px;
 }
+
+/* ---- Page d'accueil : mouvements discrets. Tous coupés si le visiteur réduit les animations. ---- */
+.reflet { position: relative; overflow: hidden; }
+.reflet::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.5) 50%, transparent 65%);
+  transform: translateX(-120%); animation: reflet 4.2s ease-in-out infinite;
+}
+@keyframes reflet { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+.coche-seq { opacity: 0.35; animation: coche-seq 7s infinite; }
+.coche-seq::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border-radius: 4px; border: 1.5px solid currentColor; }
+@keyframes coche-seq { 0%, 8% { opacity: 0.35; } 18%, 88% { opacity: 1; } 100% { opacity: 0.35; } }
+.pouls { animation: pouls 2.2s infinite; }
+@keyframes pouls { 0% { box-shadow: 0 0 0 0 rgb(46 189 114 / 0.5); } 70%, 100% { box-shadow: 0 0 0 12px rgb(46 189 114 / 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .reflet::after, .coche-seq, .pouls { animation: none; }
+  .coche-seq { opacity: 1; }
+}

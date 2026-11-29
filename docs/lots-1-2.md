@@ -673,3 +673,8 @@ Migration `20261127000042_automatisations.sql`, vérifications `supabase/tests/9
 Migration `20261127000043_gli_marge.sql`, vérifications dans `supabase/tests/90_gli.sql`. Le contrat porte une **marge** (points de % du loyer charges comprises). Pour un logement sous mandat : le propriétaire est facturé (taux + marge), l'assureur est payé au taux du contrat, sur un **bordereau mensuel qui n'affiche jamais la marge** (`/assurances/bordereau/<id>`).
 La marge est constatée au compte 7062 (créé au premier besoin) et passe des fonds mandants au compte de l'agence au paiement de la cotisation. Le compte rendu de gestion déduit ce que le propriétaire supporte (cotisation + marge). Changer la marge ne touche jamais une cotisation déjà établie ; un logement de l'agence elle-même n'a pas de marge.
 **À valider** : régime de TVA de la marge (expert-comptable), statut d'intermédiaire d'assurance et mention des frais au mandat (juriste).
+
+## Nouvelle page d'accueil (pistes A + E + D)
+
+Choisie parmi cinq aperçus (accueil, 29 novembre 2026). Ouverture : titre à police variable dont le mot-clé s'allège sous le curseur (`TitreVivant`), suivi des loyers qui vit (`LoyersEnDirect`), bouton à reflet. Puis trois chapitres avec un téléphone qui change d'écran (`Chapitres`), puis une grille de tuiles aux mouvements discrets (`TuileLumineuse`, animations CSS dans `globals.css`).
+Toutes les animations sont coupées avec « réduire les animations » ; les noms et montants sont des exemples marqués comme tels ; aucun chiffre ni avis inventé. Aucun code d'Originkit repris (licence) : seulement des idées de mouvement réécrites.

@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Chapitres } from "@/components/accueil/chapitres";
+import { LoyersEnDirect } from "@/components/accueil/loyers-en-direct";
+import { TitreVivant } from "@/components/accueil/titre-vivant";
+import { TuileLumineuse } from "@/components/accueil/tuile-lumineuse";
 import { JsonLd, donneesFaq, donneesLogiciel, donneesSite } from "@/components/donnees-structurees";
 import { LienBouton, Signature } from "@/components/ui";
 import { faq } from "@/contenu/faq";
@@ -6,34 +10,26 @@ import { GUIDES } from "@/contenu/guides";
 import { lotsGratuits } from "@/lib/offre-gratuite";
 import { NOM_PRODUIT } from "@/lib/produit";
 
-// L'aperçu de l'accroche : le suivi des loyers d'une année. p = payé, r = en retard, a = en attente, . = à venir.
-const SUIVI = [
-  { nom: "Appartement T2", adresse: "12 rue des Lilas, Lyon", mois: "ppppppppppa." },
-  { nom: "Studio meublé", adresse: "4 place du Marché, Villeurbanne", mois: "pppppppppr.." },
-  { nom: "Garage n° 4", adresse: "3 rue de la Paix, Lyon", mois: "ppppppppppp." },
-];
-const MOIS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const MOIS_LONGS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const ETAT: Record<string, { classe: string; nom: string }> = {
-  p: { classe: "bg-acquit", nom: "payé" }, r: { classe: "bg-tampon", nom: "en retard" }, a: { classe: "bg-[#e3a008]", nom: "en attente" }, ".": { classe: "bg-filet", nom: "à venir" },
-};
-/** « janvier à octobre : payé ; novembre : en attente » : la lecture du suivi pour qui ne voit pas les couleurs. */
-function lecture(mois: string) {
-  const parts: string[] = [];
-  let debut = 0;
-  for (let i = 1; i <= mois.length; i++) {
-    if (i === mois.length || mois[i] !== mois[debut]) {
-      parts.push(`${i - debut > 1 ? `${MOIS_LONGS[debut]} à ${MOIS_LONGS[i - 1]}` : MOIS_LONGS[debut]} : ${ETAT[mois[debut]].nom}`);
-      debut = i;
-    }
-  }
-  return parts.join(" ; ");
-}
-
-const ETAPES = [
-  { titre: "Décrivez votre location", texte: "Le logement, le locataire, le loyer et les charges. Trois minutes suffisent pour la première." },
-  { titre: "Quittancio prépare", texte: "Avis d'échéance, quittance, lettre de révision, régularisation des charges : chaque document est prêt à sa date." },
-  { titre: "Vous validez", texte: "Vous relisez, vous envoyez. Rien ne part au nom du bailleur sans votre accord." },
+// Les trois chapitres : le texte à gauche, l'écran du téléphone à droite (exemples, sans chiffres réels).
+const ligneLoyer = (nom: string, montant: string, etat: string, ton: string) => (
+  <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-filet bg-page px-3.5 py-3 text-[15px]">
+    <span>{nom}<span className="chiffres block text-[13px] text-zinc">{montant}</span></span><span className={`font-semibold ${ton}`}>{etat}</span>
+  </div>
+);
+const interrupteur = (libelle: string, actif: boolean) => (
+  <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-filet bg-page px-3.5 py-3 text-[15px]">
+    {libelle}<span className={`relative h-6 w-10 shrink-0 rounded-full ${actif ? "bg-email" : "bg-filet"}`}><span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-page ${actif ? "left-[19px]" : "left-[3px]"}`} /></span>
+  </div>
+);
+const CHAPITRES = [
+  { titre: "Encaisser", texte: "Chaque échéance est suivie, chaque virement rapproché du bon loyer. Vous voyez d'un coup d'œil qui a payé.",
+    ecran: <><p className="mb-3 text-lg font-semibold">Loyers</p>{ligneLoyer("Camille D.", "650,00 €", "Payé", "text-[#0f7a3d]")}{ligneLoyer("Léa R.", "480,00 €", "Payé", "text-[#0f7a3d]")}{ligneLoyer("Sam P.", "720,00 €", "En retard", "text-[#b4281d]")}</> },
+  { titre: "Documenter", texte: "Quittance, révision, relance, attestation pour la CAF : les documents se préparent à partir du bail, à vos couleurs.",
+    ecran: <><p className="mb-3 text-lg font-semibold">Documents</p>
+      <div className="rounded-lg border border-filet bg-page p-4 text-[13px] leading-relaxed shadow-[0_12px_24px_-16px_rgba(1,19,49,0.4)]"><b className="mb-1 block text-[15px]">Quittance de loyer</b>Reçu de Camille Durand, 700,00 €, novembre.<hr className="my-2 border-filet" />Loyer 650,00 €<br />Charges 50,00 €</div>
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-filet bg-page px-3.5 py-3 text-[15px]"><span>Attestation CAF<span className="block text-[13px] text-zinc">Cerfa 10842, préremplie</span></span><span className="font-semibold text-email">Voir</span></div></> },
+  { titre: "Automatiser", texte: "Avis d'échéance, quittances, alertes de retard, révision : vous choisissez ce qui part tout seul, et vous gardez la main.",
+    ecran: <><p className="mb-3 text-lg font-semibold">Automatismes</p>{interrupteur("Avis d'échéance", true)}{interrupteur("Quittance dès le paiement", true)}{interrupteur("Alerte de retard", true)}{interrupteur("Révision du loyer", false)}</> },
 ];
 
 const RELANCES = [
@@ -44,7 +40,6 @@ const RELANCES = [
 ];
 
 const ET_AUSSI = [
-  { titre: "La révision du loyer", texte: "Calculée avec l'indice officiel (IRL, ILC pour un local commercial) et refusée pour un logement classé F ou G." },
   { titre: "Les charges", texte: "Les provisions sont comparées aux charges réelles : le solde à réclamer ou à rendre est calculé pour vous." },
   { titre: "Les travaux", texte: "Chaque intervention avec son prestataire, ses photos et ses factures. Votre locataire signale un problème depuis son espace." },
   { titre: "La déclaration de revenus", texte: "Un récapitulatif PDF des loyers et des dépenses de l'année, par logement." },
@@ -79,64 +74,75 @@ export default async function Accueil() {
       <JsonLd donnees={donneesLogiciel(LOTS_GRATUITS)} />
       <JsonLd donnees={donneesFaq(LOTS_GRATUITS)} />
 
-      {/* Accroche : ce que le bailleur voit chaque jour, à sa taille réelle. */}
-      <section className="grid items-center gap-10 pt-2 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
-        <div>
-          <h1 className="text-balance text-[40px] leading-[1.04] sm:text-[56px]">Vos loyers suivis, vos quittances envoyées, sans y penser.</h1>
-          <p className="mt-5 max-w-lg text-lg leading-relaxed text-zinc sm:text-xl">
-            {NOM_PRODUIT} prépare les avis d'échéance, les quittances, la révision du loyer et les charges. Vous relisez, vous validez.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <LienBouton href="/inscription" className="min-h-14! px-7! text-[17px]!">Créer mon compte gratuit</LienBouton>
-            <LienBouton href="#fonctionnement" ton="discret">Voir comment ça marche</LienBouton>
+      {/* Accroche : le suivi des loyers en direct, sur une grille légère. */}
+      <section className="relative -mx-5 px-5 pb-2 pt-2 md:-mx-10 md:px-10">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-70"
+          style={{ backgroundImage: "linear-gradient(var(--color-filet) 1px, transparent 1px), linear-gradient(90deg, var(--color-filet) 1px, transparent 1px)", backgroundSize: "44px 44px", maskImage: "radial-gradient(70% 80% at 72% 30%, #000 5%, transparent 75%)", WebkitMaskImage: "radial-gradient(70% 80% at 72% 30%, #000 5%, transparent 75%)" }} />
+        <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
+          <div>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-email-fonce">Logiciel de gestion locative</p>
+            <div className="mt-3"><TitreVivant debut="Vos loyers se suivent" mot="tout seuls." /></div>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc sm:text-xl">
+              {NOM_PRODUIT} prépare les avis d'échéance, les quittances, la révision du loyer et les charges. Vous relisez, vous validez.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <LienBouton href="/inscription" className="reflet min-h-14! px-7! text-[17px]!">Créer mon compte gratuit</LienBouton>
+              <LienBouton href="#fonctionnement" ton="discret">Voir comment ça marche</LienBouton>
+            </div>
+            <p className="mt-5 text-[15px] text-zinc">Gratuit jusqu'à {gratuit}, sans limite de durée. Aucune carte bancaire demandée.</p>
           </div>
-          <p className="mt-5 text-[15px] text-zinc">Gratuit jusqu'à {gratuit}, sans limite de durée. Aucune carte bancaire demandée.</p>
-        </div>
-
-        <div className={fenetre}>
-          <div className="flex items-center justify-between border-b border-filet px-4 py-3 sm:px-5">
-            <p className="text-[15px] font-semibold">Loyers 2026</p>
-            <p className="text-sm text-zinc">Aperçu</p>
-          </div>
-          <ul className="divide-y divide-filet px-4 sm:px-5">
-            {SUIVI.map((l) => (
-              <li key={l.nom} className="py-3.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <p className="font-semibold">{l.nom}</p>
-                  <p className="text-[13px] text-zinc">{l.adresse}</p>
-                </div>
-                <div role="img" aria-label={lecture(l.mois)} className="mt-2.5">
-                  <div className="grid grid-cols-12 gap-1">
-                    {[...l.mois].map((x, i) => <span key={i} className={`h-2.5 rounded-sm ${ETAT[x].classe}`} />)}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div aria-hidden="true" className="grid grid-cols-12 gap-1 px-4 pb-3 pt-1 text-center text-[11px] font-medium text-zinc sm:px-5">
-            {MOIS.map((m, i) => <span key={i}>{m}</span>)}
-          </div>
-          <div className="border-t border-filet bg-lave px-4 py-4 sm:px-5">
-            <p className="text-[15px] font-semibold">À faire</p>
-            <ul className="mt-2 space-y-3 text-[15px]">
-              <li className="flex items-start justify-between gap-4"><span>Studio meublé : loyer d'octobre en retard<span className="block text-sm text-zinc">Relance prête à envoyer</span></span><span className="shrink-0 font-semibold text-email">Voir</span></li>
-              <li className="flex items-start justify-between gap-4"><span>Appartement T2 : révision au 1er décembre<span className="chiffres block text-sm text-zinc">507,00 € → 511,42 €</span></span><span className="shrink-0 font-semibold text-email">Valider</span></li>
-            </ul>
-          </div>
+          <LoyersEnDirect />
         </div>
       </section>
 
       <section id="fonctionnement" className={section} aria-labelledby="t-temps">
-        <h2 id="t-temps" className={h2}>Trois temps, toujours les mêmes</h2>
-        <ol className="mt-8 grid gap-8 sm:grid-cols-3 sm:gap-10">
-          {ETAPES.map((e, i) => (
-            <li key={e.titre} className="border-t-2 border-encre pt-4">
-              <p className="chiffres text-[15px] font-semibold text-zinc">Étape {i + 1}</p>
-              <h3 className="mt-1 text-xl font-semibold">{e.titre}</h3>
-              <p className="mt-2 text-zinc">{e.texte}</p>
-            </li>
-          ))}
-        </ol>
+        <h2 id="t-temps" className={h2}>Encaisser, documenter, automatiser</h2>
+        <div className="mt-8"><Chapitres chapitres={CHAPITRES} /></div>
+      </section>
+
+      <section id="automatismes" className={section} aria-labelledby="t-auto">
+        <h2 id="t-auto" className={h2}>Tout ce qu'un bailleur n'a plus à faire</h2>
+        <p className="mt-3 max-w-2xl text-lg text-zinc">Du premier loyer à la reprise du logement, chaque tâche répétitive a son automatisme. Vous gardez la main : rien ne part sans que vous l'ayez choisi.</p>
+        <div className="mt-8 grid gap-3 md:grid-cols-6">
+          <TuileLumineuse className="md:col-span-3">
+            <h3 className="text-lg font-semibold">Révision du loyer</h3>
+            <p className="mt-1 text-[15px] text-zinc">Calculée avec l'indice officiel (IRL, ILC pour un local commercial) et refusée pour un logement classé F ou G. Avec les offres Plus et Pro, appliquée toute seule, lettre au locataire comprise.</p>
+            <p className="chiffres mt-4 text-3xl font-bold tracking-tight">507,00 € <span className="text-xl font-normal text-zinc">→ 511,42 €</span></p>
+            <p className="mt-1 text-[12px] font-medium uppercase tracking-[0.08em] text-zinc">Exemple</p>
+          </TuileLumineuse>
+          <TuileLumineuse className="md:col-span-3">
+            <h3 className="text-lg font-semibold">Attestation pour la CAF</h3>
+            <p className="mt-1 text-[15px] text-zinc">Le formulaire officiel de la CAF ou de la MSA (Cerfa 10842), prérempli à partir du bail. Vous le relisez, le signez et l'envoyez : elle n'est délivrée que sur votre demande.</p>
+            <ul className="mt-4 space-y-1.5 text-[14px]">
+              {["Bailleur et locataire", "Logement et loyer", "Locataire à jour de ses loyers", "Date et signature"].map((t, i) => <li key={t} className="coche-seq" style={{ animationDelay: `${i * 0.5}s` }}>{t}</li>)}
+            </ul>
+          </TuileLumineuse>
+          <TuileLumineuse className="md:col-span-4">
+            <h3 className="text-lg font-semibold">Reprise du logement</h3>
+            <p className="mt-1 text-[15px] text-zinc">Vous reprenez le logement pour l'habiter : la lettre de congé et le planning à respecter, date par date, avec le préavis de six mois (trois en meublé).</p>
+            <ol className="mt-5 grid grid-cols-5 gap-1 text-center text-[12px] text-zinc">
+              {["Préparer", "Envoi conseillé", "Date limite", "Fin du bail", "Dépôt de garantie"].map((t, i) => (
+                <li key={t} className="relative pt-5"><span aria-hidden="true" className={`absolute left-1/2 top-0 h-2.5 w-2.5 -translate-x-1/2 rounded-full ${i < 3 ? "bg-email" : "bg-filet"}`} />{t}</li>
+              ))}
+            </ol>
+          </TuileLumineuse>
+          <TuileLumineuse className="md:col-span-2">
+            <h3 className="text-lg font-semibold">Banque</h3>
+            <p className="mt-1 text-[15px] text-zinc">Importez vos relevés, ou connectez votre banque avec une offre payante : chaque virement est rapproché du bon loyer.</p>
+            <p className="mt-4 flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" className="pouls h-3 w-3 rounded-full bg-acquit" />Lecture chaque nuit</p>
+          </TuileLumineuse>
+          <TuileLumineuse className="md:col-span-3">
+            <h3 className="text-lg font-semibold">Alertes</h3>
+            <p className="mt-1 text-[15px] text-zinc">« Votre locataire a payé », « un loyer est en retard » : un e-mail par nuit, sans ouvrir l'application.</p>
+            <p className="mt-4 rounded-xl bg-lave px-4 py-3 text-[14px]">Paiement reçu <span className="text-zinc">· exemple</span></p>
+          </TuileLumineuse>
+          <TuileLumineuse className="md:col-span-3">
+            <h3 className="text-lg font-semibold">Garantie des loyers impayés, pour les agences</h3>
+            <p className="mt-1 text-[15px] text-zinc">Le propriétaire est facturé avec votre marge, l'assureur est payé au taux du contrat sur un bordereau qui n'affiche jamais la marge.</p>
+            <div aria-hidden="true" className="mt-4 flex h-3 overflow-hidden rounded-full bg-filet"><i className="block h-full w-[72%] bg-email" /><i className="block h-full w-[28%] bg-[color-mix(in_srgb,var(--color-email)_45%,white)]" /></div>
+            <p className="mt-2 flex justify-between text-[12px] text-zinc"><span>Cotisation à l'assureur</span><span>Votre marge</span></p>
+          </TuileLumineuse>
+        </div>
       </section>
 
       <section id="fonctions" className={`${section} space-y-16 md:space-y-24`} aria-label="Ce que fait Quittancio">
