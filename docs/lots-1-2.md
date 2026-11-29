@@ -630,3 +630,12 @@ Migration `20261127000039_messages_locataires.sql`, vérifications `supabase/tes
 (un message séparé par destinataire choisi parmi les locataires ayant une adresse), avec réponse dans la messagerie du bailleur (Reply-To). Historique des dix derniers messages avec leur texte. Chaque envoi est tracé
 (`messages_locataires`, immuable) ; la base refuse une adresse qui n'est pas celle d'un locataire de la location, et limite à 20 messages par location et par jour. Pas de boîte de réception dans Quittancio :
 les réponses arrivent dans la boîte habituelle. L'envoi réel suppose le SMTP de `bonjour@` réglé sur le serveur.
+
+## Colocation (partie 1)
+
+- Un bail peut compter jusqu'à six locataires (`bail_parties`). Fonctions : `ajouter_colocataire`, `retirer_colocataire`, `regler_quotes_parts` (migration 40).
+- Répartition facultative, en points de base (10 000 = 100 %). Sans répartition : solidaire.
+- Ajouter ou retirer un colocataire efface la répartition (à ressaisir).
+- Calcul des parts : `src/lib/colocation.ts` (`repartirMontant`, plus fort reste, somme exacte au centime).
+- Limites : les paiements restent au niveau du bail ; le lien de l'espace locataire est partagé.
+- À venir (partie 2) : quittance par colocataire, envois automatiques à chacun.

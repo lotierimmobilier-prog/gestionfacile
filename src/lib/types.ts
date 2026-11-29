@@ -21,7 +21,7 @@ export type Quota = { utilises: number; maximum: number | null };
 
 export type TypeBail = "vide" | "meuble" | "mobilite" | "etudiant" | "garage" | "commercial" | "professionnel";
 export type StatutEcheance = "paye" | "partiel" | "en_retard" | "en_attente";
-export type Locataire = { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; telephone: string | null; est_demo: boolean };
+export type Locataire = { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; telephone: string | null; est_demo: boolean; quote_part_bp?: number | null };
 export type Bail = {
   id: string; organisation_id: string; lot_id: string; type: TypeBail; date_debut: string; date_fin: string | null;
   loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; jour_echeance: number;

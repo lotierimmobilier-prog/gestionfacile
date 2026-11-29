@@ -12,10 +12,10 @@ export type Location = Bail & { lot: Pick<Lot, "id" | "designation" | "adresse" 
 export const nomLocataires = (l: Pick<Location, "locataires">) =>
   l.locataires.map((p) => [p.prenom, p.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
 
-type Ligne = Bail & { lots: Location["lot"]; bail_parties: { locataires: Locataire }[] };
-const SELECTION = "*, lots(id, designation, adresse, code_postal, ville), bail_parties(locataires(*))";
+type Ligne = Bail & { lots: Location["lot"]; bail_parties: { quote_part_bp: number | null; locataires: Locataire }[] };
+const SELECTION = "*, lots(id, designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(*))";
 const versLocation = ({ lots, bail_parties, ...bail }: Ligne): Location =>
-  ({ ...bail, lot: lots, locataires: bail_parties.map((p) => p.locataires) });
+  ({ ...bail, lot: lots, locataires: bail_parties.map((p) => ({ ...p.locataires, quote_part_bp: p.quote_part_bp })) });
 
 /** Toutes les locations du compte. Les échéances manquantes sont générées au passage. */
 export async function lireLocations(organisationId: string): Promise<Location[]> {

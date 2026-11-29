@@ -1286,3 +1286,54 @@ describe("message du bailleur à son locataire", () => {
     expect(m.texte.startsWith("Haut\n\nBas")).toBe(true);
   });
 });
+
+import { bpVersPourcent, partsDuBail, partsEgales, pourcentVersBp, repartirMontant } from "../colocation";
+describe("colocation : répartition du loyer", () => {
+  it("partage au centime près : la somme est toujours le montant de départ", () => {
+    // 1 000,01 € en trois parts (33,34 %, 33,33 %, 33,33 %) : 333,40 + 333,30 + 333,30 = 1 000,00 ; le centime restant va à la plus forte part.
+    const r = repartirMontant(100001, [{ id: "a", bp: 3334 }, { id: "b", bp: 3333 }, { id: "c", bp: 3333 }]);
+    expect([r.get("a"), r.get("b"), r.get("c")]).toEqual([33341, 33330, 33330]);
+    expect([...r.values()].reduce((s, v) => s + v, 0)).toBe(100001);
+    // Un loyer qui se divise exactement n'a aucun reste à distribuer.
+    expect([...repartirMontant(90000, [{ id: "a", bp: 5000 }, { id: "b", bp: 3000 }, { id: "c", bp: 2000 }]).values()]).toEqual([45000, 27000, 18000]);
+  });
+  it("garde la somme exacte sur de nombreux montants et répartitions", () => {
+    for (let total = 0; total < 3000; total += 37) {
+      for (const n of [2, 3, 4, 5, 6]) {
+        const parts = partsEgales(n).map((bp, i) => ({ id: String(i), bp }));
+        const somme = [...repartirMontant(total, parts).values()].reduce((s, v) => s + v, 0);
+        expect(somme).toBe(total);
+      }
+    }
+    const inegales = [{ id: "a", bp: 5000 }, { id: "b", bp: 3333 }, { id: "c", bp: 1667 }];
+    for (let total = 0; total < 5000; total += 13) expect([...repartirMontant(total, inegales).values()].reduce((s, v) => s + v, 0)).toBe(total);
+  });
+  it("refuse une répartition qui ne fait pas 100 %", () => {
+    expect(() => repartirMontant(1000, [{ id: "a", bp: 5000 }, { id: "b", bp: 4000 }])).toThrow();
+    expect(() => repartirMontant(1000, [])).toThrow();
+    expect(() => repartirMontant(-1, [{ id: "a", bp: 10000 }])).toThrow();
+  });
+  it("répartit également : toujours 10 000, les premiers prennent le reste", () => {
+    expect(partsEgales(2)).toEqual([5000, 5000]);
+    expect(partsEgales(3)).toEqual([3334, 3333, 3333]);
+    for (let n = 1; n <= 6; n++) expect(partsEgales(n).reduce((s, v) => s + v, 0)).toBe(10000);
+  });
+  it("lit un pourcentage saisi à la française et le rend lisible", () => {
+    expect(pourcentVersBp("40")).toBe(4000);
+    expect(pourcentVersBp("33,33 %")).toBe(3333);
+    expect(pourcentVersBp("100")).toBe(10000);
+    expect(pourcentVersBp("0")).toBeNull();
+    expect(pourcentVersBp("100,01")).toBeNull();
+    expect(pourcentVersBp("12,345")).toBeNull();
+    expect(pourcentVersBp("abc")).toBeNull();
+    expect(bpVersPourcent(4000)).toBe("40 %");
+    expect(bpVersPourcent(3333)).toBe("33,33 %");
+    expect(bpVersPourcent(3350)).toBe("33,5 %");
+  });
+  it("ne reconnaît des parts que si elles sont complètes et font 100 %", () => {
+    expect(partsDuBail([{ id: "a", quote_part_bp: 6000 }, { id: "b", quote_part_bp: 4000 }])).toEqual([{ id: "a", bp: 6000 }, { id: "b", bp: 4000 }]);
+    expect(partsDuBail([{ id: "a", quote_part_bp: 6000 }, { id: "b", quote_part_bp: null }])).toBeNull();
+    expect(partsDuBail([{ id: "a", quote_part_bp: 6000 }, { id: "b", quote_part_bp: 3000 }])).toBeNull();
+    expect(partsDuBail([{ id: "a", quote_part_bp: 10000 }])).toBeNull();
+  });
+});

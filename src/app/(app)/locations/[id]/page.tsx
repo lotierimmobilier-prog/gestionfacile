@@ -6,6 +6,8 @@ import { EtatEcheance } from "@/components/loyers";
 import { BlocDepart } from "@/components/depart";
 import { BailSignabail } from "@/components/bail-signabail";
 import { partagerDocument } from "@/lib/actions-documents";
+import { ajouterColocataire, effacerRepartition, enregistrerRepartition, repartirEgalement, retirerColocataire } from "@/lib/actions-colocation";
+import { bpVersPourcent, partsDuBail, partsEgales, repartirMontant } from "@/lib/colocation";
 import { envoyerMessageLocataire } from "@/lib/actions-messages";
 import { libelleCategorie, formaterTaille } from "@/lib/depot-pdf";
 import { envoyerDocument } from "@/lib/actions-courriels";
@@ -174,11 +176,11 @@ export default async function FicheLocation({ params, searchParams }: {
           )}
 
           {gerer && !location.est_demo && (
-            <Partie titre={location.locataires.length > 1 ? "Les locataires" : "Le locataire"} id="locataire">
+            <Partie titre={location.locataires.length > 1 ? "Les locataires (colocation)" : "Le locataire"} id="locataire">
               {location.locataires.map((l) => (
                 <details key={l.id} className="border-b border-filet py-3 first:pt-0 last:border-0 last:pb-0">
                   <summary className="cursor-pointer text-[15px]"><span className="font-semibold">{[l.prenom, l.nom].filter(Boolean).join(" ")}</span>
-                    <span className="text-zinc">{l.email ? `, ${l.email}` : ", sans adresse e-mail"}</span> <span className="font-semibold text-email">Modifier</span></summary>
+                    <span className="text-zinc">{l.email ? `, ${l.email}` : ", sans adresse e-mail"}{l.quote_part_bp ? `, ${bpVersPourcent(l.quote_part_bp)} du loyer` : ""}</span> <span className="font-semibold text-email">Modifier</span></summary>
                   <Formulaire key={`${l.id}-${l.prenom}-${l.nom}-${l.email}-${l.telephone}`} action={modifierLocataire} envoyer="Enregistrer le locataire" className="mt-4">
                     <input type="hidden" name="locataire" value={l.id} /><input type="hidden" name="civilite" value={l.civilite ?? ""} />
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -188,8 +190,65 @@ export default async function FicheLocation({ params, searchParams }: {
                       <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={l.telephone ?? ""} className={classeSaisie} /></Champ>
                     </div>
                   </Formulaire>
+                  {location.locataires.length > 1 && (
+                    <form action={retirerColocataire} className="mt-2"><input type="hidden" name="bail" value={id} /><input type="hidden" name="locataire" value={l.id} />
+                      <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Retirer du bail<span className="sr-only"> {[l.prenom, l.nom].filter(Boolean).join(" ")}</span></button>
+                      <span className="ml-2 text-sm text-zinc">La répartition du loyer est alors à refaire.</span></form>
+                  )}
                 </details>
               ))}
+
+              {location.locataires.length > 1 && (() => {
+                const parts = partsDuBail(location.locataires);
+                const total = location.loyer_cents + location.charges_cents;
+                const montants = parts ? repartirMontant(total, parts) : null;
+                const egales = partsEgales(location.locataires.length);
+                return (
+                  <div className="mt-6 border-t border-filet pt-5">
+                    <h3 className="text-lg font-semibold">Répartition du loyer</h3>
+                    <p className="mt-1 max-w-xl text-[15px] text-zinc">
+                      {parts ? `Chaque colocataire règle sa part du loyer et des charges (${euros(total)} par mois en tout).` : "Aucune répartition : la colocation est traitée comme solidaire, chacun étant tenu de la totalité si votre bail le prévoit (à vérifier dans votre contrat)."}
+                    </p>
+                    {montants && (
+                      <ul className="chiffres mt-3 max-w-xl divide-y divide-filet text-[15px]">
+                        {location.locataires.map((l) => <li key={l.id} className="flex justify-between gap-4 py-2"><span>{[l.prenom, l.nom].filter(Boolean).join(" ")} <span className="text-zinc">({bpVersPourcent(l.quote_part_bp ?? 0)})</span></span><strong>{euros(montants.get(l.id) ?? 0)}</strong></li>)}
+                      </ul>
+                    )}
+                    <Formulaire action={enregistrerRepartition} envoyer="Enregistrer la répartition" className="mt-4 max-w-xl">
+                      <input type="hidden" name="bail" value={id} />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {location.locataires.map((l, i) => (
+                          <Champ key={l.id} libelle={`Part de ${[l.prenom, l.nom].filter(Boolean).join(" ")} (%)`}>
+                            <input name={`part_${l.id}`} inputMode="decimal" required defaultValue={bpVersPourcent(l.quote_part_bp ?? egales[i]).replace(" %", "")} className={classeSaisie} />
+                          </Champ>
+                        ))}
+                      </div>
+                    </Formulaire>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <form action={repartirEgalement}><input type="hidden" name="bail" value={id} />{location.locataires.map((l) => <input key={l.id} type="hidden" name="locataire" value={l.id} />)}
+                        <button className="min-h-11 rounded-full bg-email-pale px-4 text-[15px] font-semibold text-email hover:bg-email hover:text-white">Répartir également</button></form>
+                      {parts && <form action={effacerRepartition}><input type="hidden" name="bail" value={id} />
+                        <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Supprimer la répartition</button></form>}
+                    </div>
+                    <p className="mt-3 max-w-xl text-sm text-zinc">Les paiements restent enregistrés pour le bail entier : la répartition sert à calculer et à documenter la part de chacun.</p>
+                  </div>
+                );
+              })()}
+
+              {location.statut === "actif" && (
+                <details className="mt-6 border-t border-filet pt-4">
+                  <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold text-email">Ajouter un colocataire</summary>
+                  <Formulaire action={ajouterColocataire} envoyer="Ajouter au bail" className="mt-2 max-w-xl">
+                    <input type="hidden" name="bail" value={id} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Champ libelle="Prénom"><input name="prenom" className={classeSaisie} /></Champ>
+                      <Champ libelle="Nom"><input name="nom" required className={classeSaisie} /></Champ>
+                      <Champ libelle="E-mail"><input name="email" type="email" className={classeSaisie} /></Champ>
+                      <Champ libelle="Téléphone"><input name="telephone" type="tel" className={classeSaisie} /></Champ>
+                    </div>
+                  </Formulaire>
+                </details>
+              )}
             </Partie>
           )}
 
