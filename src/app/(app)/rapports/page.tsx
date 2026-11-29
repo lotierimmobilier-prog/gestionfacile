@@ -123,6 +123,13 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
         </>
       )}
 
+      {!vide && (
+        <Partie titre="Récapitulatif annuel">
+          <p className="max-w-2xl text-[15px] text-zinc">Un PDF de {annee} : loyers, charges et dépenses par logement, et les chiffres pour votre déclaration de revenus. À garder, ou à remettre à votre comptable.</p>
+          <a href={`/rapports/recapitulatif?annee=${annee}`} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-email-pale px-5 text-[15px] font-semibold text-email hover:bg-email hover:text-white">Télécharger le récapitulatif {annee}<span className="sr-only"> (PDF)</span></a>
+        </Partie>
+      )}
+
       <Partie titre="Export comptable">
         {exportOuvert ? (
           <>

@@ -533,3 +533,9 @@ Migration `20261127000026_notification_document.sql`, vérifications `supabase/t
 - Le partage ne dépend jamais de l'e-mail : un e-mail qui ne part pas n'annule rien. Chaque tentative est tracée (`envois_emails`, nature `document`).
 - Les documents qu'une liaison Signabail ou Constatio a partagés toute seule sont annoncés par le passage de nuit (`/api/cron/quotidien`,
   étape « documents ») : sept jours de fenêtre, trois essais au plus.
+
+## Récapitulatif annuel en PDF
+
+Page Rapports : « Télécharger le récapitulatif 2026 ». Route `/rapports/recapitulatif?annee=`, ouverte à toutes les offres, mêmes chiffres que l'écran
+(bilan annuel de la base). Contenu : loyers, charges et dépenses, tableau par logement, revenus fonciers (micro-foncier et lignes de la 2044),
+location meublée, mention « ne remplace pas un conseil fiscal ». Code : `src/lib/recapitulatif.ts` (calcul pur testé, mise en page PDF).

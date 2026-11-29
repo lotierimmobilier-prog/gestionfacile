@@ -1023,3 +1023,37 @@ describe("annonce d'un document partagé", () => {
     expect(m.texte.split("\n")[2]).toContain("Bcc:");
   });
 });
+
+import { composerRecapitulatif, recapitulatifEnPdf } from "../recapitulatif";
+describe("récapitulatif annuel", () => {
+  const bilan: Bilan = { annee: 2026, depenses_sans_logement: { taxe_fonciere: 30000 }, lots: [
+    { lot_id: "a", designation: "T2 rue des Lilas", meuble: false, loyers_cents: 720000, charges_cents: 60000, depenses: { assurance: 15000, teom: 8000 } },
+    { lot_id: "b", designation: "Studio meublé", meuble: true, loyers_cents: 400000, charges_cents: 0, depenses: { travaux: 50000 } },
+  ] };
+  const parametres: ParametreFiscal[] = [
+    { code: "micro_foncier_plafond_cents", a_partir_de: 2020, valeur: 1500000, reference: "x" }, { code: "micro_foncier_abattement_pct", a_partir_de: 2020, valeur: 30, reference: "x" },
+    { code: "micro_bic_plafond_cents", a_partir_de: 2020, valeur: 7770000, reference: "x" }, { code: "micro_bic_abattement_pct", a_partir_de: 2020, valeur: 50, reference: "x" },
+  ];
+  const bailleur = { nom: "Alice Martin", adresse: "1 rue du Test 69003 Lyon" };
+  it("additionne les loyers, les charges et les dépenses, avec et sans logement", () => {
+    const r = composerRecapitulatif(bilan, parametres, bailleur);
+    expect(r.loyersCents).toBe(1120000);
+    expect(r.chargesCents).toBe(60000);
+    expect(r.depensesCents).toBe(15000 + 8000 + 50000 + 30000);
+    expect(r.logements[0]).toMatchObject({ recuperablesCents: 8000, proprietaireCents: 15000 });
+    expect(r.sansLogement).toHaveLength(1);
+  });
+  it("sépare la location nue (foncier) de la location meublée", () => {
+    const r = composerRecapitulatif(bilan, parametres, bailleur);
+    expect(r.foncier?.recettesCents).toBe(720000);
+    expect(r.meuble?.recettesCents).toBe(400000);
+    expect(composerRecapitulatif({ ...bilan, lots: [bilan.lots[1]] }, parametres, bailleur).foncier).toBeNull();
+  });
+  it("produit un PDF lisible, sur plusieurs pages quand il y a beaucoup de logements", async () => {
+    const un = await recapitulatifEnPdf(composerRecapitulatif(bilan, parametres, bailleur));
+    expect(Buffer.from(un.slice(0, 5)).toString()).toBe("%PDF-");
+    const beaucoup = { ...bilan, lots: Array.from({ length: 60 }, (_, i) => ({ ...bilan.lots[0], lot_id: String(i), designation: `Logement numéro ${i + 1} avec un nom assez long pour passer à la ligne dans la colonne` })) };
+    const long = await recapitulatifEnPdf(composerRecapitulatif(beaucoup, parametres, bailleur));
+    expect(long.length).toBeGreaterThan(un.length);
+  });
+});
