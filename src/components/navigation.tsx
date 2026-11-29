@@ -31,7 +31,7 @@ export function Navigation({ pro = false }: { pro?: boolean }) {
   const entrees = pro ? [...ENTREES.slice(0, 8), ...ENTREES_PRO, ...ENTREES.slice(8)] : ENTREES;
   return (
     <nav aria-label="Menu principal"
-      className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-filet bg-page px-1 pb-1 md:static md:overflow-visible md:gap-1 md:border-0 md:bg-transparent md:p-0">
+      className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-filet bg-page px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:static md:overflow-visible md:gap-1 md:border-0 md:bg-transparent md:p-0">
       {entrees.map(({ href, libelle, Icone }) => {
         const actif = chemin.startsWith(href);
         return (

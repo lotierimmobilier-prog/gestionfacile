@@ -5,12 +5,12 @@ import { EDITEUR } from "@/lib/produit";
 export default function PagesPubliques({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-5 md:px-10">
-      <header className="flex items-center justify-between py-6">
-        <Link href="/"><LogoProduit /></Link>
-        <nav className="flex items-center gap-6 text-[16px] font-medium">
+      <header className="flex items-center justify-between gap-3 py-4 sm:py-6">
+        <Link href="/" className="shrink-0 [&_img]:h-6! sm:[&_img]:h-[34px]!"><LogoProduit /></Link>
+        <nav className="flex items-center gap-3 whitespace-nowrap text-[15px] font-medium sm:gap-6 sm:text-[16px]">
           <Link href="/guides" className="hidden underline-offset-4 hover:underline sm:inline">Guides</Link>
-          <Link href="/connexion" className="underline-offset-4 hover:underline">Se connecter</Link>
-          <Link href="/inscription" className="degrade rounded-full px-5 py-2.5 font-semibold text-white hover:brightness-110">Créer un compte</Link>
+          <Link href="/connexion" className="underline-offset-4 hover:underline"><span className="sm:hidden">Connexion</span><span className="hidden sm:inline">Se connecter</span></Link>
+          <Link href="/inscription" className="degrade rounded-full px-4 py-2.5 font-semibold text-white hover:brightness-110 sm:px-5"><span className="sm:hidden">S'inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
         </nav>
       </header>
       <main className="flex-1 py-8 md:py-12">{children}</main>
