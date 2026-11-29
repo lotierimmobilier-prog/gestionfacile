@@ -54,6 +54,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Un logement classé E peut-il encore être loué ?", reponse: "Selon le calendrier, l'interdiction ne touche la classe E qu'à partir du 1er janvier 2034. Avant cette date, ce critère ne l'exclut pas." },
       { question: "Existe-t-il des aides pour financer les travaux ?", reponse: "La fiche de Service-Public cite MaPrimeRénov' pour la rénovation énergétique. Elle cite aussi Ma Prime Logement Décent, sous conditions, notamment de loyer, pour les logements insalubres ou dégradés." },
       { question: "Un ancien DPE reste-t-il valable ?", reponse: "Un DPE réalisé à partir du 1er juillet 2021 est valable 10 ans. Ceux réalisés entre le 1er janvier 2018 et le 30 juin 2021 ne sont plus valables depuis le 1er janvier 2025." },
+      { question: "Un locataire peut-il cesser de payer son loyer si le logement n'est pas décent ?", reponse: "Non, le locataire ne doit pas cesser de payer son loyer. Il signale le problème par écrit, met le bailleur en demeure par lettre recommandée puis, après 2 mois sans réponse ou en cas de désaccord, saisit le juge des contentieux de la protection." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Les passoires thermiques les moins bien isolées ne peuvent plus être mises en location » (actualité du 3 janvier 2025)",
@@ -104,6 +105,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Le classement en étoiles a-t-il un effet fiscal ?", reponse: "L'abattement de 50 % vise les biens classés et les chambres d'hôtes, celui de 30 % les biens non classés. Le classement de 1 à 5 étoiles est facultatif et valable 5 ans." },
       { question: "Un locataire peut-il sous-louer en meublé de tourisme ?", reponse: "Il lui faut l'autorisation écrite de son bailleur. La sous-location d'un logement social en meublé de tourisme est interdite." },
       { question: "Que se passe-t-il quand le plafond de jours est atteint ?", reponse: "Les plateformes en ligne doivent désactiver l'annonce une fois le plafond atteint, selon Service-Public. Le loueur s'expose en outre à une amende civile." },
+      { question: "Un copropriétaire doit-il prévenir le syndic avant de louer en meublé de tourisme ?", reponse: "Oui, un copropriétaire déclaré en mairie comme loueur de meublé de tourisme doit en informer le syndic. La copropriété peut en outre interdire ces locations par un vote à la majorité des deux tiers des voix." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Locations touristiques : de nouvelles règles en 2025 ? » (actualité mise à jour le 20 janvier 2025)",
@@ -167,6 +169,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Un locataire peut-il contester un complément de loyer ?", reponse: "Il saisit la commission départementale de conciliation dans l'année qui suit la signature du bail. S'il n'y a pas d'accord, il dispose de 3 mois après l'avis pour saisir le juge." },
       { question: "Que peut faire un locataire dont le loyer dépasse le majoré ?", reponse: "À Paris, il peut demander une baisse du loyer et le remboursement du trop-perçu, par la commission de conciliation puis, si besoin, par le juge." },
       { question: "Les loyers de référence changent-ils chaque année ?", reponse: "Oui. Le loyer de référence majoré est fixé chaque année par arrêté préfectoral." },
+      { question: "Peut-on ajouter un complément de loyer pour un logement classé F ou G ?", reponse: "Non. Pour les baux signés depuis le 18 août 2022, le complément de loyer est interdit notamment si le logement a un DPE de classe F ou G." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « En quoi consiste l'encadrement des loyers à respecter en zone tendue ? » (fiche vérifiée le 24 novembre 2026)",
@@ -223,6 +226,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Un logement construit en 1970 a-t-il besoin du diagnostic plomb ?", reponse: "Non. Le constat de risque d'exposition au plomb concerne les logements construits avant le 1er janvier 1949." },
       { question: "Un certificat Consuel remplace-t-il le diagnostic électrique ?", reponse: "Oui, s'il date de moins de 6 ans à la signature du bail. Il est en général délivré par l'installateur." },
       { question: "Faut-il un DPE pour un logement loué moins de 4 mois par an ?", reponse: "Non. Le DPE n'est pas exigé pour un logement occupé moins de 4 mois par an." },
+      { question: "Que risque un bailleur qui fait appel à un diagnostiqueur non certifié ?", reponse: "Il s'expose à une amende de 1 500 €, portée à 3 000 € en cas de récidive. La plupart des diagnostics doivent être faits par un diagnostiqueur certifié avant la mise en location." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Quels sont les diagnostics immobiliers qu'un bailleur doit fournir au locataire ? » (fiche vérifiée le 20 février 2026)",
@@ -287,6 +291,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Le dépôt de garantie figure-t-il dans l'annonce d'un bail mobilité ?", reponse: "Non. Le dépôt de garantie est interdit avec un bail mobilité, donc il n'a pas à y figurer." },
       { question: "Le locataire paie-t-il l'état des lieux de sortie ?", reponse: "Non, pour un état des lieux amiable. Une clause du bail qui l'exigerait est considérée comme abusive et nulle." },
       { question: "Le locataire peut-il payer la moitié de tous les honoraires ?", reponse: "Non. Sa part ne couvre que la visite, le dossier, le bail et l'état des lieux d'entrée, dans les plafonds au m². Le propriétaire paie le reste." },
+      { question: "Que risque-t-on si l'annonce omet les informations de DPE ?", reponse: "Selon Service-Public, l'amende peut atteindre 3 000 €, ou 15 000 € pour une personne morale. Pour un logement classé F ou G, l'annonce doit aussi porter la mention « Logement à consommation énergétique excessive »." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Logement à louer : que doit indiquer l'annonce immobilière ? » (fiche vérifiée le 6 juin 2025)",
@@ -339,6 +344,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Le décret s'applique-t-il au logement social ?", reponse: "Non. Les règles de la liste ne s'appliquent pas aux demandes de logement social." },
       { question: "Qu'est-ce que DossierFacile ?", reponse: "Selon Service-Public, c'est un service permettant au locataire de partager avec un bailleur des documents conformes à la liste autorisée." },
       { question: "Le bailleur peut-il demander un virement pour réserver le logement ?", reponse: "Non. Aucune somme ne peut être exigée pour réserver le logement ou avant la signature du bail." },
+      { question: "Faut-il garder le dossier des candidats non retenus ?", reponse: "Il vaut mieux supprimer leurs pièces : en 2019, la CNIL a sanctionné un gestionnaire immobilier de 400 000 € notamment pour avoir conservé trop longtemps les dossiers des candidats non retenus. La délibération ne fixe toutefois aucune durée de conservation." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Futur locataire d'un logement privé : justificatifs à donner au propriétaire » (fiche vérifiée le 10 avril 2025)",
@@ -397,6 +403,7 @@ export const ARTICLES_1: Article[] = [
       { question: "Comment est calculé l'IRL ?", reponse: "À partir de l'évolution moyenne des prix à la consommation, hors tabac et hors loyers, sur les 12 derniers mois." },
       { question: "Où voir la date de publication au Journal officiel ?", reponse: "Les tableaux de la fiche Service-Public indiquent, pour chaque trimestre, la date de publication au Journal officiel et celle de l'Insee." },
       { question: "La révision du loyer est-elle automatique ?", reponse: "Non. Le propriétaire informe le locataire par courrier. Elle ne s'applique qu'à partir de cette demande, jamais rétroactivement." },
+      { question: "Quel IRL retenir si le bail n'indique aucun trimestre de référence ?", reponse: "À défaut de trimestre indiqué dans le bail, on retient le dernier IRL publié par l'Insee à la date de signature du bail. Le nouveau loyer compare ensuite l'indice de ce trimestre à celui du même trimestre de l'année précédente." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Indice de référence des loyers (IRL) » (fiche vérifiée le 15 octobre 2026)",

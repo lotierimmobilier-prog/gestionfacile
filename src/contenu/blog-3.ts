@@ -17,6 +17,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Où déclare-t-on les revenus fonciers au micro-foncier ?", reponse: "On indique le montant brut, sans abattement, en ligne ou sur le formulaire 2042. L'administration applique l'abattement de 30 %." },
       { question: "Les prélèvements sociaux changent-ils selon le régime ?", reponse: "La fiche officielle indique 17,2 % de prélèvements sociaux sur les revenus locatifs, sans distinguer les deux régimes. Elle ne détaille pas leur base de calcul." },
       { question: "Un déficit foncier est-il toujours conservé ?", reponse: "Non. La déduction sur le revenu global est remise en cause si le bien cesse d'être loué dans les 3 ans qui suivent l'année de la déduction, sauf cas prévus par la fiche (licenciement, invalidité, décès, expropriation)." },
+      { question: "Quels justificatifs faut-il conserver au régime réel ?", reponse: "Au régime réel, l'administration attend des charges réelles et justifiées : conservez vos factures, vos appels de charges et vos avis de taxe." },
     ],
     statut: "publie",
     sections: [
@@ -83,6 +84,7 @@ export const ARTICLES_3: Article[] = [
       { question: "À partir de quels revenus ne paie-t-on aucun impôt au micro-BIC ?", reponse: "La fiche indique qu'aucun impôt n'est dû si les recettes sont inférieures à 305 €." },
       { question: "Le régime réel est-il reconduit chaque année ?", reponse: "Oui, il est reconduit tacitement chaque année, sauf renonciation. Au-delà des seuils du micro-BIC, il s'applique de plein droit." },
       { question: "Que devient un déficit en LMNP ?", reponse: "Selon la fiche, un loueur non professionnel reporte ses déficits sur 10 ans sur ses revenus de location meublée." },
+      { question: "Peut-on amortir le logement et les meubles au micro-BIC ?", reponse: "Non. Le micro-BIC remplace les frais et charges par l'abattement forfaitaire. Selon la fiche, l'amortissement du prix d'achat du logement et des meubles est déductible au régime réel." },
     ],
     statut: "brouillon",
     sections: [
@@ -147,6 +149,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Peut-on revenir en arrière après avoir opté pour l'IS ?", reponse: "Pendant un temps limité, oui, en notifiant la renonciation avant la date prévue par l'article 239. Passé le cinquième exercice suivant celui de l'option, elle est irrévocable, et une société qui y a renoncé ne peut plus opter." },
       { question: "Les associés paient-ils l'impôt si la SCI est à l'IR ?", reponse: "Oui. Les associés sont personnellement soumis à l'impôt sur le revenu pour leur part de bénéfices, selon leurs droits dans la société (article 8)." },
       { question: "Une SCI peut-elle être à l'IS sans l'avoir demandé ?", reponse: "Oui, si elle exerce une activité relevant des articles 34 et 35 du CGI (article 206, 2). Faites valider votre cas avant de louer." },
+      { question: "Qui est imposé quand les parts de la SCI sont démembrées ?", reponse: "Si les parts sont démembrées, l'usufruitier est imposé pour la quote-part de bénéfices correspondant à ses droits. Le nu-propriétaire n'est pas imposé pour le résultat imposé au nom de l'usufruitier." },
     ],
     statut: "brouillon",
     sections: [
@@ -210,6 +213,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Faut-il joindre les justificatifs à la déclaration ?", reponse: "Non. Conservez-les 3 ans, au cas où l'administration les demanderait. En papier, seuls les documents établis par vos soins sont joints." },
       { question: "Dans quels cas utilise-t-on la 2044 spéciale ?", reponse: "La fiche cite notamment l'immeuble à régime spécial, l'amortissement de logements neufs, les dispositifs Scellier, la nue-propriété et certaines parts de SCPI à l'amortissement." },
       { question: "Quand déclare-t-on les revenus fonciers de 2026 ?", reponse: "La campagne de déclaration des revenus de 2026 débutera en avril 2027. Aucune date limite n'est encore affichée sur les fiches que nous avons lues." },
+      { question: "Faut-il déclarer les dépôts de garantie comme recettes au régime réel ?", reponse: "Les dépôts de garantie s'ajoutent aux recettes déclarées s'ils servent à compenser des loyers impayés, à remettre en état les locaux ou à financer des charges locatives." },
     ],
     statut: "publie",
     sections: [
@@ -283,6 +287,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Que se passe-t-il si la commune applique la redevance (REOM) ?", reponse: "La REOM est due par la personne qui habite le logement et facturée par la commune ou l'intercommunalité. Le bailleur n'a rien à refacturer." },
       { question: "Que se passe-t-il en cas de retard de paiement ?", reponse: "La fiche sur la taxe foncière prévoit une majoration de 10 % en cas de retard. Un sursis de paiement peut être demandé en cas de réclamation." },
       { question: "Combien de temps peut-on réclamer des charges impayées ?", reponse: "Le propriétaire peut réclamer un impayé de charges ou de loyers pendant 3 ans. Le même délai vaut pour le locataire qui veut récupérer un trop-versé." },
+      { question: "Qui paie la taxe foncière en cas de vente en cours d'année ?", reponse: "C'est celui qui est propriétaire au 1er janvier qui la doit en totalité. Vendeur et acheteur peuvent convenir d'un remboursement au prorata, souvent chez le notaire." },
     ],
     statut: "publie",
     sections: [
@@ -354,6 +359,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Le bailleur peut-il assurer à la place du locataire ?", reponse: "Oui, après lettre recommandée et un mois sans réaction du locataire. Il perd alors le droit de résilier le bail pour défaut d'assurance." },
       { question: "Combien le bailleur peut-il refacturer la prime ?", reponse: "La prime peut être majorée de 10 % au plus et se rembourse par douzièmes avec le loyer. Le montant figure sur l'avis d'échéance et la quittance." },
       { question: "Le locataire peut-il mettre fin à l'assurance souscrite par le bailleur ?", reponse: "Oui, en souscrivant sa propre assurance et en remettant l'attestation. Il doit la prime jusqu'à la résiliation." },
+      { question: "Quand le locataire doit-il remettre son attestation d'assurance ?", reponse: "Il remet l'attestation d'assurance au bailleur ou à l'agence à la remise des clés, puis chaque année sur demande." },
     ],
     statut: "brouillon",
     sections: [

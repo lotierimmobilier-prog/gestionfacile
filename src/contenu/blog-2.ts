@@ -58,6 +58,7 @@ export const ARTICLES_2: Article[] = [
       { question: "Le bailleur peut-il exiger une caution ?", reponse: "Oui, il peut demander une caution, et le locataire peut présenter la garantie Visale. Seul le dépôt de garantie est interdit." },
       { question: "Le loyer d'un bail mobilité peut-il augmenter en cours de bail ?", reponse: "Non, il ne peut pas être révisé en cours de bail. Il est fixé librement, sauf dans les communes où les loyers sont encadrés." },
       { question: "Que se passe-t-il si le motif n'est pas écrit dans le bail ?", reponse: "Le bail mobilité ne s'applique pas. La durée et le motif doivent figurer dans le contrat, avec la mention du titre 1er ter de la loi du 6 juillet 1989." },
+      { question: "Peut-on sous-louer ou mettre en colocation un logement loué en bail mobilité ?", reponse: "La sous-location est possible avec l'accord écrit du propriétaire. La colocation est possible, mais le bail ne peut contenir aucune clause de solidarité entre colocataires ou entre cautions." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Quelles sont les règles d'un bail mobilité ? » (fiche vérifiée le 6 juin 2025)",
@@ -119,6 +120,7 @@ export const ARTICLES_2: Article[] = [
       { question: "Le bail de 9 mois est-il obligatoire pour un étudiant ?", reponse: "Non, c'est une possibilité : la durée est de 1 an, ou de 9 mois si le logement est loué à un étudiant." },
       { question: "Quel est le préavis d'un étudiant qui part ?", reponse: "Un mois, même si le bail ne dure que 9 mois. Le congé doit être donné par lettre recommandée, par acte de commissaire de justice ou par remise en main propre." },
       { question: "Le dépôt de garantie est-il différent pour un étudiant ?", reponse: "Non, le plafond de 2 mois de loyer hors charges est celui de tout bail meublé. La fiche officielle sur le dépôt de garantie ne traite pas de cas particulier pour le bail étudiant." },
+      { question: "Sous quel délai le propriétaire doit-il rendre le dépôt de garantie ?", reponse: "Le propriétaire doit le rendre dans un délai maximal d'un mois si l'état des lieux de sortie est conforme à celui d'entrée, et de deux mois s'il ne l'est pas." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Rédaction du bail d'habitation (contrat de location) - Logement meublé » (fiche vérifiée le 1er octobre 2026)",
@@ -180,6 +182,7 @@ export const ARTICLES_2: Article[] = [
       { question: "Qui récupère le dépôt de garantie à la fin d'une colocation ?", reponse: "Il est restitué après le départ de tous les colocataires et la remise des clés, et versé à l'un d'eux. Avec des baux individuels, chacun peut le récupérer après avoir remis ses clés." },
       { question: "Les charges forfaitaires peuvent-elles être régularisées ?", reponse: "Non, le forfait ne donne lieu à aucun complément ni régularisation. Il peut en revanche être révisé chaque année dans les mêmes conditions que le loyer." },
       { question: "Chaque colocataire doit-il s'assurer ?", reponse: "L'assurance contre les risques locatifs est obligatoire. Elle peut être collective ou individuelle." },
+      { question: "Y a-t-il une solidarité entre colocataires avec des baux individuels ?", reponse: "Non. Dans un bail individuel, la solidarité n'existe pas : chaque colocataire ne doit que sa part. La clause de solidarité ne se trouve que dans le bail commun." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Colocation : quelles sont les règles ? » (fiche vérifiée le 1er octobre 2026)",
@@ -235,6 +238,7 @@ export const ARTICLES_2: Article[] = [
       { question: "Que risque un bailleur dont le meublé ne respecte pas la liste du décret ?", reponse: "Le logement est considéré comme vide. Le locataire ou le bailleur peut saisir le juge des contentieux de la protection, qui peut requalifier le bail en bail vide." },
       { question: "Un propriétaire peut-il reprendre son logement meublé à tout moment ?", reponse: "Non. Il ne peut mettre fin au bail qu'à l'échéance, pour un motif autorisé, avec un préavis d'au moins 3 mois." },
       { question: "Peut-on réviser le loyer chaque année ?", reponse: "Oui, en vide comme en meublé, si le bail contient une clause de révision. C'est interdit avec un bail mobilité." },
+      { question: "Un bail meublé d'un an se renouvelle-t-il tout seul ?", reponse: "Oui. Le bail d'un an se renouvelle automatiquement à son terme si aucune partie ne donne congé." },
     ],
     sources: [
       { libelle: "Service-Public.fr, « Bail d'habitation : quelles différences entre logement vide et logement meublé ? » (fiche vérifiée le 6 mars 2026)",
@@ -294,6 +298,7 @@ export const ARTICLES_2: Article[] = [
       { question: "Le bailleur peut-il résilier le bail tous les trois ans ?", reponse: "Seulement dans les cas prévus par la loi, par exemple pour construire, reconstruire ou surélever, et par acte extrajudiciaire." },
       { question: "Quelle est la différence entre l'ILC et l'ILAT ?", reponse: "Ce sont deux indices trimestriels publiés par l'Insee : l'indice des loyers commerciaux et celui des loyers des activités tertiaires. Le bail retient l'un des deux." },
       { question: "À quelle fréquence peut-on réviser le loyer ?", reponse: "La première demande n'est possible que trois ans au moins après l'entrée en jouissance, puis tous les trois ans." },
+      { question: "Comment le locataire doit-il donner son congé d'un bail commercial ?", reponse: "Le locataire donne congé par lettre recommandée avec avis de réception ou par acte extrajudiciaire, avec un préavis d'au moins six mois." },
     ],
     sources: [
       { libelle: "Légifrance, Code de commerce, article L145-4 (durée et congé du preneur, version en vigueur depuis le 25 novembre 2018)",
@@ -371,6 +376,7 @@ export const ARTICLES_2: Article[] = [
       { question: "Faut-il un congélateur ?", reponse: "Il faut un réfrigérateur et un congélateur, ou un réfrigérateur avec compartiment à -6 °C ou moins." },
       { question: "Le bailleur peut-il facturer l'inventaire ?", reponse: "Non. Il ne peut donner lieu à aucune facturation autre que celle de l'état des lieux." },
       { question: "Le décret s'applique-t-il au bail mobilité ?", reponse: "Oui. La fiche officielle précise qu'un logement meublé peut être loué par un bail mobilité et doit comporter la liste minimale." },
+      { question: "Quel dépôt de garantie peut-on demander pour un logement meublé ?", reponse: "Le dépôt de garantie ne peut pas dépasser 2 mois de loyer hors charges, contre 1 mois pour un logement vide. Ce plafond n'a de sens que si la liste du décret est respectée : sans elle, le bail risque d'être requalifié." },
     ],
     sources: [
       { libelle: "Légifrance, Décret n° 2015-981 du 31 juillet 2015 fixant la liste des éléments de mobilier d'un logement meublé (en vigueur)",
@@ -430,6 +436,7 @@ export const ARTICLES_2: Article[] = [
       { question: "L'interdiction de cumul concerne-t-elle le dépôt de garantie ?", reponse: "Non. L'article 22-1 précise que cette disposition ne s'applique pas au dépôt de garantie." },
       { question: "Que se passe-t-il si l'acte de caution est incomplet ?", reponse: "Le cautionnement d'une personne physique est nul si l'acte ne comporte pas les mentions exigées ou si le bail n'a pas été remis à la caution." },
       { question: "Combien de temps pour réclamer un loyer impayé ?", reponse: "Le bailleur dispose de 3 ans pour réclamer un impayé de loyer ou de charges." },
+      { question: "Un bailleur peut-il refuser une caution étrangère ou résidant hors de métropole ?", reponse: "Non, pas au seul motif que la caution n'a pas la nationalité française ou ne réside pas en métropole." },
     ],
     sources: [
       { libelle: "Légifrance, Loi n° 89-462 du 6 juillet 1989, article 22-1 (en vigueur depuis le 1er janvier 2022)",

@@ -28,7 +28,7 @@ describe("contenu éditorial", () => {
   });
   it("les articles ont une foire aux questions et des mots-clés", () => {
     expect(TOUS_LES_ARTICLES.length).toBe(20);
-    for (const a of TOUS_LES_ARTICLES) { expect(a.faq.length, a.slug).toBeGreaterThanOrEqual(4); expect(a.motsCles.length, a.slug).toBeGreaterThanOrEqual(5); }
+    for (const a of TOUS_LES_ARTICLES) { expect(a.faq.length, a.slug).toBeGreaterThanOrEqual(5); expect(a.motsCles.length, a.slug).toBeGreaterThanOrEqual(5); }
   });
   it("un article a un statut connu", () => {
     expect(TOUS_LES_ARTICLES.every((a) => a.statut === "brouillon" || a.statut === "publie")).toBe(true);
