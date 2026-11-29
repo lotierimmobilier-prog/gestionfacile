@@ -1114,3 +1114,36 @@ describe("logo sur les PDF", () => {
     expect(Buffer.from(casse.slice(0, 5)).toString()).toBe("%PDF-");
   });
 });
+
+import { photoEnPdf } from "../photo-pdf";
+describe("photos dans les documents", () => {
+  const photo = async (l: number, h: number, format: "jpeg" | "png" | "webp" = "jpeg") => {
+    // Une image bruitée, donc lourde : une vraie photo ne se compresse pas comme un aplat.
+    const brut = Buffer.alloc(l * h * 3); for (let i = 0; i < brut.length; i++) brut[i] = (i * 7919 + (i >> 5) * 31) & 255;
+    return new Uint8Array(await sharp(brut, { raw: { width: l, height: h, channels: 3 } })[format]().toBuffer());
+  };
+  it("transforme une grande photo en PDF léger d'une page, sans extension d'image dans le nom", async () => {
+    const entree = await photo(3000, 2000);
+    const r = await photoEnPdf(entree, "image/jpeg", "IMG_1234.jpeg");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Buffer.from(r.octets.slice(0, 5)).toString()).toBe("%PDF-");
+    expect(r.nom).toBe("IMG_1234");
+    expect(r.octets.length).toBeLessThan(2 * 1024 * 1024);
+    expect((await PDFDocument.load(r.octets)).getPageCount()).toBe(1);
+  });
+  it("oriente la page comme la photo", async () => {
+    const paysage = await photoEnPdf(await photo(800, 400), "image/jpeg", "a.jpg");
+    const portrait = await photoEnPdf(await photo(400, 800), "image/jpeg", "b.jpg");
+    if (!paysage.ok || !portrait.ok) throw new Error("conversion");
+    expect((await PDFDocument.load(paysage.octets)).getPage(0).getWidth()).toBeGreaterThan(700);
+    expect((await PDFDocument.load(portrait.octets)).getPage(0).getWidth()).toBeLessThan(700);
+  });
+  it("accepte PNG et WebP, refuse le reste et ce qui n'est pas une image", async () => {
+    expect((await photoEnPdf(await photo(300, 200, "png"), "image/png", "a.png")).ok).toBe(true);
+    expect((await photoEnPdf(await photo(300, 200, "webp"), "image/webp", "a.webp")).ok).toBe(true);
+    expect((await photoEnPdf(new Uint8Array([1, 2, 3]), "image/gif", "a.gif")).ok).toBe(false);
+    expect((await photoEnPdf(new Uint8Array([1, 2, 3]), "image/jpeg", "a.jpg")).ok).toBe(false);
+    expect((await photoEnPdf(new Uint8Array(0), "image/jpeg", "a.jpg")).ok).toBe(false);
+  });
+});

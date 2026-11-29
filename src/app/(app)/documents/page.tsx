@@ -5,6 +5,7 @@ import { Formulaire } from "@/components/formulaires";
 import { Carte, Etat, Partie, classeSaisie } from "@/components/ui";
 import { ajouterDocument, partagerDocument, supprimerDocument } from "@/lib/actions-documents";
 import { dateLongue } from "@/lib/dates";
+import { PHOTO_MAX_OCTETS } from "@/lib/photo-pdf";
 import { CATEGORIES, PDF_MAX_OCTETS, formaterTaille, libelleCategorie } from "@/lib/depot-pdf";
 import { peutGerer } from "@/lib/droits";
 import { lireLocations, nomLocataires } from "@/lib/locations";
@@ -42,7 +43,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
     <div className="space-y-8">
       <header className="px-1">
         <h1 className="text-[44px]">Documents</h1>
-        <p className="mt-2 max-w-2xl text-lg text-zinc">Bail, état des lieux, assurance, diagnostics, factures : rangés au même endroit, retrouvés en un clic. PDF légers seulement.</p>
+        <p className="mt-2 max-w-2xl text-lg text-zinc">Bail, état des lieux, assurance, diagnostics, factures : rangés au même endroit, retrouvés en un clic. PDF ou photos.</p>
       </header>
 
       <Carte>
@@ -59,8 +60,8 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       {gerer && (
         <Partie titre="Déposer un document" id="ajouter">
           <Formulaire action={ajouterDocument} envoyer="Déposer le document" className="max-w-2xl">
-            <p className="text-[15px] text-zinc">PDF uniquement, {formaterTaille(PDF_MAX_OCTETS)} au plus. Un document scanné trop lourd se compresse gratuitement dans votre lecteur de PDF (« Enregistrer sous » ou « Réduire la taille »).</p>
-            <ChampFichier nom="fichier" libelle="Fichier PDF" accept="application/pdf,.pdf" maxOctets={PDF_MAX_OCTETS} className={classeSaisie} />
+            <p className="text-[15px] text-zinc">Un PDF ({formaterTaille(PDF_MAX_OCTETS)} au plus) ou une photo : la photo est réduite et transformée en PDF léger, sans sa position GPS. Sur téléphone, vous pouvez prendre la photo directement.</p>
+            <ChampFichier nom="fichier" libelle="PDF ou photo" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" maxOctets={PHOTO_MAX_OCTETS} className={classeSaisie} />
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-[15px] font-semibold">Type de document
                 <select name="categorie" required defaultValue="" className={`${classeSaisie} mt-1 block`}>

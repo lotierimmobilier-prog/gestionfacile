@@ -2,11 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  // Les actions serveur reçoivent des fichiers (relevés bancaires, PDF de l'espace de documents : 2 Mo) : 1 Mo par défaut ne suffit pas.
+  // Les actions serveur reçoivent des fichiers (relevés bancaires, PDF de l'espace de documents, photos de téléphone jusqu'à 12 Mo) : 1 Mo par défaut ne suffit pas.
   // Hébergement mutualisé : peu de processus et de fils d'exécution autorisés. Le build travaille donc en un seul processus,
   // sans fils supplémentaires (« can't spawn worker thread », os error 11).
   experimental: {
-    serverActions: { bodySizeLimit: "3mb" },
+    serverActions: { bodySizeLimit: "13mb" },
     cpus: 1, workerThreads: false, webpackBuildWorker: false,
     parallelServerCompiles: false, parallelServerBuildTraces: false, staticGenerationMaxConcurrency: 1,
   },

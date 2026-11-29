@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { Retour } from "./actions-compte";
 import { CATEGORIES, verifierPdf } from "./depot-pdf";
+import { photoEnPdf } from "./photo-pdf";
 import { envoyerCourriel } from "./courriel-envoi";
 import { lireErreur } from "./erreurs";
 import { dejaAnnonce, preparerNotification } from "./notification-document";
@@ -11,14 +12,24 @@ import { supabaseServeur } from "./supabase/serveur";
 
 const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
 
-/** Dépose un PDF léger. Le fichier est contrôlé ici (type, taille, contenu actif) puis encore par la base (espace de l'offre). */
+/**
+ * Dépose un PDF léger, ou une photo (convertie en PDF compact). Le fichier est contrôlé ici (type, taille, contenu actif) puis encore par la base
+ * (espace de l'offre).
+ */
 export async function ajouterDocument(_: Retour, f: FormData): Promise<Retour> {
   const fichier = f.get("fichier");
-  if (!(fichier instanceof File) || fichier.size === 0) return { erreur: "Choisissez le fichier PDF à déposer." };
+  if (!(fichier instanceof File) || fichier.size === 0) return { erreur: "Choisissez le fichier à déposer : un PDF ou une photo." };
   const categorie = texte(f, "categorie");
   if (!CATEGORIES.some((c) => c.code === categorie)) return { erreur: "Choisissez le type de document." };
-  const octets = new Uint8Array(await fichier.arrayBuffer());
-  const verdict = verifierPdf(octets, fichier.name);
+  let octets: Uint8Array = new Uint8Array(await fichier.arrayBuffer());
+  let nomBrut = fichier.name;
+  // Une photo devient un PDF d'une page, puis suit exactement le même contrôle qu'un PDF déposé.
+  if (fichier.type.startsWith("image/")) {
+    const photo = await photoEnPdf(octets, fichier.type, fichier.name);
+    if (!photo.ok) return { erreur: photo.erreur };
+    octets = photo.octets; nomBrut = photo.nom;
+  }
+  const verdict = verifierPdf(octets, nomBrut);
   if (!verdict.ok) return { erreur: verdict.erreur };
   // « bail:<id> », « lot:<id> » ou vide : à quoi le document se rattache.
   const [genre, id] = texte(f, "rattachement").split(":");
