@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChampsAdresse } from "@/components/champs-adresse";
+import { ChoixProprietaire } from "@/components/choix-proprietaire";
 import { Formulaire } from "@/components/formulaires";
 import { Champ, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerLogement } from "@/lib/actions-depenses";
@@ -26,10 +27,10 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
   // Compte d'agence : le propriétaire (mandant) du logement se choisit parmi les mandats, ou se crée ici.
   const pro = c.plan.edition === "pro";
   const [{ data: mandatsLus }, { count: nbBaux }] = pro ? await Promise.all([
-    supabase.from("mandats").select("id, numero, proprietaires(civilite, prenom, nom)").eq("organisation_id", c.organisation.id).order("numero"),
+    supabase.from("mandats").select("id, numero, proprietaires(civilite, prenom, nom, email)").eq("organisation_id", c.organisation.id).order("numero"),
     supabase.from("baux").select("id", { count: "exact", head: true }).eq("lot_id", id).eq("est_demo", false),
   ]) : [{ data: null }, { count: 0 }];
-  const mandats = (mandatsLus ?? []) as unknown as { id: string; numero: number; proprietaires: { civilite: string | null; prenom: string; nom: string } }[];
+  const mandats = (mandatsLus ?? []) as unknown as { id: string; numero: number; proprietaires: { civilite: string | null; prenom: string; nom: string; email: string | null } }[];
   const mandatActuel = (lot as { mandat_id?: string | null }).mandat_id ?? "";
 
   return (
@@ -58,12 +59,10 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
                 <p className="mt-1 text-[15px] text-zinc">Le logement est géré pour le compte d'un propriétaire : ses loyers lui sont reversés dans le compte rendu de gestion. Choisissez un propriétaire existant, ou créez-le ici.</p>
                 <input type="hidden" name="mandat_avant" value={mandatActuel} />
                 <div className="mt-3">
-                  <Champ libelle="Propriétaire existant" aide={nbBaux ? "Une location est déjà en cours : le propriétaire ne se change plus depuis cette fiche." : undefined}>
-                    <select name="mandat" defaultValue={mandatActuel} disabled={Boolean(nbBaux)} className={classeSaisie}>
-                      <option value="">Aucun propriétaire pour l'instant</option>
-                      {mandats.map((m) => <option key={m.id} value={m.id}>{[m.proprietaires.civilite, m.proprietaires.prenom, m.proprietaires.nom].filter(Boolean).join(" ")} (mandat n° {m.numero})</option>)}
-                    </select>
-                  </Champ>
+                  <p className="mb-1.5 font-semibold">Propriétaire existant</p>
+                  {nbBaux ? <p className="mb-2 text-[15px] text-zinc">Une location est déjà en cours : le propriétaire ne se change plus depuis cette fiche.</p> : null}
+                  <ChoixProprietaire valeur={mandatActuel} desactive={Boolean(nbBaux)}
+                    options={mandats.map((m) => ({ mandatId: m.id, numero: m.numero, email: m.proprietaires.email, nom: [m.proprietaires.civilite, m.proprietaires.prenom, m.proprietaires.nom].filter(Boolean).join(" ") }))} />
                 </div>
                 {!nbBaux && (
                   <details className="mt-3">
