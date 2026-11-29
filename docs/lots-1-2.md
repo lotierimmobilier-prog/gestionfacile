@@ -523,3 +523,13 @@ Réservé aux offres qui comprennent l'espace locataire (Plus et Pro).
 
 Migration `20261127000025_liaison_documents.sql`, vérifications `supabase/tests/99_liaison_documents.sql`. Contrat et mise en
 service : `docs/liaison/README.md`. La réception est fonctionnelle et testée ; l'envoi (dépôts Signabail et Constatio) est livré à part.
+
+## Notification du locataire au partage d'un document
+
+Migration `20261127000026_notification_document.sql`, vérifications `supabase/tests/99_notification_document.sql`.
+
+- Au partage d'un document avec un locataire (bouton « Partager avec le locataire »), le locataire reçoit un e-mail qui annonce le document
+  (nom, type, logement), sans lien : son lien personnel n'existe en clair qu'au moment où le bailleur l'envoie. Une annonce par document.
+- Le partage ne dépend jamais de l'e-mail : un e-mail qui ne part pas n'annule rien. Chaque tentative est tracée (`envois_emails`, nature `document`).
+- Les documents qu'une liaison Signabail ou Constatio a partagés toute seule sont annoncés par le passage de nuit (`/api/cron/quotidien`,
+  étape « documents ») : sept jours de fenêtre, trois essais au plus.

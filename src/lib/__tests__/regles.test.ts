@@ -1,3 +1,4 @@
+import { courrielDocumentPartage } from "../courriel";
 import { communesDuCodePostal, suggestionsAdresse } from "../adresse";
 import { describe, expect, it } from "vitest";
 import { euros } from "../argent";
@@ -1005,5 +1006,20 @@ describe("aide à la saisie des adresses", () => {
     expect(await communesDuCodePostal("11700", panne)).toEqual([]);
     expect(await suggestionsAdresse("2 rue du collège", null, panne)).toEqual([]);
     expect(await suggestionsAdresse("2 rue du collège", null, async () => "n'importe quoi")).toEqual([]);
+  });
+});
+
+describe("annonce d'un document partagé", () => {
+  it("nomme le bailleur, le document et le logement, sans lien personnel", () => {
+    const m = courrielDocumentPartage({ bailleur: "Alice Martin", logement: "12 rue des Lilas 69003 Lyon", nomDocument: "Bail signé.pdf", categorie: "Bail" });
+    expect(m.objet).toBe("Alice Martin a mis un document à votre disposition");
+    expect(m.texte).toContain("« Bail signé.pdf » (bail)");
+    expect(m.texte).toContain("12 rue des Lilas 69003 Lyon");
+    expect(m.texte).not.toContain("http");
+  });
+  it("nettoie le nom du fichier : aucun saut de ligne ni caractère de contrôle venu de l'extérieur", () => {
+    const m = courrielDocumentPartage({ bailleur: "A", logement: "L", nomDocument: "x\r\nBcc: pirate@exemple.test\u0000.pdf", categorie: "Autre" });
+    expect(m.texte).toContain("« x Bcc: pirate@exemple.test .pdf »");
+    expect(m.texte.split("\n")[2]).toContain("Bcc:");
   });
 });

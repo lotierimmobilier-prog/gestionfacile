@@ -1,12 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { synchroniserToutes } from "@/lib/banque-synchro";
-import { envoyerAutomatiques } from "@/lib/envois-auto";
+import { annoncerDocumentsPartages, envoyerAutomatiques } from "@/lib/envois-auto";
 import { synchroDisponible } from "@/lib/open-banking-api";
 import { passerRelancesAutomatiques } from "@/lib/relances-auto";
 import { clientService } from "@/lib/supabase/service";
 
 // LE passage quotidien : un seul appel par jour fait tout. Dans l'ordre : lecture des banques (les virements reçus),
-// puis envoi des quittances de ce qui vient d'être soldé, des avis d'échéance à venir, et des relances.
+// puis envoi des quittances de ce qui vient d'être soldé, des avis d'échéance à venir, des relances, et l'annonce des documents partagés.
 // Chaque étape est indépendante : si l'une échoue, les autres tournent quand même.
 // Appel : « Authorization: Bearer <CRON_SECRET> ». Sans secret ni clé de service, la route n'existe pas.
 export async function POST(requete: Request) {
@@ -22,5 +22,6 @@ export async function POST(requete: Request) {
   const banque = synchroDisponible() ? await etape("banque", () => synchroniserToutes(service)) : null;
   const envois = await etape("envois", () => envoyerAutomatiques(service));
   const relances = await etape("relances", () => passerRelancesAutomatiques());
-  return Response.json({ banque, envois, relances });
+  const documents = await etape("documents", () => annoncerDocumentsPartages(service));
+  return Response.json({ banque, envois, relances, documents });
 }

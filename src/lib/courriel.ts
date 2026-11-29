@@ -65,3 +65,15 @@ export function courrielEspace(d: { bailleur: string; lien: string }): Courriel 
     texte: `Bonjour,\n\n${d.bailleur} vous ouvre votre espace locataire : vous y retrouvez vos loyers, ce qu'il reste à payer, et vous téléchargez vos quittances quand vous en avez besoin.\n\nVotre lien personnel :\n${d.lien}\n\nCe lien vous est personnel : ne le transmettez pas.\n\n${pied(d.bailleur)}`,
   };
 }
+
+/**
+ * Annonce au locataire qu'un document l'attend dans son espace. Le lien personnel n'est pas répété ici : il n'existe en clair qu'au
+ * moment où le bailleur l'envoie. Le nom du fichier est nettoyé : il vient de l'extérieur et ne doit pas pouvoir fausser le message.
+ */
+export function courrielDocumentPartage(d: { bailleur: string; logement: string; nomDocument: string; categorie: string }): Courriel {
+  const nom = d.nomDocument.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return {
+    objet: `${d.bailleur} a mis un document à votre disposition`,
+    texte: `Bonjour,\n\n${d.bailleur} a mis un document à votre disposition dans votre espace locataire : « ${nom} » (${d.categorie.toLowerCase()}), pour le logement situé ${d.logement}.\n\nPour le consulter, ouvrez votre espace locataire avec votre lien personnel, celui que ${d.bailleur} vous a envoyé. Si vous ne le retrouvez plus, demandez-lui de vous en envoyer un nouveau.\n\n${pied(d.bailleur)}`,
+  };
+}

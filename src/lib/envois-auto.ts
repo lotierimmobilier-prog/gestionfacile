@@ -5,6 +5,7 @@ import { dechiffrer } from "./chiffrement";
 import { courrielAvis, courrielQuittance, type Paiement } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
 import { aujourdhuiParis } from "./dates";
+import { preparerNotification } from "./notification-document";
 import { composerQuittance } from "./quittance";
 import { quittanceEnPdf } from "./quittance-pdf";
 
@@ -77,6 +78,36 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
     } catch (e) {
       bilan.echecs++;
       console.error("envoi automatique", (e as Error).message);
+    }
+  }
+  return bilan;
+}
+
+export type BilanAnnonces = { envoyes: number; echecs: number; nonConfigure: boolean };
+
+/**
+ * Passage de nuit : annonce au locataire les documents partagés avec lui qu'il ne connaît pas encore, c'est-à-dire ceux qu'une
+ * liaison Signabail ou Constatio a partagés toute seule (un partage fait à la main est annoncé sur l'instant). Un envoi réussi
+ * ne revient jamais, un échec est retenté trois fois au plus ; la sélection est faite par la base.
+ */
+export async function annoncerDocumentsPartages(service: SupabaseClient): Promise<BilanAnnonces> {
+  const bilan: BilanAnnonces = { envoyes: 0, echecs: 0, nonConfigure: false };
+  const { data, error } = await service.rpc("documents_a_notifier");
+  if (error) throw new Error(`documents_a_notifier : ${error.code}`);
+  const orgs = new Map<string, Org>();
+  for (const l of (data ?? []) as { document_id: string; bail_id: string; organisation_id: string }[]) {
+    try {
+      if (!orgs.has(l.organisation_id)) orgs.set(l.organisation_id, await lireOrg(service, l.organisation_id));
+      const org = orgs.get(l.organisation_id)!;
+      const n = await preparerNotification(service, l.document_id, org.bailleur.nom);
+      if (!n) continue;
+      const envoi = await envoyerCourriel({ ...n.message, a: n.a, bailleur: org.bailleur.nom, repondreA: org.repondreA });
+      if (envoi.nonConfigure) { bilan.nonConfigure = true; return bilan; }
+      await service.from("envois_emails").insert({ organisation_id: l.organisation_id, bail_id: l.bail_id, nature: "document", reference_id: l.document_id, destinataire: n.a, objet: n.message.objet.slice(0, 200), statut: envoi.reussi ? "envoye" : "echec", created_by: null });
+      if (envoi.reussi) bilan.envoyes++; else bilan.echecs++;
+    } catch (e) {
+      bilan.echecs++;
+      console.error("annonce de document", (e as Error).message);
     }
   }
   return bilan;

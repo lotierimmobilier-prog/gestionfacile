@@ -123,7 +123,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
           </ul>
         )}
       </Partie>
-      <p className="px-1 text-sm text-zinc">Les documents restent dans votre compte : seuls vous et votre équipe y accèdent. Ils sont inclus dans l'espace de votre offre.</p>
+      <p className="px-1 text-sm text-zinc">Les documents restent dans votre compte : seuls vous et votre équipe y accèdent. Ils sont inclus dans l'espace de votre offre. Quand vous partagez un document avec un locataire, il en est prévenu par e-mail s'il a une adresse enregistrée.</p>
     </div>
   );
 }
