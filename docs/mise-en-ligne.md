@@ -35,7 +35,7 @@ Variables à donner au conteneur à l'exécution (liste complète et commentée 
 | Base | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | Site | `NEXT_PUBLIC_URL_SITE`, `CLE_CHIFFREMENT` (`openssl rand -hex 32`, à ne jamais changer ensuite), `CRON_SECRET` (`openssl rand -hex 32`) |
 | E-mails | `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` (hôte `smtp.hostinger.com`, port 465 par défaut) |
-| Pages légales | `EDITEUR_RAISON_SOCIALE`, `EDITEUR_FORME_JURIDIQUE`, `EDITEUR_SIREN`, `EDITEUR_ADRESSE`, `EDITEUR_DIRECTEUR_PUBLICATION`, `EDITEUR_CONTACT`, `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` |
+| Pages légales | `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` (l'éditeur, LOTIER, est déjà renseigné ; `EDITEUR_*` permet de le corriger) |
 
 Contrôle : `npm run verifier:lancement` (dans le même environnement) doit répondre que tout est réglé.
 Le conteneur écoute sur le port 3000 ; un serveur frontal (nginx, Caddy ou celui de l'hébergeur) assure le HTTPS.

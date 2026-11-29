@@ -48,7 +48,7 @@ export default async function Conditions() {
       </section>
       <section>
         <h2>9. Évolution et droit applicable</h2>
-        <p>Ces conditions peuvent évoluer ; vous en êtes informé avant leur entrée en vigueur. Elles sont soumises au droit français. Si vous êtes un consommateur, vous pouvez recourir gratuitement à un médiateur de la consommation ; ses coordonnées vous sont communiquées sur demande.</p>
+        <p>Ces conditions peuvent évoluer ; vous en êtes informé avant leur entrée en vigueur. Elles sont soumises au droit français. Si vous êtes un consommateur, vous pouvez recourir gratuitement au médiateur de la consommation : {e.EDITEUR_MEDIATEUR}.</p>
       </section>
     </PageLegale>
   );

@@ -16,6 +16,10 @@ export default function MentionsLegales() {
         <p>Contact : {e.EDITEUR_CONTACT}.</p>
       </section>
       <section>
+        <h2>Médiation de la consommation</h2>
+        <p>Si vous êtes un consommateur et qu'un différend n'a pas pu être réglé avec nous, vous pouvez saisir gratuitement le médiateur : {e.EDITEUR_MEDIATEUR}.</p>
+      </section>
+      <section>
         <h2>Hébergement</h2>
         <p>Le site est hébergé par {e.HEBERGEUR_NOM}, {e.HEBERGEUR_ADRESSE}.</p>
       </section>

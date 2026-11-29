@@ -4,7 +4,8 @@ const OBLIGATOIRES = {
   "Base de données": ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
   "Site": ["NEXT_PUBLIC_URL_SITE", "CLE_CHIFFREMENT", "CRON_SECRET"],
   "E-mails": ["SMTP_UTILISATEUR", "SMTP_MOT_DE_PASSE"],
-  "Pages légales": ["EDITEUR_RAISON_SOCIALE", "EDITEUR_FORME_JURIDIQUE", "EDITEUR_SIREN", "EDITEUR_ADRESSE", "EDITEUR_DIRECTEUR_PUBLICATION", "EDITEUR_CONTACT", "HEBERGEUR_NOM", "HEBERGEUR_ADRESSE"],
+  // L'identité de l'éditeur a ses valeurs par défaut dans src/contenu/editeur.ts ; seul l'hébergeur reste à régler.
+  "Pages légales": ["HEBERGEUR_NOM", "HEBERGEUR_ADRESSE"],
 };
 const e = process.env;
 const defauts = [];

@@ -797,6 +797,9 @@ test("avant lancement : pages légales, mot de passe oublié, correction d'un lo
     await page.goto(chemin);
     await expect(page.getByRole("heading", { level: 1, name: titre })).toBeVisible();
   }
+  await page.goto("/mentions-legales");
+  await expect(page.getByText(/édités par LOTIER, SARL au capital de 7 500 €/)).toBeVisible();
+  await expect(page.getByText("Contact : bonjour@quittancio.fr.")).toBeVisible();
   const accueil = await request.get("/");
   expect(accueil.headers()["x-frame-options"]).toBe("DENY");
   expect(accueil.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
