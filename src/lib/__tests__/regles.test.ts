@@ -246,6 +246,7 @@ describe("périodes", () => {
     expect(periodeLisible("2026-04-01", "2026-04-30")).toBe("avril 2026");
     expect(periodeLisible("2026-03-15", "2026-03-31")).toBe("du 15 au 31 mars 2026");
     expect(periodeLisible("2026-02-01", "2026-02-10")).toBe("du 1er au 10 février 2026");
+    expect(periodeLisible("2026-10-01", "2026-12-01")).toBe("du 1er octobre 2026 au 1er décembre 2026");
   });
 });
 

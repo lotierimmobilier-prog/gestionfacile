@@ -17,6 +17,8 @@ export function moisAnnee(iso: string): string {
 /** Mois entier → « avril 2026 » ; mois partiel → « du 15 au 31 mars 2026 ». */
 export function periodeLisible(debut: string, fin: string): string {
   const [annee, mois, jourDebut] = debut.split("-").map(Number);
+  // Sur plusieurs mois, on nomme les deux dates : « du 1er octobre au 1er décembre 2026 ».
+  if (fin.slice(0, 7) !== debut.slice(0, 7)) return `du ${dateLongue(debut)} au ${dateLongue(fin)}`;
   const jourFin = Number(fin.slice(8, 10));
   const dernier = new Date(Date.UTC(annee, mois, 0)).getUTCDate();
   if (jourDebut === 1 && jourFin === dernier) return moisAnnee(debut);

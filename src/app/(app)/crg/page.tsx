@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { Bouton, Carte, Champ, Etat, Message, Partie, classeSaisie } from "@/components/ui";
@@ -14,11 +15,10 @@ export const metadata = { title: "Comptes rendus de gestion" };
 type Mandat = { id: string; numero: number; proprietaires: { civilite: string | null; prenom: string; nom: string } };
 const nom = (p: Mandat["proprietaires"]) => [p.civilite, p.prenom, p.nom].filter(Boolean).join(" ");
 
-/** Mois précédent, du premier au dernier jour. */
-function moisPrecedent(): [string, string] {
-  const [a, m] = aujourdhuiParis().split("-").map(Number);
-  const debut = new Date(Date.UTC(a, m - 2, 1)), fin = new Date(Date.UTC(a, m - 1, 0));
-  return [debut.toISOString().slice(0, 10), fin.toISOString().slice(0, 10)];
+/** Mois en cours : du premier jour à aujourd'hui (les encaissements du mois sont déjà saisis). */
+function moisEnCours(): [string, string] {
+  const jour = aujourdhuiParis();
+  return [`${jour.slice(0, 7)}-01`, jour];
 }
 
 export default async function ComptesRendus({ searchParams }: { searchParams: Promise<{ mandat?: string; debut?: string; fin?: string }> }) {
@@ -32,7 +32,7 @@ export default async function ComptesRendus({ searchParams }: { searchParams: Pr
   ]);
   const mandats = (m ?? []) as unknown as Mandat[];
   const historique = (h ?? []) as Crg[];
-  const [debutDefaut, finDefaut] = moisPrecedent();
+  const [debutDefaut, finDefaut] = moisEnCours();
   const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
   const mandat = mandats.find((x) => x.id === q.mandat);
   const debut = valide(q.debut), fin = valide(q.fin);
@@ -42,6 +42,12 @@ export default async function ComptesRendus({ searchParams }: { searchParams: Pr
     if (error) refus = error.code?.startsWith("GF") ? error.message : "Le calcul n'a pas pu aboutir."; else s = data;
   }
   const comptable = peutComptabiliser(c.role);
+  // Les encaissements ne comptent que sur les logements rattachés au mandat : sans eux, le compte rendu reste à zéro.
+  let sansLogement = false;
+  if (mandat && s) {
+    const { count } = await supabase.from("lots").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("mandat_id", mandat.id).eq("est_demo", false);
+    sansLogement = !count;
+  }
 
   return (
     <div className="space-y-10">
@@ -78,6 +84,9 @@ export default async function ComptesRendus({ searchParams }: { searchParams: Pr
                 {s.encaissements.length} encaissement{s.encaissements.length > 1 ? "s" : ""}, {s.depenses.length} dépense{s.depenses.length > 1 ? "s" : ""}.
                 {s.depots_garantie_cents > 0 && ` Dépôts de garantie reçus : ${euros(s.depots_garantie_cents)}, hors honoraires et hors reversement.`}
               </p>
+              {sansLogement && (
+                <Message ton="alerte">Aucun logement n'est rattaché à ce mandat : les loyers encaissés ne peuvent pas y figurer. <Link href={`/mandats/${mandat.id}`} className="font-semibold underline">Rattacher un logement depuis la fiche du mandat</Link>, puis recalculez.</Message>
+              )}
               {s.net_cents < 0 && <Message ton="alerte">Le mandat est débiteur sur cette période : rien n'est reversé, le solde est reporté.</Message>}
               {comptable && (
                 <Formulaire action={validerCrg} envoyer="Valider le compte rendu">
