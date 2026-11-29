@@ -123,6 +123,11 @@ describe("liste « À faire »", () => {
     expect(t[0]).toMatchObject({ code: "depart_b1", ton: "alerte", detail: "À rendre au plus tard le 31 décembre 2026.", href: "/locations/b1#depart" });
     expect(t[1]).toMatchObject({ code: "depart_b2", ton: "bloquant", etiquette: "En retard" });
   });
+  it("sans compte où payer, le tableau de bord le demande dès qu'une location est en cours", () => {
+    const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, paiementAConfigurer: true });
+    expect(t.find((x) => x.code === "coordonnees_paiement")).toMatchObject({ titre: "Indiquez où vos locataires paient", href: "/parametres#paiement" });
+    expect(listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 } }).some((x) => x.code === "coordonnees_paiement")).toBe(false);
+  });
   it("une autorisation bancaire qui expire est rappelée, en urgence si elle a expiré", () => {
     const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, banques: [{ nom: "Ma Banque", jours: 9 }, { nom: "Autre", jours: 0 }] });
     expect(t.find((x) => x.code === "banque_Ma Banque")).toMatchObject({ ton: "alerte", titre: "L'autorisation de Ma Banque expire dans 9 jours", href: "/rapprochement#synchro" });
@@ -840,5 +845,35 @@ describe("open banking : règles pures", () => {
     const avecRef = lireOperations({ transactions: [{ credit_debit_indicator: "CRDT", status: "BOOK", booking_date: "2026-11-03", transaction_amount: { amount: "10.00" }, entry_reference: "R1" }] }, "hash-compte");
     expect(avecRef.lignes[0].reference).toBe("hash-compte:R1");
     expect(lireOperations({ transactions: [{ credit_debit_indicator: "CRDT", status: "BOOK", booking_date: "2026-11-03", transaction_amount: { amount: "10.00" }, entry_reference: "R1" }] }).lignes[0].reference).toBeUndefined();
+  });
+});
+
+import { courrielAvis, courrielEspace, formaterIban } from "../courriel";
+
+describe("avis d'échéance et lien de l'espace locataire", () => {
+  const base = { bailleur: "Alice Martin", logement: "12 rue des Lilas, 69003 Lyon", periodeDebut: "2026-12-01", periodeFin: "2026-12-31", dateEcheance: "2026-12-01", loyerCents: 60000, chargesCents: 5000, resteCents: 65000 };
+  it("l'IBAN se lit par groupes de quatre", () => {
+    expect(formaterIban("fr76 3000600001123456789001 89")).toBe("FR76 3000 6000 0112 3456 7890 0189");
+  });
+  it("l'avis dit la somme, la date limite, le logement et où virer", () => {
+    const m = courrielAvis({ ...base, paiement: { titulaire: "Alice Martin", iban: "FR7630006000011234567890189" } });
+    expect(m.objet).toBe("Avis d'échéance : loyer de décembre 2026, 650,00 € à régler avant le 1er décembre 2026");
+    expect(m.texte).toContain("(loyer 600,00 € et charges 50,00 €)");
+    expect(m.texte).toContain("12 rue des Lilas, 69003 Lyon");
+    expect(m.texte).toContain("IBAN : FR76 3000 6000 0112 3456 7890 189");
+    expect(m.texte).toContain("Référence à indiquer : Loyer décembre 2026");
+    expect(m.texte).toContain("Si vous avez déjà payé, ne tenez pas compte de ce message.");
+  });
+  it("sans compte renseigné, l'avis part quand même, sans bloc de paiement ; sans charges, pas de détail", () => {
+    const m = courrielAvis({ ...base, chargesCents: 0, resteCents: 60000, paiement: null });
+    expect(m.texte).not.toContain("IBAN");
+    expect(m.texte).not.toContain("(loyer");
+    expect(m.texte).toContain("Il vous reste 600,00 € à payer.");
+  });
+  it("le lien de l'espace est dans l'e-mail, avec la consigne de ne pas le transmettre", () => {
+    const m = courrielEspace({ bailleur: "Alice Martin", lien: "https://quittancio.fr/espace/abc" });
+    expect(m.objet).toBe("Alice Martin vous ouvre votre espace locataire");
+    expect(m.texte).toContain("https://quittancio.fr/espace/abc");
+    expect(m.texte).toContain("ne le transmettez pas");
   });
 });

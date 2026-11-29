@@ -13,6 +13,8 @@ export type EtatCompte = {
   /** Échéances en retard : une tâche par location, avec le total dû. */
   /** Départs ouverts : dépôts de garantie à restituer. */
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
+  /** Aucun compte où les locataires paient n'est renseigné alors qu'une location est en cours. */
+  paiementAConfigurer?: boolean;
   /** Autorisations bancaires à renouveler (ou déjà expirées) : sans elles, les virements ne sont plus lus. */
   banques?: { nom: string; jours: number }[];
   /** Entrées d'un relevé bancaire importé, pas encore rapprochées. */
@@ -38,6 +40,10 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  if (etat.paiementAConfigurer) {
+    taches.push({ code: "coordonnees_paiement", ton: "alerte", titre: "Indiquez où vos locataires paient",
+      detail: "Sans votre IBAN, ils ne savent pas où virer le loyer : il figure sur l'avis d'échéance et dans leur espace.", action: "Renseigner mon compte", href: "/parametres#paiement" });
   }
   for (const b of etat.banques ?? []) {
     taches.push({ code: `banque_${b.nom}`, ton: b.jours <= 0 ? "bloquant" : "alerte", etiquette: b.jours <= 0 ? "Expirée" : "À renouveler",

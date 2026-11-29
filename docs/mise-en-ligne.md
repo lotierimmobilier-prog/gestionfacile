@@ -52,9 +52,10 @@ Contrôle de santé : `GET /api/sante` répond `{"etat":"ok"}` quand le site et 
 
 ## 4. Les tâches quotidiennes
 
-Programmer un appel par jour, le matin (planificateur de l'hébergeur ou cron du serveur) :
+Programmer UN SEUL appel par jour, le matin (planificateur de l'hébergeur ou cron du serveur). Il lit les banques, envoie les
+quittances et les avis d'échéance, puis les relances :
 
-    curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/relances
+    curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/quotidien
 
 ## 4 bis. La synchronisation bancaire (facultative, payante pour l'éditeur)
 
@@ -69,14 +70,16 @@ Tant que les deux variables ci-dessous ne sont pas réglées, la fonction n'est 
      protection des données : l'agrégateur les exige en production, car le client les voit au moment de son consentement ;
    - puis télécharger la clé privée de l'application.
 3. Régler `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_CLE_PRIVEE` (clé PEM, jamais dans le dépôt).
-4. Programmer un second appel quotidien (une seule lecture par nuit : les banques limitent souvent à 4 les lectures sans
-   l'utilisateur présent) : `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/banque`.
+4. Rien de plus à programmer : le passage quotidien de l'étape 4 lit aussi les banques (une seule lecture par nuit : les banques
+   limitent souvent à 4 les lectures sans l'utilisateur présent).
 5. Essayer d'abord avec le mode « sandbox » de l'agrégateur, puis avec un vrai compte.
 
 ## 5. Recette avant ouverture
 
 - [ ] Inscription, e-mail de confirmation reçu, premier logement, première location.
+- [ ] Paramètres : compte où les locataires paient renseigné.
 - [ ] Paiement saisi, quittance téléchargée, quittance reçue par e-mail.
+- [ ] Lien de l'espace envoyé à un locataire d'essai : il voit où payer.
 - [ ] Mot de passe oublié : e-mail reçu, nouveau mot de passe accepté.
 - [ ] Pages légales : plus aucune mention « à compléter ».
 - [ ] `/admin` visible par l'administrateur seulement.

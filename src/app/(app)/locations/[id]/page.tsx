@@ -316,6 +316,9 @@ export default async function FicheLocation({ params, searchParams }: {
             <div className="mt-4 flex flex-wrap items-start gap-4">
               <Formulaire action={creerAccesLocataire} envoyer={acces ? "Créer un nouveau lien" : "Créer le lien d'accès"} className="max-w-2xl break-all">
                 <input type="hidden" name="bail" value={id} />
+                {location.locataires.some((l) => l.email) && (
+                  <label className="flex items-start gap-3 text-[15px] break-normal"><input type="checkbox" name="envoyer" defaultChecked className="mt-1 h-5 w-5 accent-(--color-email)" /><span>Envoyer ce lien au locataire par e-mail</span></label>
+                )}
               </Formulaire>
               {acces && (
                 <form action={revoquerAccesLocataire}>

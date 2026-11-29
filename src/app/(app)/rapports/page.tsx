@@ -55,7 +55,7 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
 
           <Partie titre={`Par logement, en ${annee}`}>
             <p className="mb-4 max-w-2xl text-[15px] text-zinc">Sont comptés les paiements reçus dans l'année, quelle que soit la période de loyer qu'ils règlent.</p>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="chiffres w-full min-w-[36rem] text-[15px]">
                 <thead><tr className="border-b border-filet text-left text-sm text-zinc">
                   <th scope="col" className="py-2 pr-4 font-medium">Logement</th><th scope="col" className="py-2 pr-4 text-right font-medium">Loyers</th>

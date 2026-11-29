@@ -3,6 +3,8 @@ import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
 import { Carte, Partie } from "@/components/ui";
 import { euros } from "@/lib/argent";
+import { dechiffrer } from "@/lib/chiffrement";
+import { formaterIban } from "@/lib/courriel";
 import { dateLongue, periodeLisible } from "@/lib/dates";
 import { declinaisons, couleurAcceptable } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
@@ -14,6 +16,7 @@ export const metadata = { title: "Espace locataire", robots: { index: false, fol
 
 export type Espace = {
   bailleur: { nom: string; adresse: string | null; code_postal: string | null; ville: string | null; couleur: string | null };
+  paiement: { titulaire: string; iban_chiffre: string } | null;
   locataire: string; logement: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null };
   loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; solde_cents: number; echeances: EcheanceEtat[];
 };
@@ -28,6 +31,10 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
   const couleur = e.bailleur.couleur && couleurAcceptable(e.bailleur.couleur) ? declinaisons(e.bailleur.couleur) : null;
   const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce } as CSSProperties) : undefined;
   const loyers = e.echeances.filter((x) => x.nature !== "remboursement");
+  // Le compte où payer est déchiffré ici, sur le serveur : le navigateur ne reçoit que le texte à afficher.
+  let iban: string | null = null;
+  if (e.paiement) { try { iban = formaterIban(dechiffrer(e.paiement.iban_chiffre)); } catch { iban = null; } }
+  const prochaine = [...e.echeances].filter((x) => x.nature === "loyer" && x.reste_cents > 100).sort((a, b) => a.periode_debut.localeCompare(b.periode_debut))[0];
 
   return (
     <div style={style} className="min-h-screen bg-lave">
@@ -47,6 +54,17 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
             Loyer mensuel : {euros(e.loyer_cents)}{e.charges_cents > 0 && ` + ${euros(e.charges_cents)} de ${e.mode_charges === "forfait" ? "forfait de charges" : "provision pour charges"}`}.
           </p>
         </Carte>
+
+        {iban && e.paiement && (
+          <Partie titre="Pour payer votre loyer" id="payer">
+            <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              <div><dt className="text-sm text-zinc">Virement à l'ordre de</dt><dd className="font-semibold">{e.paiement.titulaire}</dd></div>
+              <div><dt className="text-sm text-zinc">IBAN</dt><dd className="chiffres break-all font-semibold">{iban}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-sm text-zinc">Référence à indiquer</dt><dd className="font-semibold">Loyer {prochaine ? periodeLisible(prochaine.periode_debut, prochaine.periode_fin) : "du mois"}, {e.locataire}</dd></div>
+            </dl>
+            <p className="mt-3 text-sm text-zinc">Vérifiez toujours ces coordonnées auprès de votre bailleur avant un premier virement.</p>
+          </Partie>
+        )}
 
         <Partie titre="Vos loyers et quittances">
           <ul className="divide-y divide-filet">

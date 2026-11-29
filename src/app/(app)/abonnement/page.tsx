@@ -46,7 +46,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
         </Message>
       )}
 
-      <div className="overflow-x-auto rounded-(--radius-carte) bg-page p-5 sm:p-7">
+      <div className="relative overflow-x-auto rounded-(--radius-carte) bg-page p-5 sm:p-7">
         <table className="w-full min-w-[40rem] border-collapse text-[15px]">
           <caption className="sr-only">Barème des offres</caption>
           <thead>

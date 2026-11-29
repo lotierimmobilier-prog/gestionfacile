@@ -453,3 +453,21 @@ mensuel) est nécessaire. LOTIER en a déjà un pour Collab : l'étendre à Quit
 
 **Mise en service** : voir `docs/mise-en-ligne.md`. En développement, `dev/pile-locale.sh` écrit des identifiants de test et
 les parcours simulent la banque (jamais l'agrégateur réel).
+
+## Parcours du locataire : où payer, avis d'échéance, quittance automatique, lien par e-mail
+
+Migration `20261127000022_parcours_locataire.sql`, vérifications `supabase/tests/99_parcours_locataire.sql` (27).
+
+- **Où payer** (toutes les offres) : Paramètres, « Où vos locataires paient ». Le titulaire et l'IBAN sont enregistrés ; l'IBAN est
+  chiffré par le serveur (jamais en clair en base, ni lisible depuis le navigateur). Le locataire le retrouve dans son espace
+  (« Pour payer votre loyer », avec la référence à indiquer) et sur son avis d'échéance. Tant qu'il manque, le tableau de bord le demande.
+- **Envois automatiques** (offres Plus et Pro, désactivés par défaut) : l'avis d'échéance de 1 à 15 jours avant la date (avec le
+  montant restant dû et où virer), et la quittance dès que le loyer est soldé, en pièce jointe. Seules les échéances postérieures à
+  l'activation sont concernées. Un locataire sans adresse e-mail est ignoré ; un envoi réussi ne revient jamais ; un échec est
+  retenté trois fois ; si l'envoi d'e-mails n'est pas encore réglé sur le serveur, rien n'est tracé et tout partira dès qu'il le sera.
+  Chaque envoi est tracé sur la fiche de la location.
+- **Lien de l'espace par e-mail** : à la création du lien, une case l'envoie directement au locataire (le lien n'étant visible qu'une fois).
+- **Un seul passage de nuit** : `POST /api/cron/quotidien` lit les banques, envoie les quittances et les avis, puis les relances ;
+  chaque étape est indépendante. Les routes `/api/cron/relances` et `/api/cron/banque` restent disponibles.
+- **Affichage sur téléphone** : un contrôle de bout en bout vérifie que dix écrans ne débordent pas de la largeur (il a révélé un
+  défaut sur la page « Loyers », corrigé).

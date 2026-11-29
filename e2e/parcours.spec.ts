@@ -766,7 +766,7 @@ test("relances automatiques : calendrier, option du compte, passage quotidien, m
   await expect(page.getByText("J+6", { exact: true })).toBeVisible();
   await expect(page.getByText("Mise en demeure, à poster en lettre recommandée")).toBeVisible();
   await page.getByLabel(/Envoyer les relances automatiquement/).check();
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page.locator("form", { has: page.getByLabel(/Envoyer les relances automatiquement/) }).getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Envoi automatique activé", { exact: true })).toBeVisible();
   await expect(page.getByLabel(/Envoyer les relances automatiquement/)).toBeChecked();
   await capture(page, "37-relances-automatiques");
@@ -1099,4 +1099,112 @@ test("synchronisation bancaire : consentement, lecture des virements, renouvelle
   } finally {
     await new Promise<void>((ok) => banque.close(() => ok()));
   }
+});
+
+test("parcours du locataire : où payer, lien par e-mail, avis d'échéance et quittance automatiques, affichage sur téléphone", async ({ page, browser, request }) => {
+  const fs = await import("node:fs");
+  const base = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  const sql = (requete: string) => execFileSync("psql", [base, "-qAt", "-c", requete]).toString().trim();
+  const jour = (moins: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - moins * 86400000));
+  const courriels = () => (fs.existsSync(".courriels") ? fs.readdirSync(".courriels").map((f) => JSON.parse(fs.readFileSync(`.courriels/${f}`, "utf8"))) : []);
+  const emailLocataire = `durand-${unique}@exemple.test`;
+  fs.rmSync(".courriels", { recursive: true, force: true });
+
+  await inscrire(page, "Eva", `eva-${unique}@exemple.test`);
+  await page.getByText("Une agence").click();
+  await page.getByLabel("2. Nom de votre compte").fill("Agence Eva");
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Appartement des Lilas");
+  await page.goto("/locations");
+  await page.getByLabel("Prénom du locataire").fill("Camille");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+  await page.getByLabel("Adresse e-mail du locataire").fill(emailLocataire);
+  await page.getByLabel("Date d'entrée").fill(jour(20));
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByLabel("Charges mensuelles (€)").fill("50");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  const fiche = page.url(), bailId = fiche.split("/").pop()!;
+
+  // Le tableau de bord rappelle qu'il faut dire où les locataires paient ; l'IBAN invalide est refusé, le bon est chiffré.
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("Indiquez où vos locataires paient")).toBeVisible();
+  await page.goto("/parametres");
+  await page.getByLabel("Titulaire du compte").first().fill("Agence Eva");
+  await page.getByLabel("IBAN", { exact: true }).first().fill("FR76 3000 6000 0112 3456 7890 188");
+  await page.getByRole("button", { name: "Enregistrer le compte" }).click();
+  await expect(page.getByText("Cet IBAN n'est pas valide.")).toBeVisible();
+  await page.getByLabel("IBAN", { exact: true }).first().fill("FR76 3000 6000 0112 3456 7890 189");
+  await page.getByRole("button", { name: "Enregistrer le compte" }).click();
+  await expect(page.getByText("Coordonnées enregistrées.")).toBeVisible();
+  await expect(page.getByText("IBAN se terminant par 0189")).toBeVisible();
+  expect(sql("select iban_chiffre from coordonnees_paiement order by updated_at desc limit 1")).not.toContain("3000 6000");   // jamais en clair en base
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("Indiquez où vos locataires paient")).toHaveCount(0);
+
+  // Envois automatiques : avis jusqu'à 15 jours avant, quittance dès le loyer soldé.
+  await page.goto("/parametres");
+  await page.getByLabel("Envoyer l'avis d'échéance avant la date du loyer").check();
+  await page.getByLabel("Jours avant l'échéance").fill("15");
+  await page.getByLabel("Envoyer la quittance dès que le loyer est payé en totalité").check();
+  await page.locator("form", { has: page.getByLabel("Jours avant l'échéance") }).getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Réglage enregistré. Le premier passage aura lieu cette nuit.")).toBeVisible();
+  await expect(page.getByText("Avis d'échéance 15 jours avant")).toBeVisible();
+  await expect(page.getByText("Quittance automatique", { exact: true })).toBeVisible();
+  await capture(page, "41-parametres-envois");
+
+  // Le lien de l'espace part par e-mail ; le locataire y trouve où payer, déchiffré par le serveur.
+  await page.goto(fiche);
+  await page.getByRole("button", { name: "Créer le lien d'accès" }).click();
+  await expect(page.getByText(`Lien envoyé à ${emailLocataire}.`)).toBeVisible();
+  const lien = (await page.getByText(/Lien envoyé à/).textContent())!.match(/https?:\/\/\S+\/espace\/[A-Za-z0-9_-]+/)![0];
+  const mailEspace = courriels().find((m) => m.a === emailLocataire && /espace locataire/.test(m.objet));
+  expect(mailEspace.texte).toContain(lien);
+  const visiteur = await (await browser.newContext({ locale: "fr-FR", timezoneId: "Europe/Paris" })).newPage();
+  await visiteur.goto(lien);
+  await expect(visiteur.getByRole("heading", { name: "Pour payer votre loyer" })).toBeVisible();
+  await expect(visiteur.getByText("FR76 3000 6000 0112 3456 7890 189")).toBeVisible();
+  await expect(visiteur.getByText("Agence Eva").first()).toBeVisible();
+  await visiteur.screenshot({ path: `${CAPTURES}/42-espace-payer.png`, fullPage: true });
+
+  // Le premier loyer est payé en totalité ; l'échéance suivante tombe dans 4 jours (données ajustées pour ne pas dépendre de la date du jour).
+  await page.goto(fiche);
+  await page.getByLabel("Montant reçu (€)").fill("650");
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+  sql(`update reglages_envois set actif_depuis = current_date - 60 where organisation_id = (select organisation_id from baux where id = '${bailId}')`);
+  sql(`update echeances set date_echeance = current_date + 4 where id = (select id from echeances where bail_id = '${bailId}' and nature = 'loyer' order by periode_debut desc limit 1)`);
+
+  // Passage de nuit : un seul appel envoie l'avis et la quittance ; une seconde nuit ne renvoie rien.
+  const nuit = async () => (await request.post("/api/cron/quotidien", { headers: { authorization: "Bearer secret-local-de-developpement" } })).json();
+  expect((await request.post("/api/cron/quotidien")).status()).toBe(401);
+  const premier = await nuit();
+  expect(premier.envois.erreur).toBeUndefined();
+  expect(premier.envois.avis).toBeGreaterThanOrEqual(1);
+  expect(premier.envois.quittances).toBeGreaterThanOrEqual(1);
+  const messages = courriels().filter((m) => m.a === emailLocataire);
+  const avis = messages.find((m) => /^Avis d'échéance/.test(m.objet)), quittance = messages.find((m) => /^Votre quittance/.test(m.objet));
+  expect(avis.texte).toContain("IBAN : FR76 3000 6000 0112 3456 7890 189");
+  expect(avis.texte).toMatch(/Il vous reste [\d  ]+,\d{2} € à payer\./);             // le trop-perçu du premier mois s'impute sur le suivant : le reste est déjà réduit
+  expect(avis.piece).toBeNull();
+  expect(avis.repondreA).toBe(`eva-${unique}@exemple.test`);
+  expect(quittance.piece).toMatch(/\.pdf$/);
+  expect(quittance.octets).toBeGreaterThan(1000);
+  const second = await nuit();
+  expect(second.envois).toMatchObject({ avis: 0, quittances: 0, echecs: 0 });
+  expect(courriels().filter((m) => m.a === emailLocataire).length).toBe(messages.length);   // rien n'est parti deux fois
+  await page.goto(fiche);
+  await expect(page.getByText(/Avis d'échéance : loyer/).first()).toBeVisible();            // chaque envoi est tracé sur la fiche
+
+  // Affichage sur téléphone : aucun écran ne déborde de la largeur.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const chemin of ["/tableau-de-bord", "/biens", "/locations", fiche.replace(/^https?:\/\/[^/]+/, ""), "/loyers", "/rapprochement", "/rapports", "/parametres", "/departs", "/depenses"]) {
+    await page.goto(chemin);
+    const debordement = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(debordement, `${chemin} déborde de ${debordement}px sur téléphone`).toBeLessThanOrEqual(1);
+  }
+  await visiteur.setViewportSize({ width: 390, height: 844 });
+  await visiteur.goto(lien);
+  expect(await visiteur.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });

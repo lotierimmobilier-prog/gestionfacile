@@ -4,7 +4,7 @@ import path from "node:path";
 import nodemailer from "nodemailer";
 import { nomExpediteur, reglageSmtp, type Courriel } from "./courriel";
 
-export type Envoi = Courriel & { a: string; bailleur: string; repondreA?: string | null; piece: { nom: string; contenu: Uint8Array } };
+export type Envoi = Courriel & { a: string; bailleur: string; repondreA?: string | null; piece?: { nom: string; contenu: Uint8Array } };
 
 /**
  * Envoie un e-mail avec sa pièce jointe par le SMTP réglé dans l'environnement.
@@ -19,7 +19,7 @@ export async function envoyerCourriel(e: Envoi): Promise<{ reussi: boolean; nonC
     if (!dossier || process.env.NODE_ENV === "production") return { reussi: false, nonConfigure: true };
     await mkdir(dossier, { recursive: true });
     await writeFile(path.join(dossier, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`),
-      JSON.stringify({ a: e.a, de: nomExpediteur(e.bailleur), repondreA: e.repondreA ?? null, objet: e.objet, texte: e.texte, piece: e.piece.nom, octets: e.piece.contenu.length }, null, 2));
+      JSON.stringify({ a: e.a, de: nomExpediteur(e.bailleur), repondreA: e.repondreA ?? null, objet: e.objet, texte: e.texte, piece: e.piece?.nom ?? null, octets: e.piece?.contenu.length ?? 0 }, null, 2));
     return { reussi: true };
   }
   try {
@@ -27,7 +27,7 @@ export async function envoyerCourriel(e: Envoi): Promise<{ reussi: boolean; nonC
     await transport.sendMail({
       from: { name: nomExpediteur(e.bailleur), address: smtp.expediteur }, to: e.a, replyTo: e.repondreA || undefined,
       subject: e.objet.replace(/[\r\n]+/g, " "), text: e.texte,
-      attachments: [{ filename: e.piece.nom, content: Buffer.from(e.piece.contenu), contentType: "application/pdf" }],
+      attachments: e.piece ? [{ filename: e.piece.nom, content: Buffer.from(e.piece.contenu), contentType: "application/pdf" }] : [],
     });
     return { reussi: true };
   } catch (erreur) {

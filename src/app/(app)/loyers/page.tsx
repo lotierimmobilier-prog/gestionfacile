@@ -52,7 +52,7 @@ export default async function Loyers({ searchParams }: { searchParams: Promise<{
           <LienBouton href="/locations#ajouter" className="mt-4">Ajouter une location</LienBouton>
         </Carte>
       ) : (
-        <Carte className="overflow-x-auto">
+        <Carte className="relative overflow-x-auto">
           <table className="w-full min-w-[44rem] border-collapse">
             <caption className="sr-only">Suivi des loyers de {annee}, une ligne par location, une colonne par mois</caption>
             <thead>

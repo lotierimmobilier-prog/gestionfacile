@@ -93,7 +93,7 @@ export default async function Accueil() {
         <div className="mt-7 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
           <Carte>
             <p className="text-[15px] font-semibold text-email">Loyers 2026</p>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="mt-2 w-full min-w-[30rem] border-collapse">
                 <caption className="sr-only">Exemple de suivi des loyers sur une année</caption>
                 <thead><tr><th />{MOIS.map((m, i) => <th key={i} scope="col" className="pb-1 text-xs font-semibold text-zinc">{m}</th>)}</tr></thead>
@@ -170,7 +170,7 @@ export default async function Accueil() {
 
       <section id="offres" className={`scroll-mt-8 ${bloc}`} aria-labelledby="t-offres">
         <h2 id="t-offres" className={titreSection}>Les offres</h2>
-        <Carte className="mt-7 overflow-x-auto">
+        <Carte className="relative mt-7 overflow-x-auto">
           <table className="w-full min-w-[32rem] border-collapse text-left">
             <caption className="sr-only">Offres de Quittancio</caption>
             <thead>

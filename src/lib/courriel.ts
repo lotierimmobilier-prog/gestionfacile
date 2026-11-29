@@ -1,6 +1,6 @@
 // Texte des e-mails qui accompagnent un document. Le message est court : tout est dans la pièce jointe.
 import { euros } from "./argent";
-import { periodeLisible } from "./dates";
+import { dateLongue, periodeLisible } from "./dates";
 import { NOM_PRODUIT } from "./produit";
 
 export type Courriel = { objet: string; texte: string };
@@ -37,3 +37,31 @@ export function reglageSmtp(env: Record<string, string | undefined>): ReglageSmt
 
 /** Le nom affiché de l'expéditeur : celui du bailleur, sans rien qui puisse casser un en-tête. */
 export const nomExpediteur = (bailleur: string) => `${bailleur.replace(/[\r\n"<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)} via ${NOM_PRODUIT}`;
+
+/** « FR76 3000 6000 0112 3456 7890 189 » : l'IBAN par groupes de quatre, comme sur un relevé d'identité bancaire. */
+export const formaterIban = (iban: string) => iban.replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim();
+
+export type Paiement = { titulaire: string; iban: string } | null;
+
+/** Où et comment payer : le titulaire, l'IBAN, et la référence à indiquer pour que le virement soit reconnu. */
+const blocPaiement = (p: Paiement, reference: string) => p
+  ? `\n\nPour payer par virement :\n- Titulaire du compte : ${p.titulaire}\n- IBAN : ${formaterIban(p.iban)}\n- Référence à indiquer : ${reference}`
+  : "";
+
+/** L'avis d'échéance : ce qui est à payer, pour quand, et où. Il part quelques jours avant la date. */
+export function courrielAvis(d: { bailleur: string; logement: string; periodeDebut: string; periodeFin: string; dateEcheance: string; loyerCents: number; chargesCents: number; resteCents: number; paiement: Paiement }): Courriel {
+  const periode = periodeLisible(d.periodeDebut, d.periodeFin), du = euros(d.resteCents);
+  const detail = d.chargesCents > 0 ? ` (loyer ${euros(d.loyerCents)} et charges ${euros(d.chargesCents)})` : "";
+  return {
+    objet: `Avis d'échéance : loyer ${periode.startsWith("du ") ? periode : `de ${periode}`}, ${du} à régler avant le ${dateLongue(d.dateEcheance)}`,
+    texte: `Bonjour,\n\nVotre loyer ${periode.startsWith("du ") ? periode : `de ${periode}`}${detail} est à régler avant le ${dateLongue(d.dateEcheance)}, pour le logement situé ${d.logement}. Il vous reste ${du} à payer.${blocPaiement(d.paiement, `Loyer ${periode}`)}\n\nSi vous avez déjà payé, ne tenez pas compte de ce message.\n\n${pied(d.bailleur)}`,
+  };
+}
+
+/** Le lien personnel de l'espace du locataire (il n'est montré qu'une fois : l'e-mail est le moyen de le lui remettre). */
+export function courrielEspace(d: { bailleur: string; lien: string }): Courriel {
+  return {
+    objet: `${d.bailleur} vous ouvre votre espace locataire`,
+    texte: `Bonjour,\n\n${d.bailleur} vous ouvre votre espace locataire : vous y retrouvez vos loyers, ce qu'il reste à payer, et vous téléchargez vos quittances quand vous en avez besoin.\n\nVotre lien personnel :\n${d.lien}\n\nCe lien vous est personnel : ne le transmettez pas.\n\n${pied(d.bailleur)}`,
+  };
+}

@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServeur } from "./supabase/serveur";
 import { contexte } from "./session";
+import { courrielEspace } from "./courriel";
+import { envoyerCourriel } from "./courriel-envoi";
 import { lireErreur } from "./erreurs";
+import { lireLocation } from "./locations";
 import { versCentimes } from "./saisie";
 import { aujourdhuiParis } from "./dates";
 import type { Retour } from "./actions-compte";
@@ -162,8 +165,24 @@ export async function creerAccesLocataire(_: Retour, f: FormData): Promise<Retou
   const { data, error } = await supabase.rpc("creer_acces_locataire", { p_bail: texte(f, "bail") });
   if (error) return { erreur: lireErreur(error).message };
   const origine = (await headers()).get("origin") ?? "";
+  const lien = `${origine}/espace/${data}`;
   revalidatePath("/", "layout");
-  return { info: `Lien à transmettre au locataire (il ne sera plus affiché) : ${origine}/espace/${data}` };
+  // Le lien n'existe en clair qu'à cet instant : l'e-mail est le moyen de le remettre au locataire sans que le bailleur le recopie.
+  if (f.get("envoyer") === "on") {
+    const c = await contexte();
+    const location = await lireLocation(texte(f, "bail"));
+    const a = location?.locataires.find((l) => l.email?.trim())?.email?.trim().toLowerCase();
+    if (!a) return { info: `Lien à transmettre au locataire (il ne sera plus affiché) : ${lien}. Aucune adresse e-mail n'est enregistrée pour lui : ajoutez-la sur la fiche pour la prochaine fois.` };
+    const bailleur = c.marque?.raison_sociale || c.organisation.nom;
+    const message = courrielEspace({ bailleur, lien });
+    const envoi = await envoyerCourriel({ ...message, a, bailleur, repondreA: c.marque?.email_contact || c.email });
+    if (envoi.reussi) {
+      await supabase.rpc("tracer_envoi", { p_bail: texte(f, "bail"), p_nature: "espace", p_reference: texte(f, "bail"), p_destinataire: a, p_objet: message.objet, p_reussi: true });
+      return { info: `Lien envoyé à ${a}. Le voici, au cas où (il ne sera plus affiché) : ${lien}` };
+    }
+    return { info: `Le lien n'a pas pu être envoyé par e-mail${envoi.nonConfigure ? " (l'envoi d'e-mails n'est pas encore activé)" : ""}. À transmettre au locataire (il ne sera plus affiché) : ${lien}` };
+  }
+  return { info: `Lien à transmettre au locataire (il ne sera plus affiché) : ${lien}` };
 }
 
 export async function revoquerAccesLocataire(f: FormData) {

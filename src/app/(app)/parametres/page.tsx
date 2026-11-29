@@ -1,6 +1,7 @@
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
+import { enregistrerCoordonneesPaiement, reglerEnvois } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, estProprietaire, peutGerer } from "@/lib/droits";
@@ -23,6 +24,10 @@ export default async function Parametres() {
     supabase.from("reglages_relances").select("automatique").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
   const relancesAuto = reglage?.automatique ?? false;
+  const [{ data: paiementActuel }, { data: envoisActuels }] = await Promise.all([
+    supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin").eq("organisation_id", c.organisation.id).maybeSingle(),
+    supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
+  ]);
   const contact = contactEditeur();
   const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
   const m = c.marque;
@@ -116,6 +121,40 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
+      <Partie titre="Où vos locataires paient" id="paiement">
+        <p className="max-w-2xl text-[15px] text-zinc">Le compte sur lequel vos locataires virent leur loyer. Ils le retrouvent dans leur espace et sur leur avis d'échéance, avec la référence à indiquer. Il est chiffré dès son enregistrement ; l'écran n'en montre ensuite que les quatre derniers caractères.</p>
+        {paiementActuel && <p className="mt-3 text-[15px]">Compte enregistré : {paiementActuel.titulaire}, IBAN se terminant par <strong>{paiementActuel.iban_fin}</strong>.</p>}
+        {peutGerer(c.role) ? (
+          <Formulaire action={enregistrerCoordonneesPaiement} envoyer={paiementActuel ? "Remplacer le compte" : "Enregistrer le compte"} className="mt-4 max-w-2xl">
+            <Champ libelle="Titulaire du compte"><input name="titulaire" required defaultValue={paiementActuel?.titulaire ?? ""} autoComplete="off" className={classeSaisie} /></Champ>
+            <Champ libelle="IBAN"><input name="iban" required autoComplete="off" placeholder="FR76 …" className={classeSaisie} /></Champ>
+          </Formulaire>
+        ) : <p className="mt-3 text-zinc">Seule l'équipe de gestion règle ces coordonnées.</p>}
+      </Partie>
+
+      <Partie titre="Avis d'échéance et quittances automatiques" id="envois">
+        {relancesAutoOuvertes && peutGerer(c.role) ? (
+          <Formulaire action={reglerEnvois} envoyer="Enregistrer" className="max-w-2xl">
+            <p className="text-[15px] text-zinc">Chaque nuit, Quittancio envoie à vos locataires (qui ont une adresse e-mail) ce que vous avez coché ci-dessous. Seuls les loyers à venir sont concernés : activer l'option n'envoie jamais d'anciens documents.</p>
+            <p className="flex flex-wrap gap-2">
+              <Etat ton={envoisActuels?.avis_echeance ? "ok" : "neutre"}>{envoisActuels?.avis_echeance ? `Avis d'échéance ${envoisActuels.avis_jours} jours avant` : "Avis d'échéance : désactivé"}</Etat>
+              <Etat ton={envoisActuels?.quittance_auto ? "ok" : "neutre"}>{envoisActuels?.quittance_auto ? "Quittance automatique" : "Quittance automatique : désactivée"}</Etat>
+            </p>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="avis" defaultChecked={envoisActuels?.avis_echeance ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Envoyer l'avis d'échéance avant la date du loyer</span><br /><span className="text-[15px] text-zinc">Le montant à payer, la date limite et le compte où virer (voir plus haut).</span></span>
+            </label>
+            <Champ libelle="Jours avant l'échéance"><input name="jours" type="number" min={1} max={15} step={1} required defaultValue={envoisActuels?.avis_jours ?? 5} className={`${classeSaisie} max-w-28`} /></Champ>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="quittance" defaultChecked={envoisActuels?.quittance_auto ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Envoyer la quittance dès que le loyer est payé en totalité</span><br /><span className="text-[15px] text-zinc">En pièce jointe, à votre nom. Un paiement partiel donne lieu à un reçu, que vous envoyez vous-même.</span></span>
+            </label>
+          </Formulaire>
+        ) : !relancesAutoOuvertes ? (
+          <p className="max-w-2xl text-[15px] text-zinc">Aujourd'hui, vous envoyez chaque quittance d'un clic depuis la fiche de la location. L'envoi automatique de l'avis d'échéance et de la quittance fait partie des offres Plus et Pro Agence. <a href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</a></p>
+        ) : <p className="text-zinc">Seule l'équipe de gestion règle les envois.</p>}
+      </Partie>
+
       <Partie titre="Relances de loyers impayés" id="relances">
         <ol className="grid max-w-3xl gap-x-6 gap-y-2 text-[15px] sm:grid-cols-2">
           {(niveaux ?? []).map((n) => (

@@ -45,7 +45,10 @@ export default async function TableauDeBord() {
   const banques = (autorisations ?? []).map((x) => ({ nom: x.banque as string, jours: x.statut === "expiree" ? 0 : joursRestants(x.valide_jusqu_au as string, new Date(aujourdhui + "T12:00:00Z")) }))
     .filter((x) => x.jours <= RAPPEL_JOURS);
 
-  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, revisions: revisions ?? 0,
+  const { data: aPaiement } = await supabase.from("coordonnees_paiement_visibles").select("iban_fin").eq("organisation_id", c.organisation.id).maybeSingle();
+  const paiementAConfigurer = !aPaiement && locations.some((l) => l.statut === "actif" && !l.est_demo);
+
+  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, paiementAConfigurer, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
