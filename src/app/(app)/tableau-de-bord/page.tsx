@@ -42,7 +42,7 @@ export default async function TableauDeBord() {
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
-  const conseil = c.plan.code === "gratuit" && offreConseillee(c.organisation.type, c.organisation.lots_annonces ?? 0) === "plus";
+  const conseil = c.plan.code === "gratuit" && offreConseillee(c.organisation.type, c.organisation.lots_annonces ?? 0, c.quota.maximum ?? undefined) === "plus";
 
   return (
     <div className="space-y-10">

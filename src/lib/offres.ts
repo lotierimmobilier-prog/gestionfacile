@@ -19,10 +19,10 @@ export function joursEssaiRestants(abonnement: Pick<Abonnement, "statut" | "essa
   return Math.round((jour(abonnement.essai_fin) - jour(aujourdhui)) / 86_400_000);
 }
 
-/** Lots compris dans l'offre gratuite. La valeur qui fait foi est plans.lots_max en base. */
+/** Lots compris dans l'offre gratuite à l'origine. La valeur qui fait foi est plans.lots_max en base (voir offre-gratuite.ts). */
 export const LOTS_GRATUITS = 2;
 
-export function offreConseillee(type: TypeOrganisation, lotsAnnonces: number): "gratuit" | "plus" | "pro" {
+export function offreConseillee(type: TypeOrganisation, lotsAnnonces: number, lotsGratuits = LOTS_GRATUITS): "gratuit" | "plus" | "pro" {
   if (type === "agence") return "pro";
-  return lotsAnnonces > LOTS_GRATUITS ? "plus" : "gratuit";
+  return lotsAnnonces > lotsGratuits ? "plus" : "gratuit";
 }

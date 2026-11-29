@@ -18,3 +18,14 @@ export async function changerOffre(_: Retour, f: FormData): Promise<Retour> {
   revalidatePath("/admin");
   return { info: "Offre mise à jour." };
 }
+
+/** Règle le nombre de logements compris dans l'offre gratuite. Vaut pour tous les comptes gratuits, dès maintenant. */
+export async function changerLotsGratuits(_: Retour, f: FormData): Promise<Retour> {
+  const lots = Number(String(f.get("lots") ?? "").trim());
+  if (!Number.isInteger(lots) || lots < 1 || lots > 50) return { erreur: "Indiquez un nombre entier de logements, entre 1 et 50." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("admin_changer_lots_gratuits", { p_lots: lots });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: `L'offre gratuite comprend maintenant ${lots} logement${lots > 1 ? "s" : ""}.` };
+}

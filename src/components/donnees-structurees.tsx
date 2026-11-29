@@ -1,7 +1,6 @@
-import { FAQ } from "@/contenu/faq";
+import { faq } from "@/contenu/faq";
 import type { Guide } from "@/contenu/guides";
-import { LOTS_GRATUITS } from "@/lib/offres";
-import { DESCRIPTION, NOM_PRODUIT, URL_SITE } from "@/lib/produit";
+import { NOM_PRODUIT, URL_SITE, description } from "@/lib/produit";
 
 /** Bloc de données structurées (schema.org). Le « < » est neutralisé pour ne jamais fermer la balise. */
 export function JsonLd({ donnees }: { donnees: object }) {
@@ -15,16 +14,16 @@ export const donneesSite = () => ({
 });
 
 // Seul le prix de l'offre gratuite est publié : les autres tarifs ne sont pas encore fixés.
-export const donneesLogiciel = () => ({
+export const donneesLogiciel = (lots: number) => ({
   "@context": "https://schema.org", "@type": "SoftwareApplication", name: NOM_PRODUIT, url: `${URL_SITE}/`,
-  description: DESCRIPTION, applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "fr-FR",
-  offers: { "@type": "Offer", name: "Gratuit", price: "0", priceCurrency: "EUR", description: `Jusqu'à ${LOTS_GRATUITS} logements, sans limite de durée.` },
+  description: description(lots), applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "fr-FR",
+  offers: { "@type": "Offer", name: "Gratuit", price: "0", priceCurrency: "EUR", description: `Jusqu'à ${lots} logement${lots > 1 ? "s" : ""}, sans limite de durée.` },
   publisher: editeur,
 });
 
-export const donneesFaq = () => ({
+export const donneesFaq = (lots: number) => ({
   "@context": "https://schema.org", "@type": "FAQPage",
-  mainEntity: FAQ.map((q) => ({ "@type": "Question", name: q.question, acceptedAnswer: { "@type": "Answer", text: q.reponse } })),
+  mainEntity: faq(lots).map((q) => ({ "@type": "Question", name: q.question, acceptedAnswer: { "@type": "Answer", text: q.reponse } })),
 });
 
 export const donneesGuide = (g: Guide) => ({

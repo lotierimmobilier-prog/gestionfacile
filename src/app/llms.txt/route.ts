@@ -1,16 +1,16 @@
-import { FAQ } from "@/contenu/faq";
+import { faq } from "@/contenu/faq";
 import { GUIDES } from "@/contenu/guides";
-import { LOTS_GRATUITS } from "@/lib/offres";
-import { DESCRIPTION, EDITEUR, NOM_PRODUIT, URL_SITE } from "@/lib/produit";
+import { lotsGratuits } from "@/lib/offre-gratuite";
+import { EDITEUR, NOM_PRODUIT, URL_SITE, description } from "@/lib/produit";
 
 // llms.txt : présentation du site rédigée pour les assistants (format llmstxt.org).
 // Faits courts, vérifiables, sans slogan. Produit à partir des mêmes sources que les pages.
-export const dynamic = "force-static";
 
-export function GET() {
+export async function GET() {
+  const n = await lotsGratuits();
   const texte = `# ${NOM_PRODUIT}
 
-> ${DESCRIPTION}
+> ${description(n)}
 
 Éditeur : ${EDITEUR}. Langue : français. Droit applicable : droit français du bail d'habitation.
 
@@ -18,8 +18,8 @@ export function GET() {
 
 - Nature : logiciel de gestion locative en ligne (application web, utilisable sur téléphone).
 - Public : particuliers bailleurs, SCI et indivisions, agences immobilières (gestion pour compte de tiers).
-- Offre Gratuit : ${LOTS_GRATUITS} logements, sans limite de durée, sans carte bancaire.
-- Offre Plus : au-delà de ${LOTS_GRATUITS} logements, pour les particuliers et les SCI. Tarif non encore publié.
+- Offre Gratuit : ${n} logement${n > 1 ? "s" : ""}, sans limite de durée, sans carte bancaire.
+- Offre Plus : au-delà de ${n} logement${n > 1 ? "s" : ""}, pour les particuliers et les SCI. Tarif non encore publié.
 - Offre Pro Agence : logements sans limite, essai de 30 jours, couleur, logo et informations légales de l'agence. Tarif non encore publié.
 - Produits liés, du même éditeur : Signabail (rédaction et signature du bail), Constatio (état des lieux).
 - ${NOM_PRODUIT} est un outil d'aide : il ne remplace ni un comptable ni un juriste.
@@ -33,7 +33,7 @@ ${GUIDES.map((g) => `- [${g.titre}](${URL_SITE}/guides/${g.slug}) : ${g.descript
 
 ## Questions fréquentes
 
-${FAQ.map((q) => `### ${q.question}\n\n${q.reponse}`).join("\n\n")}
+${faq(n).map((q) => `### ${q.question}\n\n${q.reponse}`).join("\n\n")}
 
 ## Guides : l'essentiel
 

@@ -39,7 +39,7 @@ de 50 à 5 000 lots, avec la même interface.
 | Offre | Pour qui | Prix | Contenu |
 |---|---|---|---|
 | **Gratuit** | Bailleur de 1 ou 2 lots | 0 € à vie | Biens, baux, loyers, quittances, révision, régularisation, états des lieux, compte locatif, aide à la déclaration, rappels |
-| **Plus** | Au-delà de 2 lots | à fixer (paliers 3-5, 6-10, 11-20 lots) | + envois automatiques, espace locataire, modèles personnalisés, export comptable, SCI et indivision, signature électronique, synchronisation bancaire |
+| **Plus** | Au-delà de 2 lots | à fixer (paliers 3-5, 6-10, 11-20 lots) | + envois automatiques, espace locataire, export comptable, SCI et indivision, signature électronique, synchronisation bancaire |
 | **Pro Agence** | Agence carte G | à fixer ; pas de limite de lots | + couleur, logo et informations légales de l'agence, mandats, comptabilité mandant, quittancement en masse, honoraires, CRG, reversements, SEPA et CAMT, fournisseurs, assurances pour compte, répartition d'immeuble, contentieux, équipes, espace propriétaire |
 
 Trois leviers en plus de l'abonnement :

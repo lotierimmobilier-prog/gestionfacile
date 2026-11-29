@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { JsonLd, donneesFaq, donneesLogiciel, donneesSite } from "@/components/donnees-structurees";
 import { Carte, LienBouton, Signature } from "@/components/ui";
-import { FAQ } from "@/contenu/faq";
+import { faq } from "@/contenu/faq";
 import { GUIDES } from "@/contenu/guides";
-import { LOTS_GRATUITS } from "@/lib/offres";
+import { lotsGratuits } from "@/lib/offre-gratuite";
 import { NOM_PRODUIT } from "@/lib/produit";
 
 // Illustration de l'ouverture : le suivi des loyers d'une année. p = payé, r = en retard, a = en attente.
@@ -37,26 +37,28 @@ const TACHES = [
   { titre: "L'aide à la déclaration", texte: "Les loyers encaissés et les dépenses de l'année sont regroupés pour préparer votre déclaration de revenus fonciers." },
 ];
 
-const PUBLICS = [
-  { titre: "Particuliers", texte: `Un ou deux logements : tout est gratuit, sans limite de durée. Au-delà de ${LOTS_GRATUITS}, l'offre Plus prend le relais.` },
+const publics = (n: number) => [
+  { titre: "Particuliers", texte: `Jusqu'à ${n} logement${n > 1 ? "s" : ""} : tout est gratuit, sans limite de durée. Au-delà, l'offre Plus prend le relais.` },
   { titre: "SCI et indivisions", texte: "Un compte au nom de la société ou de l'indivision. Plusieurs bailleurs et quotes-parts avec l'offre Plus." },
   { titre: "Agences", texte: "Logements sans limite, mandats et comptes rendus de gestion, espace à votre couleur, avec votre logo et vos mentions légales." },
 ];
 
-const OFFRES = [
-  { nom: "Gratuit", pour: "Particuliers et SCI", logements: `Jusqu'à ${LOTS_GRATUITS}`, prix: "0 € à vie" },
+const offres = (n: number) => [
+  { nom: "Gratuit", pour: "Particuliers et SCI", logements: `Jusqu'à ${n}`, prix: "0 € à vie" },
   { nom: "Plus", pour: "Particuliers et SCI", logements: "Sans limite", prix: "Tarif à venir" },
   { nom: "Pro Agence", pour: "Agences", logements: "Sans limite", prix: "Tarif à venir" },
 ];
 
-export default function Accueil() {
+export default async function Accueil() {
+  const LOTS_GRATUITS = await lotsGratuits();
+  const FAQ = faq(LOTS_GRATUITS), PUBLICS = publics(LOTS_GRATUITS), OFFRES = offres(LOTS_GRATUITS);
   const titreSection = "text-[32px] sm:text-[38px]";
   const bloc = "rounded-[28px] bg-lave px-5 py-9 sm:px-10 sm:py-11";
   return (
     <div className="space-y-12 md:space-y-16">
       <JsonLd donnees={donneesSite()} />
-      <JsonLd donnees={donneesLogiciel()} />
-      <JsonLd donnees={donneesFaq()} />
+      <JsonLd donnees={donneesLogiciel(LOTS_GRATUITS)} />
+      <JsonLd donnees={donneesFaq(LOTS_GRATUITS)} />
 
       <section className="grid items-center gap-12 pb-4 pt-2 lg:grid-cols-[1.05fr_.95fr]">
         <div>
@@ -64,7 +66,7 @@ export default function Accueil() {
           <Signature className="-ml-2 mt-1 w-64 sm:w-80" />
           <p className="mt-5 max-w-xl text-xl leading-normal text-zinc">
             {NOM_PRODUIT} est un logiciel de gestion locative en ligne. Il prépare les avis d'échéance, les quittances,
-            la révision annuelle et les charges ; vous validez. Gratuit pour {LOTS_GRATUITS} logements, sans limite de durée.
+            la révision annuelle et les charges ; vous validez. Gratuit jusqu'à {LOTS_GRATUITS} logement{LOTS_GRATUITS > 1 ? "s" : ""}, sans limite de durée.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
             <LienBouton href="/inscription" className="min-h-14! px-7! text-[17px]!">Créer mon compte gratuit</LienBouton>

@@ -7,7 +7,7 @@ select t.role('service_role');
 insert into public.organisation_membres (organisation_id, user_id, role) values (t.id('org_alice'), t.id('denis'), 'lecteur');
 select t.connecter(t.id('alice'));
 
-select t.refuse('offre gratuite : pas de modèle personnalisé', $$select public.enregistrer_modele(t.id('org_alice'), 'relance_1', 'Rappel', 'Vous devez {{montant}}.')$$, 'GF004');
+select t.vaut('les modèles personnalisés font partie de l''offre gratuite', $$select public.a_fonctionnalite(t.id('org_alice'), 'modeles_personnalises')$$, 'true');
 select t.role('service_role');
 update public.abonnements set plan_code = 'plus' where organisation_id = t.id('org_alice');
 select t.connecter(t.id('alice'));

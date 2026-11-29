@@ -210,6 +210,27 @@ test("administration : l'adresse désignée règle l'offre des comptes, les autr
   await page.reload();
   await expect(compte.getByRole("combobox", { name: "Offre de Compte de Denis" })).toHaveValue("plus");
   await page.screenshot({ path: `${CAPTURES}/15-administration.png` });
+
+  // La limite de l'offre gratuite se règle ici, et les pages publiques suivent.
+  const limite = page.getByLabel("Logements gratuits");
+  await expect(page.getByText("2 logements aujourd'hui")).toBeVisible();
+  await limite.fill("0");
+  await page.getByRole("button", { name: "Enregistrer la limite" }).click();
+  await expect(page.getByText("Indiquez un nombre entier de logements, entre 1 et 50.")).toBeVisible();
+  try {
+    await limite.fill("3");
+    await page.getByRole("button", { name: "Enregistrer la limite" }).click();
+    await expect(page.getByText("3 logements aujourd'hui")).toBeVisible();
+    const visiteur = await (await page.context().browser()!.newContext()).newPage();
+    await visiteur.goto("http://127.0.0.1:3000/");
+    await expect(visiteur.getByText("Gratuit jusqu'à 3 logements, sans limite de durée.").first()).toBeVisible();
+    expect(await (await visiteur.request.get("http://127.0.0.1:3000/llms.txt")).text()).toContain("Offre Gratuit : 3 logements");
+  } finally {
+    // Les autres parcours comptent sur deux logements gratuits.
+    await page.getByLabel("Logements gratuits").fill("2");
+    await page.getByRole("button", { name: "Enregistrer la limite" }).click();
+    await expect(page.getByText("2 logements aujourd'hui")).toBeVisible();
+  }
 });
 
 test("loyers : une location, un paiement partiel donne un reçu, le solde donne une quittance", async ({ page }) => {
@@ -589,7 +610,7 @@ test("départ et espace locataire : lien personnel, quittance, retenues, décomp
   expect((await visiteur.goto(`http://127.0.0.1:3000${lien}`))?.status()).toBe(404);
 });
 
-test("modèles de courriers : une agence réécrit sa relance, un compte gratuit lit le texte d'origine", async ({ page }) => {
+test("modèles de courriers : une agence réécrit sa relance, un compte gratuit aussi", async ({ page }) => {
   await inscrire(page, "Maud", `maud-${unique}@exemple.test`);
   await page.getByText("Une agence").click();
   await page.getByLabel("2. Nom de votre compte").fill("Agence Maud");
@@ -615,14 +636,15 @@ test("modèles de courriers : une agence réécrit sa relance, un compte gratuit
   await expect(page.getByText("Texte d'origine", { exact: true })).toHaveCount(4);
   await expect(page.getByLabel("Titre de la lettre, relance simple")).toHaveValue("Rappel de loyer");
 
-  // Offre gratuite : lecture seule, avec le chemin vers les offres.
+  // Offre gratuite : les lettres se réécrivent aussi.
   await page.context().clearCookies();
   await inscrire(page, "Rémi", `remi-${unique}@exemple.test`);
   await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
   await page.goto("/modeles");
-  await expect(page.getByText("Le réécrire fait partie des offres Plus et Pro Agence.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Enregistrer ce modèle" })).toHaveCount(0);
-  await expect(page.getByText("Il s'agit sans doute d'un oubli.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enregistrer ce modèle" })).toHaveCount(4);
+  await page.getByLabel("Titre de la lettre, relance simple").fill("Un petit oubli ?");
+  await page.getByRole("button", { name: "Enregistrer ce modèle" }).first().click();
+  await expect(page.getByText("Texte personnalisé", { exact: true })).toHaveCount(1);
 });
 
 test("rapports : bilan de l'année, micro-foncier ou réel, export réservé aux offres payantes", async ({ page }) => {

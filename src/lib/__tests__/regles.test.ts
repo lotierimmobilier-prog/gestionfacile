@@ -68,6 +68,8 @@ describe("offres et limite de lots", () => {
     expect(offreConseillee("particulier", 2)).toBe("gratuit");
     expect(offreConseillee("sci", 3)).toBe("plus");
     expect(offreConseillee("agence", 1)).toBe("pro");
+    expect(offreConseillee("particulier", 3, 3)).toBe("gratuit");   // la limite gratuite se règle dans l'administration
+    expect(offreConseillee("particulier", 2, 1)).toBe("plus");
   });
 });
 
@@ -157,7 +159,8 @@ describe("marque de l'agence", () => {
   });
 });
 
-import { FAQ } from "@/contenu/faq";
+import { faq } from "@/contenu/faq";
+const FAQ = faq(2);
 import { GUIDES } from "@/contenu/guides";
 import { dateLongue } from "../dates";
 

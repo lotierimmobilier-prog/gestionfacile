@@ -348,3 +348,14 @@ serveur uniquement : `CRON_SECRET` et `SUPABASE_SERVICE_ROLE_KEY`. Sans elles, l
 
 À valider : textes du dernier rappel et de la mise en demeure ; envoi du recommandé par un service en ligne (lettre
 recommandée électronique) au lieu de l'impression.
+
+## Offre gratuite : limite réglable, modèles de lettres ouverts à tous
+
+Migration `20261127000017_offre_gratuite.sql` (décisions du dirigeant du 29 novembre 2026).
+
+- **Modèles de lettres** : la personnalisation des lettres de relance fait désormais partie de l'offre gratuite.
+- **Nombre de logements gratuits** : il se règle dans l'administration (`/admin`, carte « Offre gratuite »), entre 1 et
+  50. La valeur vit dans `plans.lots_max` ; le changement vaut aussitôt pour tous les comptes gratuits et sur les pages
+  publiques (accueil, questions fréquentes, `llms.txt`, données structurées), qui la lisent à chaque visite.
+  Baisser la limite ne retire aucun logement : un compte qui la dépasse garde les siens, sans pouvoir en ajouter.
+  Chaque changement est tracé dans `admin_journal` (qui, quand, avant, après).

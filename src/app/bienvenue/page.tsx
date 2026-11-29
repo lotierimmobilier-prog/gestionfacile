@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { Champ, classeSaisie } from "@/components/ui";
 import { creerCompte } from "@/lib/actions-compte";
-import { LOTS_GRATUITS } from "@/lib/offres";
+import { lotsGratuits } from "@/lib/offre-gratuite";
 import { LogoProduit } from "@/components/marque";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
@@ -15,6 +15,7 @@ const PROFILS = [
 ];
 
 export default async function Bienvenue() {
+  const LOTS_GRATUITS = await lotsGratuits();
   const supabase = await supabaseServeur();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/connexion");
@@ -46,7 +47,7 @@ export default async function Bienvenue() {
           <Champ libelle="2. Nom de votre compte" aide="Votre nom, celui de votre SCI ou celui de votre agence. Il figurera sur vos documents ; vous pourrez le modifier.">
             <input name="nom" required defaultValue={[profil?.prenom, profil?.nom].filter(Boolean).join(" ")} className={classeSaisie} />
           </Champ>
-          <Champ libelle="3. Combien de logements louez-vous ?" aide={`Jusqu'à ${LOTS_GRATUITS} logements, l'offre est gratuite sans limite de durée. Un garage ou un parking loué à part compte pour un logement.`}>
+          <Champ libelle="3. Combien de logements louez-vous ?" aide={`Jusqu'à ${LOTS_GRATUITS} logement${LOTS_GRATUITS > 1 ? "s" : ""}, l'offre est gratuite sans limite de durée. Un garage ou un parking loué à part compte pour un logement.`}>
             <input name="lots" type="number" min={0} max={9999} inputMode="numeric" defaultValue={1} className={`${classeSaisie} max-w-32`} />
           </Champ>
           <label className="flex items-start gap-3 text-[15px]">

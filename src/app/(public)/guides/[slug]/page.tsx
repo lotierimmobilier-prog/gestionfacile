@@ -1,3 +1,4 @@
+import { lotsGratuits } from "@/lib/offre-gratuite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PageGuide({ params }: { params: Promise<{ slug: string }> }) {
   const g = guideParSlug((await params).slug);
+  const lots = await lotsGratuits();
   if (!g) notFound();
   return (
     <article className="max-w-3xl">
@@ -54,7 +56,7 @@ export default async function PageGuide({ params }: { params: Promise<{ slug: st
       </section>
 
       <section className="mt-12 rounded-(--radius-carte) bg-lave p-7">
-        <p className="text-lg">Quittancio applique ces règles pour vous, gratuitement jusqu'à 2 logements.</p>
+        <p className="text-lg">Quittancio applique ces règles pour vous, gratuitement jusqu'à {lots} logement{lots > 1 ? "s" : ""}.</p>
         <LienBouton href="/inscription" className="mt-4">Créer mon compte gratuit</LienBouton>
       </section>
     </article>

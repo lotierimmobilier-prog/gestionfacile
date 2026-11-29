@@ -68,7 +68,7 @@ export default async function Modeles() {
                 {actif.corps.split(/\n\s*\n/).map((p, i) => <p key={i} className="text-[15px] text-zinc">{p}</p>)}
               </div>
             )}
-            {code === "relance_3" && ouvert && gerer && (
+            {code === "relance_4" && ouvert && gerer && (
               <Message ton="alerte">Une mise en demeure engage : gardez un délai de paiement précis, et faites relire votre texte avant un usage contentieux.</Message>
             )}
           </Partie>

@@ -2,12 +2,16 @@ import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
 import { Champ, classeSaisie } from "@/components/ui";
 import { inscrire } from "@/lib/actions-compte";
+import { lotsGratuits } from "@/lib/offre-gratuite";
 
-export const metadata = {
-  title: "Créer un compte gratuit",
-  description: "Ouvrez votre compte Quittancio en trois minutes, sans carte bancaire. Gratuit jusqu'à 2 logements, sans limite de durée.",
-  alternates: { canonical: "/inscription" },
-};
+export async function generateMetadata() {
+  const n = await lotsGratuits();
+  return {
+    title: "Créer un compte gratuit",
+    description: `Ouvrez votre compte Quittancio en trois minutes, sans carte bancaire. Gratuit jusqu'à ${n} logement${n > 1 ? "s" : ""}, sans limite de durée.`,
+    alternates: { canonical: "/inscription" },
+  };
+}
 
 export default function Inscription() {
   return (

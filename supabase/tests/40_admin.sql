@@ -51,6 +51,27 @@ select t.refuse('Alice ne liste pas les comptes', $$select * from public.admin_o
 select t.refuse('ni ne change une offre', $$select public.admin_changer_offre(t.id('org_alice'), 'pro', 'actif', null)$$, '42501');
 select t.vaut('ni ne voit qui administre', $$select count(*) from public.administrateurs$$, '0');
 
+-- Limite de l'offre gratuite -----------------------------------------------------------
+select t.refuse('un compte ordinaire ne règle pas l''offre gratuite', $$select public.admin_changer_lots_gratuits(5)$$, '42501');
+select t.connecter(t.id('bruno'));
+select t.refuse('zéro logement gratuit', $$select public.admin_changer_lots_gratuits(0)$$, 'GF005');
+select t.refuse('une limite démesurée', $$select public.admin_changer_lots_gratuits(51)$$, 'GF005');
+select public.admin_changer_offre(t.id('org_alice'), 'gratuit', 'actif', null);
+select public.admin_changer_lots_gratuits(3);
+select t.vaut('l''administration porte l''offre gratuite à 3 logements', $$select lots_max from public.plans where code = 'gratuit'$$, '3');
+select t.vaut('le changement est tracé, avant et après', $$select (details ->> 'avant') || ' vers ' || (details ->> 'apres') from public.admin_journal where action = 'lots_gratuits'$$, '2 vers 3');
+select t.connecter(t.id('alice'));
+select t.vaut('un compte gratuit voit sa nouvelle limite', $$select maximum from public.quota_lots(t.id('org_alice'))$$, '3');
+select t.vaut('mais pas le journal de l''administration', $$select count(*) from public.admin_journal$$, '0');
+insert into public.lots (organisation_id, designation) select t.id('org_alice'), 'Essai ' || g from generate_series(1, 3 - (select utilises from public.quota_lots(t.id('org_alice')))) g;
+select t.refuse('au-delà de la nouvelle limite, l''ajout est refusé', $$insert into public.lots (organisation_id, designation) values (t.id('org_alice'), 'En trop')$$, 'GF001');
+-- La limite baisse : rien n'est retiré, mais plus rien ne s'ajoute.
+select t.connecter(t.id('bruno'));
+select public.admin_changer_lots_gratuits(1);
+select t.connecter(t.id('alice'));
+select t.vaut('baisser la limite ne retire aucun logement', $$select count(*) from public.lots where organisation_id = t.id('org_alice') and not est_demo$$, '3');
+select t.refuse('mais bloque tout nouvel ajout', $$insert into public.lots (organisation_id, designation) values (t.id('org_alice'), 'En trop')$$, 'GF001');
+
 -- Retrait ----------------------------------------------------------------------------
 select t.role('postgres');
 select t.lignes('retrait d''un administrateur', $$select public.admin_retirer('bruno@exemple.test')$$, 1);

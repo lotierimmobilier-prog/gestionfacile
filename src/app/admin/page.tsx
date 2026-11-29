@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { LogoProduit } from "@/components/marque";
 import { Carte, Etat } from "@/components/ui";
-import { changerOffre } from "@/lib/actions-admin";
+import { changerLotsGratuits, changerOffre } from "@/lib/actions-admin";
 import { dateLongue } from "@/lib/dates";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Plan, StatutAbonnement, TypeOrganisation } from "@/lib/types";
@@ -30,10 +30,12 @@ export default async function Administration() {
   if (!admin) notFound();
 
   const [{ data: comptes }, { data: plans }] = await Promise.all([
-    supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom").order("ordre"),
+    supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom, lots_max").order("ordre"),
   ]);
   const liste = (comptes ?? []) as Compte[];
-  const offres = (plans ?? []) as Pick<Plan, "code" | "nom">[];
+  const offres = (plans ?? []) as Pick<Plan, "code" | "nom" | "lots_max">[];
+  const lotsGratuits = offres.find((o) => o.code === "gratuit")?.lots_max ?? 2;
+  const auDessus = liste.filter((c) => c.plan_code === "gratuit" && c.lots > lotsGratuits).length;
   const total = (type?: TypeOrganisation) => liste.filter((c) => !type || c.type === type).length;
 
   return (
@@ -52,6 +54,20 @@ export default async function Administration() {
             Vous réglez ici l'offre de chaque compte ; leurs données restent privées.
           </p>
         </div>
+
+        <Carte>
+          <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl">Offre gratuite<Etat ton="neutre">{lotsGratuits} logement{lotsGratuits > 1 ? "s" : ""} aujourd'hui</Etat></h2>
+          <p className="mt-1 max-w-2xl text-[15px] text-zinc">
+            Nombre de logements compris sans payer. Le changement vaut tout de suite pour tous les comptes gratuits et sur les pages publiques.
+            Si vous baissez la limite, les comptes qui la dépassent gardent leurs logements mais ne peuvent plus en ajouter.
+            {auDessus > 0 && ` ${auDessus} compte${auDessus > 1 ? "s gratuits dépassent" : " gratuit dépasse"} la limite actuelle.`}
+          </p>
+          <Formulaire key={lotsGratuits} action={changerLotsGratuits} envoyer="Enregistrer la limite" className="mt-4 flex flex-wrap items-end gap-3 space-y-0!">
+            <label className="text-sm font-semibold">Logements gratuits
+              <input name="lots" type="number" min={1} max={50} step={1} required defaultValue={lotsGratuits} className={`mt-1 block w-28 ${champ}`} />
+            </label>
+          </Formulaire>
+        </Carte>
 
         {liste.length === 0 ? <Carte><p className="text-zinc">Aucun compte pour l'instant.</p></Carte> : (
           <ul className="space-y-4">
