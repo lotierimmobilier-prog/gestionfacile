@@ -3,7 +3,7 @@
 -- Rien ne change dans les droits du compte tant que l'administration n'a pas accepté. Code : GF005.
 alter table public.abonnements
   add column lots_souhaites  integer check (lots_souhaites between 1 and 100000),
-  add column offre_souhaitee text references public.plans (code),
+  add column offre_souhaitee text,
   add column demande_le      timestamptz;
 
 create function public.demander_offre(p_org uuid, p_plan text, p_lots integer) returns void

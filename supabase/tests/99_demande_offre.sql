@@ -19,3 +19,5 @@ select t.vaut('l''offre du compte ne change pas', $$select plan_code from public
 select t.refuse('un utilisateur ordinaire ne lit pas les demandes', $$select * from public.admin_demandes_offre()$$, '42501');
 select public.annuler_demande_offre(t.id('org_alice'));
 select t.vaut('la demande s''annule', $$select count(*) from public.abonnements where organisation_id = t.id('org_alice') and offre_souhaitee is not null$$, '0');
+select t.role('service_role');
+select t.vaut('une seule clé étrangère abonnements → plans (sinon plans(*) devient ambigu et l''espace boucle)', $$select count(*) from pg_constraint where conrelid = 'public.abonnements'::regclass and confrelid = 'public.plans'::regclass$$, '1');

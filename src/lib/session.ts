@@ -35,7 +35,7 @@ export const contexte = cache(async (): Promise<Contexte> => {
   if (!membre || !organisation) redirect("/bienvenue");
 
   const [{ data: abonnement }, { data: quota }, { data: marque }] = await Promise.all([
-    supabase.from("abonnements").select("organisation_id, plan_code, statut, essai_fin, plans(*)")
+    supabase.from("abonnements").select("organisation_id, plan_code, statut, essai_fin, plans!abonnements_plan_code_fkey(*)")
       .eq("organisation_id", organisation.id).maybeSingle(),
     supabase.rpc("quota_lots", { p_org: organisation.id }).maybeSingle(),
     supabase.from("organisation_marque").select("*").eq("organisation_id", organisation.id).maybeSingle(),
