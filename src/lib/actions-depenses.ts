@@ -48,7 +48,7 @@ export async function enregistrerLogement(_: Retour, f: FormData): Promise<Retou
   if (texte(f, "date_achat") && !/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date_achat"))) return { erreur: "La date d'achat n'est pas valable." };
   const supabase = await supabaseServeur();
   const { error } = await supabase.from("lots").update({
-    prix_achat_cents: prixAchat, date_achat: texte(f, "date_achat") || null,
+    prix_achat_cents: prixAchat, date_achat: texte(f, "date_achat") || null, immeuble_id: texte(f, "immeuble") || null,
     designation: texte(f, "designation"), adresse: texte(f, "adresse") || null, code_postal: codePostal || null, ville: texte(f, "ville") || null,
     type: texte(f, "type"), meuble: f.get("meuble") === "on", surface_m2: surface, nb_pieces: pieces,
     dpe_classe: texte(f, "dpe_classe") || null, dpe_date: texte(f, "dpe_date") || null,

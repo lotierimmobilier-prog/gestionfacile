@@ -1233,3 +1233,23 @@ describe("espace du propriétaire", () => {
     expect(m.texte).toContain("ne le transmettez pas");
   });
 });
+
+import { syntheseImmeuble } from "../immeubles";
+describe("synthèse d'un immeuble", () => {
+  const lots = [
+    { id: "a", designation: "T2 étage 1", immeuble_id: "I1" }, { id: "b", designation: "T3 étage 2", immeuble_id: "I1" },
+    { id: "c", designation: "Studio", immeuble_id: "I1" }, { id: "d", designation: "Maison", immeuble_id: "I2" }, { id: "e", designation: "Isolé", immeuble_id: null },
+  ];
+  const baux = [{ lot_id: "a", loyer_cents: 60000, charges_cents: 5000 }, { lot_id: "b", loyer_cents: 85000, charges_cents: 7000 }, { lot_id: "d", loyer_cents: 99000, charges_cents: 0 }];
+  it("compte les logements, les loués, les vacants et les loyers du seul immeuble demandé", () => {
+    expect(syntheseImmeuble(lots, baux, "I1")).toEqual({ logements: 3, loues: 2, vacants: 1, loyersCents: 145000, chargesCents: 12000, occupationPct: 67 });
+    expect(syntheseImmeuble(lots, baux, "I2")).toMatchObject({ logements: 1, loues: 1, vacants: 0, loyersCents: 99000, occupationPct: 100 });
+  });
+  it("rend une occupation nulle (et non 0 %) pour un immeuble sans logement", () => {
+    expect(syntheseImmeuble(lots, baux, "I3")).toEqual({ logements: 0, loues: 0, vacants: 0, loyersCents: 0, chargesCents: 0, occupationPct: null });
+  });
+  it("ne compte un logement loué qu'une fois, même avec deux baux actifs par erreur", () => {
+    const s = syntheseImmeuble(lots, [...baux, { lot_id: "a", loyer_cents: 70000, charges_cents: 0 }], "I1");
+    expect(s.loues).toBe(2); expect(s.loyersCents).toBe(155000);
+  });
+});

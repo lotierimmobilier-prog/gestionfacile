@@ -31,7 +31,10 @@ export default async function Biens() {
               : `${c.quota.utilises} logement${s} sur les ${c.quota.maximum} de votre offre ${c.plan.nom}.`}
           </p>
         </div>
-        {exemple && gerer && <form action={supprimerExemple}><Bouton ton="contour">Supprimer l'exemple</Bouton></form>}
+        <div className="flex flex-wrap items-center gap-3">
+          <LienBouton href="/immeubles" ton="contour">Voir les immeubles</LienBouton>
+          {exemple && gerer && <form action={supprimerExemple}><Bouton ton="contour">Supprimer l'exemple</Bouton></form>}
+        </div>
       </header>
 
       <Partie titre="Vos logements">

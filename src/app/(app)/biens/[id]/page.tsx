@@ -19,6 +19,7 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
   const c = await contexte();
   const supabase = await supabaseServeur();
   const { data } = await supabase.from("lots").select("*").eq("id", id).maybeSingle();
+  const { data: immeublesLus } = await supabase.from("immeubles").select("id, nom").order("nom");
   const lot = data as Lot | null;
   if (!lot) notFound();
   const lecture = !peutGerer(c.role) || lot.est_demo;
@@ -35,6 +36,14 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
             <input type="hidden" name="id" value={lot.id} />
             <Champ libelle="Désignation"><input name="designation" required defaultValue={lot.designation} className={classeSaisie} /></Champ>
             <ChampsAdresse defaut={lot} />
+            {(immeublesLus ?? []).length > 0 && (
+              <Champ libelle="Immeuble" aide="Facultatif : regroupe ce logement avec les autres logements du même immeuble. Gérez vos immeubles depuis la page Immeubles.">
+                <select name="immeuble" defaultValue={(lot as { immeuble_id?: string | null }).immeuble_id ?? ""} className={classeSaisie}>
+                  <option value="">Aucun immeuble</option>
+                  {(immeublesLus ?? []).map((m) => <option key={m.id as string} value={m.id as string}>{m.nom as string}</option>)}
+                </select>
+              </Champ>
+            )}
             <div className="grid gap-4 sm:grid-cols-3">
               <Champ libelle="Type de bien">
                 <select name="type" defaultValue={lot.type} className={classeSaisie}>{Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>

@@ -611,3 +611,9 @@ par propriétaire (envoyé par e-mail si l'adresse est connue, sinon à transmet
 ouvre `/proprietaire/<lien>` : ses mandats, ses logements (locataire, loyer, dernier loyer payé, en attente ou en retard) et ses comptes rendus de gestion validés, téléchargeables en PDF au logo de l'agence.
 Cloisonné par propriétaire ; une agence qui quitte l'offre Pro ferme les espaces. Les fonctions « plusieurs bailleurs », « répartition d'immeuble » et « contentieux », annoncées sans exister,
 ont été retirées des offres (`20261127000035_retirer_fonctions_absentes.sql`).
+
+## Immeubles
+
+Migration `20261127000037_immeubles.sql`, vérifications `supabase/tests/99_immeubles.sql` (14). Page `/immeubles` (bouton sur la page Biens) : un immeuble (nom, adresse, notes) regroupe des logements ; il affiche le nombre
+de logements, de loués, de vacants et les loyers mensuels hors charges (`src/lib/immeubles.ts`, calcul sur entiers, un logement n'est compté loué qu'une fois). Un logement se rattache depuis la liste de l'immeuble
+ou sa propre fiche, et peut être détaché ; supprimer un immeuble garde ses logements. Toutes les offres ; cloisonné par compte (la base refuse l'immeuble d'un autre compte).
