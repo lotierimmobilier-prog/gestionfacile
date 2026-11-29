@@ -1,4 +1,4 @@
-import { courrielDocumentPartage } from "../courriel";
+import { courrielDocumentPartage, courrielInvitation } from "../courriel";
 import { communesDuCodePostal, suggestionsAdresse } from "../adresse";
 import { describe, expect, it } from "vitest";
 import { euros } from "../argent";
@@ -1055,5 +1055,20 @@ describe("récapitulatif annuel", () => {
     const beaucoup = { ...bilan, lots: Array.from({ length: 60 }, (_, i) => ({ ...bilan.lots[0], lot_id: String(i), designation: `Logement numéro ${i + 1} avec un nom assez long pour passer à la ligne dans la colonne` })) };
     const long = await recapitulatifEnPdf(composerRecapitulatif(beaucoup, parametres, bailleur));
     expect(long.length).toBeGreaterThan(un.length);
+  });
+});
+
+describe("invitation d'un collaborateur", () => {
+  it("dit qui invite, sur quel compte, avec quel rôle, et que le lien ne vaut que pour cette adresse", () => {
+    const m = courrielInvitation({ invitant: "Alice", compte: "SCI des Lilas", role: "Comptable", lien: "https://quittancio.fr/invitation/abc" });
+    expect(m.objet).toBe("Alice vous invite à rejoindre « SCI des Lilas » sur Quittancio");
+    expect(m.texte).toContain("avec le rôle : comptable");
+    expect(m.texte).toContain("https://quittancio.fr/invitation/abc");
+    expect(m.texte).toContain("ne fonctionne qu'avec cette adresse e-mail");
+  });
+  it("nettoie les noms venus de l'extérieur : pas de saut de ligne dans l'objet", () => {
+    const m = courrielInvitation({ invitant: "Alice\r\nBcc: pirate@exemple.test", compte: "X\u0000Y", role: "Lecture seule", lien: "https://q/i/abc" });
+    expect(m.objet).not.toMatch(/[\r\n\u0000]/);
+    expect(m.objet).toContain("Alice Bcc: pirate@exemple.test");
   });
 });

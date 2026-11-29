@@ -5,8 +5,9 @@ import { LogoAgence } from "@/components/marque";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
 import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
+import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
 import { enregistrerMarque } from "@/lib/actions-marque";
-import { LIBELLE_ROLE, estProprietaire, peutGerer } from "@/lib/droits";
+import { LIBELLE_ROLE, ROLES_INVITABLES, estProprietaire, peutGerer } from "@/lib/droits";
 import { contactEditeur } from "@/contenu/editeur";
 import { dateLongue } from "@/lib/dates";
 import { contexte } from "@/lib/session";
@@ -40,6 +41,12 @@ export default async function Parametres() {
   const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
   const m = c.marque;
   const proprietaire = estProprietaire(c.role);
+  const [{ data: equipeOuverte }, { data: invitations }] = await Promise.all([
+    supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "multi_utilisateurs" }),
+    proprietaire
+      ? supabase.from("invitations").select("id, email, role, expire_le").is("accepte_le", null).is("revoque_le", null).gt("expire_le", new Date().toISOString()).order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as { id: string; email: string; role: string; expire_le: string }[] }),
+  ]);
   const { data: profils } = await supabase.from("profils").select("id, prenom, nom").in("id", (membres ?? []).map((m) => m.user_id));
   const nomDe = (id: string) => {
     const p = profils?.find((x) => x.id === id);
@@ -232,16 +239,62 @@ export default async function Parametres() {
         </div>
       </Partie>
 
-      <Partie titre="Équipe">
+      <Partie titre="Équipe" id="equipe">
         <ul>
-          {(membres ?? []).map((m) => (
-            <li key={m.user_id} className="flex flex-wrap justify-between gap-x-6 border-b border-filet py-3">
-              <span className="font-semibold">{nomDe(m.user_id)}{m.user_id === c.userId && " (vous)"}</span>
-              <span className="text-zinc">{LIBELLE_ROLE[m.role as Role]}</span>
-            </li>
-          ))}
+          {(membres ?? []).map((m) => {
+            const modifiable = proprietaire && m.role !== "proprietaire" && m.user_id !== c.userId;
+            return (
+              <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-filet py-3">
+                <span className="font-semibold">{nomDe(m.user_id)}{m.user_id === c.userId && " (vous)"}</span>
+                {modifiable ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <form action={changerRoleMembre} className="flex items-center gap-2">
+                      <input type="hidden" name="membre" value={m.user_id} />
+                      <select name="role" defaultValue={m.role} aria-label={`Rôle de ${nomDe(m.user_id)}`} className="min-h-10 rounded-full border border-filet bg-page px-3 text-[15px]">
+                        {ROLES_INVITABLES.map((r) => <option key={r.code} value={r.code}>{r.libelle}</option>)}
+                      </select>
+                      <button className="min-h-10 rounded-full px-3 text-[15px] font-semibold text-email hover:bg-email-pale">Changer</button>
+                    </form>
+                    <form action={retirerMembre}><input type="hidden" name="membre" value={m.user_id} />
+                      <button className="min-h-10 rounded-full px-3 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Retirer<span className="sr-only"> {nomDe(m.user_id)}</span></button></form>
+                  </span>
+                ) : <span className="text-zinc">{LIBELLE_ROLE[m.role as Role]}</span>}
+              </li>
+            );
+          })}
         </ul>
-        {proprietaire && <p className="pt-3 text-[15px] text-zinc">L'invitation de collaborateurs arrive avec la gestion des équipes.</p>}
+        {proprietaire && (equipeOuverte ? (
+          <div className="mt-6 space-y-6">
+            {(invitations ?? []).length > 0 && (
+              <div>
+                <h3 className="text-lg font-semibold">Invitations en attente</h3>
+                <ul className="mt-2">
+                  {(invitations ?? []).map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-filet py-2.5 text-[15px]">
+                      <span><strong>{i.email}</strong> <span className="text-zinc">, {LIBELLE_ROLE[i.role as Role]?.toLowerCase()}, valable jusqu'au {dateLongue(i.expire_le.slice(0, 10))}</span></span>
+                      <form action={annulerInvitation}><input type="hidden" name="invitation" value={i.id} />
+                        <button className="min-h-10 rounded-full px-3 font-semibold text-tampon hover:bg-tampon-pale">Annuler<span className="sr-only"> l'invitation de {i.email}</span></button></form>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div>
+              <h3 className="text-lg font-semibold">Inviter un collaborateur</h3>
+              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Un conjoint, un comptable, un assistant : il reçoit un lien par e-mail et se connecte avec sa propre adresse. Vous choisissez ce qu'il peut faire, et vous pouvez lui retirer l'accès à tout moment.</p>
+              <Formulaire action={inviterMembre} envoyer="Envoyer l'invitation" className="mt-4 max-w-xl">
+                <Champ libelle="Adresse e-mail de la personne"><input name="email" type="email" required autoComplete="off" className={classeSaisie} /></Champ>
+                <Champ libelle="Ce qu'elle peut faire">
+                  <select name="role" defaultValue="lecteur" className={classeSaisie}>
+                    {ROLES_INVITABLES.map((r) => <option key={r.code} value={r.code}>{r.libelle} : {r.description}</option>)}
+                  </select>
+                </Champ>
+              </Formulaire>
+            </div>
+          </div>
+        ) : (
+          <p className="pt-3 text-[15px] text-zinc">Inviter un collaborateur fait partie des offres Plus et Pro Agence. <a href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</a></p>
+        ))}
       </Partie>
     </div>
   );

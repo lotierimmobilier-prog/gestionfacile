@@ -77,3 +77,13 @@ export function courrielDocumentPartage(d: { bailleur: string; logement: string;
     texte: `Bonjour,\n\n${d.bailleur} a mis un document à votre disposition dans votre espace locataire : « ${nom} » (${d.categorie.toLowerCase()}), pour le logement situé ${d.logement}.\n\nPour le consulter, ouvrez votre espace locataire avec votre lien personnel, celui que ${d.bailleur} vous a envoyé. Si vous ne le retrouvez plus, demandez-lui de vous en envoyer un nouveau.\n\n${pied(d.bailleur)}`,
   };
 }
+
+/** Invitation à rejoindre un compte. Le lien ne marche qu'avec l'adresse invitée : le message le dit, pour qui l'a reçu par erreur. */
+export function courrielInvitation(d: { invitant: string; compte: string; role: string; lien: string }): Courriel {
+  const nette = (t: string) => t.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  const invitant = nette(d.invitant), compte = nette(d.compte);
+  return {
+    objet: `${invitant} vous invite à rejoindre « ${compte} » sur ${NOM_PRODUIT}`,
+    texte: `Bonjour,\n\n${invitant} vous invite à rejoindre le compte « ${compte} » sur ${NOM_PRODUIT}, avec le rôle : ${d.role.toLowerCase()}.\n\nPour accepter :\n1. connectez-vous à ${NOM_PRODUIT}, ou créez un compte, avec cette adresse e-mail ;\n2. ouvrez ce lien :\n${d.lien}\n\nLe lien est valable sept jours et ne fonctionne qu'avec cette adresse e-mail. Si vous ne connaissez pas ${invitant}, ignorez ce message : il ne se passera rien.\n\n${pied(invitant)}`,
+  };
+}

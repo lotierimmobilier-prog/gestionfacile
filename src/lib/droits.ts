@@ -19,3 +19,11 @@ export const LIBELLE_ROLE: Record<Role, string> = {
   mandant: "Propriétaire client",
   locataire: "Locataire",
 };
+
+/** Les rôles qu'un propriétaire peut donner à un collaborateur, avec ce que chacun permet. */
+export const ROLES_INVITABLES: { code: Role; libelle: string; description: string }[] = [
+  { code: "gestionnaire", libelle: "Gestionnaire", description: "Gère tout : logements, locations, loyers, comptabilité." },
+  { code: "assistant", libelle: "Assistant·e", description: "Gestion courante : logements, locations, loyers, documents." },
+  { code: "comptable", libelle: "Comptable", description: "Lit les données et tient la comptabilité." },
+  { code: "lecteur", libelle: "Lecture seule", description: "Consulte tout, ne modifie rien." },
+];

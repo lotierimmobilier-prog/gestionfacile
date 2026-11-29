@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { COOKIE_COMPTE } from "./compte-actif";
 import { supabaseServeur } from "./supabase/serveur";
 import type { Marque } from "./marque";
 import type { Abonnement, Organisation, Plan, Quota, Role } from "./types";
@@ -8,6 +10,8 @@ export type Contexte = {
   userId: string; email: string; prenom: string;
   organisation: Organisation; role: Role;
   abonnement: Abonnement; plan: Plan; quota: Quota;
+  /** Les comptes de la personne, quand elle en a plusieurs (le sien et celui d'un proche, par exemple). */
+  comptes: { id: string; nom: string }[];
   /** Marque de l'agence (couleur, logo, informations légales), si elle en a enregistré une. */
   marque: Marque | null;
 };
@@ -22,9 +26,11 @@ export const contexte = cache(async (): Promise<Contexte> => {
     supabase.from("profils").select("prenom").eq("id", auth.user.id).maybeSingle(),
     supabase.from("organisation_membres")
       .select("role, organisations(id, type, nom, lots_annonces, adresse, code_postal, ville)")
-      .eq("user_id", auth.user.id).order("created_at").limit(1),
+      .eq("user_id", auth.user.id).order("created_at").limit(20),
   ]);
-  const membre = membres?.[0];
+  // Le compte ouvert est celui que la personne a choisi (s'il est bien le sien), sinon son plus ancien.
+  const choisi = (await cookies()).get(COOKIE_COMPTE)?.value;
+  const membre = membres?.find((m) => (m.organisations as unknown as Organisation | null)?.id === choisi) ?? membres?.[0];
   const organisation = membre?.organisations as unknown as Organisation | undefined;
   if (!membre || !organisation) redirect("/bienvenue");
 
@@ -42,6 +48,7 @@ export const contexte = cache(async (): Promise<Contexte> => {
     organisation, role: membre.role as Role,
     abonnement: reste, plan: plans,
     quota: (quota as Quota | null) ?? { utilises: 0, maximum: plans.lots_max },
+    comptes: (membres ?? []).map((m) => m.organisations as unknown as Organisation).filter(Boolean).map((o) => ({ id: o.id, nom: o.nom })),
     marque: (marque as Marque | null) ?? null,
   };
 });

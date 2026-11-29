@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoAgence, LogoProduit, styleDeMarque } from "@/components/marque";
 import { Navigation } from "@/components/navigation";
+import { SelecteurCompte } from "@/components/selecteur-compte";
 import { deconnecter } from "@/lib/actions-compte";
 import { mentionsLegales } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
@@ -14,7 +15,7 @@ export const revalidate = 0;
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function Espace({ children }: { children: React.ReactNode }) {
-  const { organisation, plan, marque } = await contexte();
+  const { organisation, plan, marque, comptes } = await contexte();
   const { data: admin } = await (await supabaseServeur()).rpc("est_admin_plateforme");
   const mentions = marque ? mentionsLegales(marque) : "";
   const logoAgence = Boolean(marque?.logo_base64);
@@ -27,6 +28,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
               {logoAgence ? <LogoAgence marque={marque} nom={organisation.nom} /> : <LogoProduit />}
             </Link>
             <div className="flex items-center gap-4 text-sm text-zinc">
+              {comptes.length > 1 && <SelecteurCompte comptes={comptes} actif={organisation.id} />}
               <span className="hidden max-w-56 truncate sm:inline">{organisation.nom}, offre {plan.nom}</span>
               {admin && <Link href="/admin" className="font-semibold text-email underline-offset-4 hover:underline">Administration</Link>}
               <form action={deconnecter} className="inline">

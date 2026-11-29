@@ -539,3 +539,14 @@ Migration `20261127000026_notification_document.sql`, vérifications `supabase/t
 Page Rapports : « Télécharger le récapitulatif 2026 ». Route `/rapports/recapitulatif?annee=`, ouverte à toutes les offres, mêmes chiffres que l'écran
 (bilan annuel de la base). Contenu : loyers, charges et dépenses, tableau par logement, revenus fonciers (micro-foncier et lignes de la 2044),
 location meublée, mention « ne remplace pas un conseil fiscal ». Code : `src/lib/recapitulatif.ts` (calcul pur testé, mise en page PDF).
+
+## Équipe : inviter un collaborateur (offres payantes)
+
+Migration `20261127000027_equipe.sql`, vérifications `supabase/tests/99_equipe.sql` (32). Fonction « Équipe et rôles » (`multi_utilisateurs`) : offres Plus et Pro Agence.
+
+- Paramètres › Équipe : le propriétaire invite une adresse e-mail avec un rôle (gestionnaire, assistant, comptable, lecture seule), change un rôle, retire un membre,
+  annule une invitation. Jamais de second propriétaire ni de rôle d'espace en ligne par cette voie.
+- Le lien d'invitation est secret, valable sept jours, à usage unique ; seule son empreinte est gardée. Il n'ouvre rien sans la connexion de la personne
+  avec l'adresse invitée (confirmée) : le lien ET l'adresse. Tout lien inutilisable reçoit le même message. Une offre qui ne comprend plus l'équipe
+  n'accueille plus personne.
+- Une personne qui appartient à plusieurs comptes les retrouve dans un menu de l'en-tête (cookie du compte ouvert, sans droit : la base vérifie tout).

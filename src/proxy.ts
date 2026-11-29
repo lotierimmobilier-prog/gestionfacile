@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIQUES = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/mentions-legales", "/conditions", "/confidentialite", "/auth/retour", "/api/sante", "/guides", "/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
 // Pages et fichiers ouverts à tous : présentation, guides, fichiers lus par les moteurs et les assistants.
 const estPublique = (chemin: string) =>
-  PUBLIQUES.includes(chemin) || chemin.startsWith("/guides/") || chemin.startsWith("/espace/") || chemin.startsWith("/api/cron/") || chemin.startsWith("/api/liaison/") || /^\/(opengraph-image|icon)/.test(chemin);
+  PUBLIQUES.includes(chemin) || chemin.startsWith("/guides/") || chemin.startsWith("/espace/") || chemin.startsWith("/invitation/") || chemin.startsWith("/api/cron/") || chemin.startsWith("/api/liaison/") || /^\/(opengraph-image|icon)/.test(chemin);
 
 // Rafraîchit la session à chaque requête et ferme les pages de gestion aux
 // visiteurs non connectés. Les droits fins restent vérifiés par la base (RLS).
