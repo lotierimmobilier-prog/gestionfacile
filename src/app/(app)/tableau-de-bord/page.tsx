@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Places, Registre } from "@/components/logements";
 import { Carte, Etat, LienBouton, Partie } from "@/components/ui";
 import { listeAFaire } from "@/lib/a-faire";
+import { RAPPEL_JOURS, joursRestants } from "@/lib/open-banking";
 import { peutGerer } from "@/lib/droits";
 import { joursEssaiRestants, offreConseillee } from "@/lib/offres";
 import { lireEcheances, lireLocations, nomLocataires } from "@/lib/locations";
@@ -40,7 +41,11 @@ export default async function TableauDeBord() {
 
   const { count: aRapprocher } = await supabase.from("releves_lignes").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("statut", "a_traiter");
 
-  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, revisions: revisions ?? 0,
+  const { data: autorisations } = await supabase.from("connexions_bancaires_visibles").select("banque, statut, valide_jusqu_au").eq("organisation_id", c.organisation.id).in("statut", ["active", "expiree"]);
+  const banques = (autorisations ?? []).map((x) => ({ nom: x.banque as string, jours: x.statut === "expiree" ? 0 : joursRestants(x.valide_jusqu_au as string, new Date(aujourdhui + "T12:00:00Z")) }))
+    .filter((x) => x.jours <= RAPPEL_JOURS);
+
+  const taches = listeAFaire({ retards, departs, releves: aRapprocher ?? 0, banques, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });

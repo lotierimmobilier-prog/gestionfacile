@@ -60,6 +60,8 @@ start() {
   # Clé de chiffrement des IBAN, propre à cette machine de développement.
   printf 'CLE_CHIFFREMENT=%s\n' "$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')" >> .env.local
   printf 'COURRIELS_DOSSIER=.courriels\n' >> .env.local
+  # Synchronisation bancaire : identifiants de PARTIE DE TEST et banque simulée (jamais l'agrégateur réel en développement).
+  node -e 'const {generateKeyPairSync}=require("crypto");const k=generateKeyPairSync("rsa",{modulusLength:2048}).privateKey.export({type:"pkcs8",format:"pem"});console.log("ENABLE_BANKING_APP_ID=application-de-test\nENABLE_BANKING_API_URL=http://127.0.0.1:54399\nENABLE_BANKING_CLE_PRIVEE=\""+k.trim().replace(/\n/g,"\\n")+"\"")' >> .env.local
   # Passage quotidien des relances automatiques : clé de service et secret d'appel, propres à cette machine.
   printf 'SUPABASE_SERVICE_ROLE_KEY=%s\nCRON_SECRET=secret-local-de-developpement\n' "$(jeton service_role)" >> .env.local
   echo "Pile locale prête. Variables écrites dans .env.local ; lancez « npm run dev »."

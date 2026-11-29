@@ -13,6 +13,8 @@ export type EtatCompte = {
   /** Échéances en retard : une tâche par location, avec le total dû. */
   /** Départs ouverts : dépôts de garantie à restituer. */
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
+  /** Autorisations bancaires à renouveler (ou déjà expirées) : sans elles, les virements ne sont plus lus. */
+  banques?: { nom: string; jours: number }[];
   /** Entrées d'un relevé bancaire importé, pas encore rapprochées. */
   releves?: number;
   /** Baux arrivés à leur date de révision annuelle. */
@@ -36,6 +38,11 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  for (const b of etat.banques ?? []) {
+    taches.push({ code: `banque_${b.nom}`, ton: b.jours <= 0 ? "bloquant" : "alerte", etiquette: b.jours <= 0 ? "Expirée" : "À renouveler",
+      titre: b.jours <= 0 ? `L'autorisation de ${b.nom} a expiré` : `L'autorisation de ${b.nom} expire dans ${b.jours} jour${b.jours > 1 ? "s" : ""}`,
+      detail: "Sans elle, vos virements reçus ne sont plus lus automatiquement. Le renouvellement prend une minute sur le site de votre banque.", action: "Renouveler", href: "/rapprochement#synchro" });
   }
   if (etat.releves) {
     taches.push({ code: "releve_a_rapprocher", ton: "info", titre: `${etat.releves} entrée${etat.releves > 1 ? "s" : ""} de votre relevé à rapprocher`,

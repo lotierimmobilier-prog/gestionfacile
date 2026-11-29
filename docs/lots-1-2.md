@@ -416,3 +416,32 @@ Repris, avec leurs tests :
 Non repris, volontairement : la synchronisation automatique DSP2 (Enable Banking), qui est un service payant ; le filtre par
 IBAN du compte de gestion (un bailleur dépose le relevé de son seul compte) ; la création automatique des encaissements
 sans validation (Collab la garde désactivée par défaut : ici, rien ne s'enregistre sans clic).
+
+## Synchronisation bancaire automatique (open banking)
+
+Migration `20261127000020_synchro_bancaire.sql`, vérifications `supabase/tests/99_synchro_bancaire.sql` (28). Section
+« Synchronisation automatique de votre banque » de la page `/rapprochement`.
+
+**Principe** (le même que dans Collab, `enable-banking.ts`) : l'agrégateur agréé Enable Banking lit le compte du bailleur
+après un consentement DSP2 donné sur le site de sa banque. Lecture seule : aucun mouvement n'est possible.
+1. Le bailleur choisit sa banque (liste de l'agrégateur, vérifiée côté serveur) ; un jeton à usage unique, valable une
+   demi-heure, relie le retour de la banque à sa demande (`/api/banque/retour`).
+2. Le serveur échange le code contre l'accès aux comptes (seuls l'identifiant du compte et les quatre derniers chiffres de
+   l'IBAN sont gardés) et lit les 90 derniers jours.
+3. Chaque nuit (`POST /api/cron/banque`, secret `CRON_SECRET`), et à la demande (« Lire maintenant »), les nouvelles
+   entrées d'argent arrivent dans les mêmes relevés que l'import de fichier, avec le même dédoublonnage. Seuls les crédits
+   comptabilisés sont lus ; une opération « en attente » est attendue.
+4. Le bailleur rapproche comme d'habitude : rien ne s'enregistre sans son clic. Le même virement lu par deux sources
+   (fichier puis banque) est signalé comme doublon probable.
+5. Le consentement dure 90 jours : un rappel apparaît sur le tableau de bord 14 jours avant, et à l'expiration la lecture
+   s'arrête avec un message clair. Un compte en échec n'empêche pas les autres ; la date de dernière réussite n'avance que
+   si tout a réussi (leçon de l'audit de Collab du 5 octobre 2026).
+
+**Coût.** Réservée aux offres qui comprennent `synchro_bancaire` (Plus et Pro). Sans les identifiants de l'agrégateur sur
+le serveur (`ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_CLE_PRIVEE`), la fonction n'est pas proposée et aucun appel n'est fait :
+elle ne coûte donc rien tant que le contrat n'est pas signé. Le mode gratuit d'Enable Banking ne couvre que les comptes
+du titulaire de l'application ; pour que des clients connectent les leurs, un contrat à facturation au volume (avec minimum
+mensuel) est nécessaire. LOTIER en a déjà un pour Collab : l'étendre à Quittancio est une décision commerciale.
+
+**Mise en service** : voir `docs/mise-en-ligne.md`. En développement, `dev/pile-locale.sh` écrit des identifiants de test et
+les parcours simulent la banque (jamais l'agrégateur réel).

@@ -123,6 +123,11 @@ describe("liste « À faire »", () => {
     expect(t[0]).toMatchObject({ code: "depart_b1", ton: "alerte", detail: "À rendre au plus tard le 31 décembre 2026.", href: "/locations/b1#depart" });
     expect(t[1]).toMatchObject({ code: "depart_b2", ton: "bloquant", etiquette: "En retard" });
   });
+  it("une autorisation bancaire qui expire est rappelée, en urgence si elle a expiré", () => {
+    const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, banques: [{ nom: "Ma Banque", jours: 9 }, { nom: "Autre", jours: 0 }] });
+    expect(t.find((x) => x.code === "banque_Ma Banque")).toMatchObject({ ton: "alerte", titre: "L'autorisation de Ma Banque expire dans 9 jours", href: "/rapprochement#synchro" });
+    expect(t.find((x) => x.code === "banque_Autre")).toMatchObject({ ton: "bloquant", etiquette: "Expirée", titre: "L'autorisation de Autre a expiré" });
+  });
   it("des entrées de relevé non rapprochées sont rappelées", () => {
     const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, releves: 3 });
     expect(t.find((x) => x.code === "releve_a_rapprocher")).toMatchObject({ titre: "3 entrées de votre relevé à rapprocher", href: "/rapprochement" });
@@ -739,5 +744,71 @@ describe("rapprochement d'une entrée d'argent avec une location", () => {
   });
   it("les mots banals ne comptent pas comme un nom", () => {
     expect(proposer(l("VIREMENT LOYER", 12345), [{ bailId: "x", designation: "", locataires: "Loyer Virement", mensualiteCents: 1, soldeCents: 0 }])).toBeNull();
+  });
+});
+
+import { generateKeyPairSync, createVerify } from "node:crypto";
+import { CONSENTEMENT_JOURS, construireJwt, dateDepartSynchro, echeanceConsentement, etatConnexion, joursRestants, lireBanques, lireComptes, lireOperations, normaliserPem, typeUtilisateur } from "../open-banking";
+
+describe("open banking : règles pures", () => {
+  it("le jeton est signé en RS256 avec la clé de l'application, valable une heure", () => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+    const jwt = construireJwt("app-123", pem, 1_800_000_000);
+    const [h, p, s] = jwt.split(".");
+    expect(JSON.parse(Buffer.from(h, "base64url").toString())).toEqual({ typ: "JWT", alg: "RS256", kid: "app-123" });
+    expect(JSON.parse(Buffer.from(p, "base64url").toString())).toEqual({ iss: "enablebanking.com", aud: "api.enablebanking.com", iat: 1_800_000_000, exp: 1_800_003_600 });
+    expect(createVerify("RSA-SHA256").update(`${h}.${p}`).verify(publicKey, Buffer.from(s, "base64url"))).toBe(true);
+    expect(normaliserPem("-----BEGIN-----\\nabc\\n-----END-----")).toBe("-----BEGIN-----\nabc\n-----END-----");
+  });
+  it("le consentement dure 90 jours ; on prévient quand il reste deux semaines", () => {
+    const t = new Date("2026-11-29T10:00:00Z");
+    expect(echeanceConsentement(t).toISOString()).toBe("2027-02-27T10:00:00.000Z");
+    expect(CONSENTEMENT_JOURS).toBe(90);
+    expect(joursRestants("2026-12-09T10:00:00Z", t)).toBe(10);
+    expect(etatConnexion({ statut: "active", valide_jusqu_au: "2027-02-27T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "ok", renouveler: false });
+    expect(etatConnexion({ statut: "active", valide_jusqu_au: "2026-12-09T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "alerte", renouveler: true, libelle: "Autorisation à renouveler dans 10 jours" });
+    expect(etatConnexion({ statut: "active", valide_jusqu_au: "2026-11-28T10:00:00Z", derniere_erreur: null }, t)).toMatchObject({ ton: "bloquant", renouveler: true });
+    expect(etatConnexion({ statut: "expiree", valide_jusqu_au: "2027-02-27T10:00:00Z", derniere_erreur: null }, t).renouveler).toBe(true);
+    expect(etatConnexion({ statut: "active", valide_jusqu_au: "2027-02-27T10:00:00Z", derniere_erreur: "x" }, t)).toMatchObject({ ton: "alerte", libelle: "Dernière lecture en échec" });
+  });
+  it("première lecture : 90 jours ; ensuite, on repart de la dernière réussite avec trois jours de recouvrement", () => {
+    const t = new Date("2026-11-29T10:00:00Z");
+    expect(dateDepartSynchro(null, t)).toBe("2026-08-31");
+    expect(dateDepartSynchro("2026-11-28T06:00:00Z", t)).toBe("2026-11-25");
+  });
+  it("une agence demande l'accès « business » si la banque le propose", () => {
+    expect(typeUtilisateur(["personal", "business"], true)).toBe("business");
+    expect(typeUtilisateur(["personal", "business"], false)).toBe("personal");
+    expect(typeUtilisateur(["personal"], true)).toBe("personal");
+    expect(typeUtilisateur(undefined, true)).toBe("personal");
+  });
+  it("liste de banques triée, entrées sans nom écartées", () => {
+    expect(lireBanques({ aspsps: [{ name: "Zèbre Banque", country: "FR", psu_types: ["personal"] }, { name: "Alpha", country: "FR", logo: "https://x/y.png" }, { country: "FR" }] }).map((b) => b.nom)).toEqual(["Alpha", "Zèbre Banque"]);
+    expect(lireBanques(null)).toEqual([]);
+  });
+  it("comptes : identifiant, nom et quatre derniers chiffres de l'IBAN seulement", () => {
+    expect(lireComptes({ accounts: [{ uid: "u1", account_id: { iban: "FR76 3000 6000 0112 3456 7890 189" }, name: "Compte courant" }, "u2", { name: "sans uid" }] }))
+      .toEqual([{ uid: "u1", nom: "Compte courant", iban_fin: "0189" }, { uid: "u2", nom: null, iban_fin: null }]);
+  });
+  it("opérations : crédits comptabilisés seulement, libellé avec le donneur d'ordre, suite de la pagination", () => {
+    const page = lireOperations({
+      continuation_key: "page2",
+      transactions: [
+        { credit_debit_indicator: "CRDT", status: "BOOK", booking_date: "2026-11-03", transaction_amount: { amount: "650.00", currency: "EUR" }, debtor: { name: "CAMILLE DURAND" }, remittance_information: ["LOYER NOVEMBRE"] },
+        { credit_debit_indicator: "DBIT", status: "BOOK", booking_date: "2026-11-03", transaction_amount: { amount: "75.40" } },
+        { credit_debit_indicator: "CRDT", status: "PDNG", booking_date: "2026-11-04", transaction_amount: { amount: "300.00" } },
+        { credit_debit_indicator: "CRDT", status: "BOOK", booking_date: "pas une date", transaction_amount: { amount: "10.00" } },
+        { credit_debit_indicator: "CRDT", booking_date: "2026-11-05", transaction_amount: { amount: "1.234" } },
+        { credit_debit_indicator: "CRDT", value_date: "2026-11-06", transaction_amount: { amount: "45.5" } },
+      ],
+    });
+    expect(page.lignes).toEqual([
+      { date: "2026-11-03", libelle: "CAMILLE DURAND LOYER NOVEMBRE", montantCents: 65000 },
+      { date: "2026-11-06", libelle: "Virement reçu", montantCents: 4550 },
+    ]);
+    expect(page.suite).toBe("page2");
+    expect(page.ignorees).toBe(2);                       // date illisible, montant à trois décimales : jamais devinés
+    expect(lireOperations({}).suite).toBeNull();
   });
 });

@@ -975,3 +975,96 @@ test("erreur de saisie : une location sans paiement se supprime, avec un paiemen
   await expect(page.getByText("Paiement enregistré.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Erreur de saisie ?" })).toHaveCount(0);   // un paiement existe : plus de suppression
 });
+
+test("synchronisation bancaire : consentement, lecture des virements, renouvellement, passage de nuit, offre gratuite", async ({ page, request }) => {
+  const http = await import("node:http");
+  const jour = (moins: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - moins * 86400000));
+  let nouvelle = false;
+  const appels: string[] = [];
+  // Banque simulée : même forme de réponses que l'agrégateur, sur deux pages, avec un débit et une opération en attente.
+  const banque = http.createServer((req, res) => {
+    const url = new URL(req.url!, "http://x");
+    appels.push(`${req.method} ${url.pathname}`);
+    const json = (o: unknown) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
+    // Le site de la banque, où le bailleur donne son accord, puis renvoie vers Quittancio (autre domaine, comme en vrai).
+    if (url.pathname === "/consentement") { res.writeHead(302, { location: `http://127.0.0.1:3000/api/banque/retour?state=${url.searchParams.get("state")}&code=code-test` }); return res.end(); }
+    if (!req.headers.authorization?.startsWith("Bearer ey")) { res.writeHead(401); return res.end(); }
+    let corps = "";
+    req.on("data", (d) => (corps += d));
+    req.on("end", () => {
+      if (url.pathname === "/aspsps") return json({ aspsps: [{ name: "Banque de Test", country: "FR", psu_types: ["personal", "business"] }] });
+      if (url.pathname === "/auth") return json({ url: `http://127.0.0.1:54399/consentement?state=${JSON.parse(corps).state}` });
+      if (url.pathname === "/sessions") return json({ session_id: "s1", accounts: [{ uid: "acc-1", account_id: { iban: "FR7630006000011234567890189" }, name: "Compte courant" }] });
+      if (url.pathname === "/accounts/acc-1/transactions") {
+        const credit = (date: string, montant: string, nom: string, motif: string, status = "BOOK") => ({ credit_debit_indicator: "CRDT", status, booking_date: date, transaction_amount: { amount: montant, currency: "EUR" }, debtor: { name: nom }, remittance_information: [motif] });
+        if (url.searchParams.get("continuation_key") === "p2") return json({ transactions: [credit(jour(3), "80.00", "", "CHEQUE 1234"), credit(jour(2), "300.00", "PETIT", "EN ATTENTE", "PDNG"), ...(nouvelle ? [credit(jour(1), "45.00", "MARIE", "VIREMENT")] : [])] });
+        return json({ continuation_key: "p2", transactions: [credit(jour(5), "650.00", "DURAND CAMILLE", "LOYER"), { credit_debit_indicator: "DBIT", status: "BOOK", booking_date: jour(4), transaction_amount: { amount: "75.40" } }] });
+      }
+      res.writeHead(404); res.end();
+    });
+  });
+  await new Promise<void>((ok) => banque.listen(54399, "127.0.0.1", ok));
+  try {
+    await inscrire(page, "Clara", `clara-${unique}@exemple.test`);
+    await page.getByText("Une agence").click();
+    await page.getByLabel("2. Nom de votre compte").fill("Agence Clara");
+    await page.getByRole("checkbox").uncheck();
+    await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+    await ajouterLogement(page, "Studio A");
+    await page.goto("/locations");
+    await page.getByLabel("Prénom du locataire").fill("Camille");
+    await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+    await page.getByLabel("Date d'entrée").fill(jour(20));
+    await page.getByLabel("Loyer mensuel hors charges (€)").fill("650");
+    await page.getByRole("button", { name: "Créer la location" }).click();
+    await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+
+    // Consentement : la banque (simulée) renvoie au site, qui lit tout de suite les 90 derniers jours.
+    await page.goto("/rapprochement");
+    await page.getByLabel("Votre banque").selectOption("Banque de Test");
+    await page.getByRole("button", { name: "Connecter ma banque" }).click();
+    await expect(page.getByText("Banque connectée.")).toBeVisible();
+    await expect(page.getByText("IBAN se terminant par 0189")).toBeVisible();
+    await expect(page.getByText("Connectée", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "À rapprocher (2)" })).toBeVisible();      // le débit et l'opération en attente sont écartés
+    await expect(page.getByText("Correspondance sûre")).toHaveCount(1);
+    await capture(page, "40-synchro-bancaire");
+    await page.getByRole("button", { name: "Rapprocher les 1 entrée certaine" }).click();
+    await expect(page.getByText("1 paiement enregistré.")).toBeVisible();
+
+    // Lecture à la demande : seule la nouvelle opération arrive.
+    nouvelle = true;
+    await page.getByRole("button", { name: "Lire maintenant" }).click();
+    await expect(page.getByText("1 nouvelle entrée d'argent à rapprocher.")).toBeVisible();
+    await page.getByRole("button", { name: "Lire maintenant" }).click();
+    await expect(page.getByText("Aucune nouvelle entrée d'argent depuis la dernière lecture.")).toBeVisible();
+
+    // Un lien de retour inventé ne mène à rien ; le passage de nuit exige son secret et ne relit rien de plus.
+    await page.goto("/api/banque/retour?state=inventé-inventé-inventé-inventé&code=x");
+    await expect(page.getByText("La connexion n'a pas pu aboutir")).toBeVisible();
+    expect((await request.post("/api/cron/banque")).status()).toBe(401);
+    const nuit = async () => (await request.post("/api/cron/banque", { headers: { authorization: "Bearer secret-local-de-developpement" } })).json();
+    await nuit();                                                              // vide ce que des comptes d'essai d'autres parcours auraient en attente
+    const bilanNuit = await nuit();
+    expect(bilanNuit).toMatchObject({ echecs: 0, importees: 0 });              // rien de plus à lire : le dédoublonnage tient
+
+    // Déconnexion : plus rien n'est lu.
+    await page.goto("/rapprochement");
+    await page.getByRole("button", { name: /^Déconnecter/ }).click();
+    await expect(page.getByText("IBAN se terminant par 0189")).toHaveCount(0);
+    expect((await nuit()).connexions).toBe(bilanNuit.connexions - 1);          // la connexion déconnectée n'est plus lue
+
+    // Offre gratuite : aucune connexion, et l'agrégateur n'est même pas interrogé.
+    await page.context().clearCookies();
+    await inscrire(page, "Dani", `dani-${unique}@exemple.test`);
+    await page.getByRole("checkbox").uncheck();
+    await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+    const listes = appels.filter((a) => a.includes("aspsps")).length;
+    await page.goto("/rapprochement");
+    await expect(page.getByText("fait partie des offres Plus et Pro Agence.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Connecter ma banque" })).toHaveCount(0);
+    expect(appels.filter((a) => a.includes("aspsps")).length).toBe(listes);
+  } finally {
+    await new Promise<void>((ok) => banque.close(() => ok()));
+  }
+});

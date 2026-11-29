@@ -56,6 +56,19 @@ Programmer un appel par jour, le matin (planificateur de l'hébergeur ou cron du
 
     curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/relances
 
+## 4 bis. La synchronisation bancaire (facultative, payante pour l'éditeur)
+
+Tant que les deux variables ci-dessous ne sont pas réglées, la fonction n'est pas proposée et ne coûte rien.
+
+1. Contrat avec l'agrégateur : Enable Banking facture au volume (nombre de comptes lus par mois, avec un minimum
+   mensuel). Le mode gratuit ne permet de relier que les comptes du titulaire de l'application. Contact :
+   info@enablebanking.com. LOTIER a déjà un contrat pour Collab.
+2. Créer une application Enable Banking pour Quittancio, y déclarer l'adresse de retour
+   `https://quittancio.fr/api/banque/retour`, et télécharger sa clé privée.
+3. Régler `ENABLE_BANKING_APP_ID` et `ENABLE_BANKING_CLE_PRIVEE` (clé PEM, jamais dans le dépôt).
+4. Programmer un second appel quotidien : `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/banque`.
+5. Essayer d'abord avec le mode « sandbox » de l'agrégateur, puis avec un vrai compte.
+
 ## 5. Recette avant ouverture
 
 - [ ] Inscription, e-mail de confirmation reçu, premier logement, première location.
@@ -68,7 +81,7 @@ Programmer un appel par jour, le matin (planificateur de l'hébergeur ou cron du
 ## Ce que le site ne fait pas encore au lancement
 
 Paiement en ligne des offres (les offres Plus et Pro s'attribuent depuis l'administration), synchronisation
-automatique avec la banque (le dépôt d'un relevé est en place),
+automatique avec la banque (le dépôt d'un relevé est en place ; la synchronisation est écrite et attend le contrat de l'agrégateur),
 avis d'échéance, invitation de collaborateurs, dépôt de documents, signature électronique, état des lieux,
 répartition SCI. Les textes juridiques (conditions générales, confidentialité, lettres) et les seuils fiscaux sont à
 faire relire par un professionnel.

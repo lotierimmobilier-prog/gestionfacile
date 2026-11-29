@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
 import { Bouton, Carte, Etat, Message, Partie, classeSaisie } from "@/components/ui";
+import { deconnecterBanque, demarrerConnexionBancaire, synchroniserMaintenant } from "@/lib/actions-synchro";
+import { etatConnexion, type CompteBanque } from "@/lib/open-banking";
+import { listerBanques, synchroDisponible } from "@/lib/open-banking-api";
 import { ignorerLigne, importerReleve, rapprocherLesSurs, rapprocherLigne, reprendreLigne } from "@/lib/actions-rapprochement";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
@@ -14,20 +17,27 @@ export const metadata = { title: "Rapprochement bancaire" };
 
 const LIMITE = 200;
 
-export default async function Rapprochement({ searchParams }: { searchParams: Promise<{ ok?: string; faits?: string; echecs?: string }> }) {
+export default async function Rapprochement({ searchParams }: { searchParams: Promise<{ ok?: string; faits?: string; echecs?: string; banque?: string }> }) {
   const q = await searchParams;
   const c = await contexte();
   const supabase = await supabaseServeur();
   const aujourdhui = aujourdhuiParis();
   const depuis = new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) - 150)).toISOString().slice(0, 10);
-  const [candidats, { data: a }, { data: t }, { data: r }, { data: pq }, { data: lies }] = await Promise.all([
+  const synchro = synchroDisponible();
+  const [candidats, { data: a }, { data: t }, { data: r }, { data: pq }, { data: lies }, { data: offreSynchro }, { data: cx }] = await Promise.all([
     lireCandidats(c.organisation.id),
     supabase.from("releves_lignes").select("*").eq("organisation_id", c.organisation.id).eq("statut", "a_traiter").order("date_operation", { ascending: false }).limit(LIMITE),
     supabase.from("releves_lignes").select("*").eq("organisation_id", c.organisation.id).neq("statut", "a_traiter").order("traite_le", { ascending: false }).limit(30),
     supabase.from("releves_bancaires").select("id, nom_fichier, nb_importees, nb_doublons, created_at").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }).limit(5),
     supabase.from("paiements").select("id, bail_id, montant_cents, date_paiement").eq("organisation_id", c.organisation.id).eq("objet", "loyer").is("annule_le", null).gte("date_paiement", depuis).limit(2000),
     supabase.from("releves_lignes").select("paiement_id").eq("organisation_id", c.organisation.id).not("paiement_id", "is", null).limit(5000),
+    supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "synchro_bancaire" }),
+    supabase.from("connexions_bancaires_visibles").select("*").eq("organisation_id", c.organisation.id).neq("statut", "revoquee").order("demandee_le", { ascending: false }),
   ]);
+  const connexions = (cx ?? []) as { id: string; banque: string; statut: "en_attente" | "active" | "expiree" | "revoquee"; valide_jusqu_au: string; comptes: CompteBanque[]; derniere_synchro: string | null; derniere_erreur: string | null }[];
+  // La liste des banques n'est demandée que si le bailleur peut s'en servir : jamais d'appel inutile à l'agrégateur.
+  let banques: { nom: string }[] = [];
+  if (synchro && offreSynchro && peutGerer(c.role)) { try { banques = await listerBanques("FR"); } catch { banques = []; } }
   const gerer = peutGerer(c.role);
   const aTraiter = (a ?? []) as LigneEnBase[], traitees = (t ?? []) as LigneEnBase[];
   const releves = (r ?? []) as { id: string; nom_fichier: string; nb_importees: number; nb_doublons: number; created_at: string }[];
@@ -46,10 +56,62 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
         <p className="mt-2 max-w-2xl text-lg text-zinc">Déposez le relevé de votre compte : chaque virement reçu est rapproché du bon locataire, et le paiement s'enregistre.</p>
       </header>
 
+      {q.banque === "ok" && <Message ton="ok">Banque connectée. Les entrées d'argent des 90 derniers jours sont à rapprocher ci-dessous.</Message>}
+      {q.banque === "refusee" && <Message ton="alerte">Vous n'avez pas autorisé l'accès à votre compte : rien n'a été connecté.</Message>}
+      {(q.banque === "lien" || q.banque === "erreur") && <Message ton="bloquant">La connexion n'a pas pu aboutir (lien expiré ou banque injoignable). Reprenez-la depuis le début.</Message>}
       {q.ok === "ligne" && <Message ton="ok">Paiement enregistré.</Message>}
       {q.ok === "lot" && (Number(q.faits) > 0
         ? <Message ton="ok">{Number(q.faits)} paiement{Number(q.faits) > 1 ? "s" : ""} enregistré{Number(q.faits) > 1 ? "s" : ""}.{Number(q.echecs) > 0 && ` ${Number(q.echecs)} n'ont pas pu l'être.`}</Message>
         : <Message ton="alerte">Aucune entrée ne correspond avec certitude. Rapprochez-les une par une ci-dessous.</Message>)}
+
+      {synchro && (
+        <Partie titre="Synchronisation automatique de votre banque" id="synchro">
+          {!offreSynchro ? (
+            <p className="max-w-2xl text-[15px] text-zinc">La lecture automatique de votre compte, sans fichier à déposer, fait partie des offres Plus et Pro Agence. <Link href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</Link></p>
+          ) : (
+            <>
+              <p className="max-w-2xl text-[15px] text-zinc">Votre banque vous demande une autorisation en ligne (valable 90 jours) ; ensuite, les virements reçus arrivent chaque nuit dans « À rapprocher ». Nous ne pouvons que <strong>lire</strong> les opérations : aucun mouvement n'est possible.</p>
+              {connexions.length > 0 && (
+                <ul className="mt-5 divide-y divide-filet">
+                  {connexions.map((x) => {
+                    const e = etatConnexion(x, new Date(aujourdhui + "T12:00:00Z"));
+                    return (
+                      <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                        <div className="min-w-0 flex-1 basis-64">
+                          <p className="font-semibold">{x.banque} <Etat ton={e.ton}>{e.libelle}</Etat></p>
+                          <p className="text-sm text-zinc">
+                            {x.comptes.map((k) => `${k.nom ?? "Compte"}${k.iban_fin ? ` (IBAN se terminant par ${k.iban_fin})` : ""}`).join(", ") || "Comptes en cours de lecture"}.
+                            {x.derniere_synchro ? ` Dernière lecture le ${dateLongue(x.derniere_synchro.slice(0, 10))}.` : ""} Autorisation valable jusqu'au {dateLongue(x.valide_jusqu_au.slice(0, 10))}.
+                          </p>
+                        </div>
+                        {gerer && x.statut === "active" && (
+                          <Formulaire action={synchroniserMaintenant} envoyer="Lire maintenant" className="space-y-0!"><input type="hidden" name="connexion" value={x.id} /></Formulaire>
+                        )}
+                        {gerer && x.statut !== "en_attente" && (
+                          <form action={deconnecterBanque}><input type="hidden" name="connexion" value={x.id} />
+                            <button className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Déconnecter<span className="sr-only"> {x.banque}</span></button></form>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {gerer && (
+                <Formulaire action={demarrerConnexionBancaire} envoyer={connexions.some((x) => etatConnexion(x, new Date(aujourdhui + "T12:00:00Z")).renouveler) ? "Renouveler l'autorisation" : "Connecter ma banque"} className="mt-6 max-w-xl border-t border-filet pt-5">
+                  <label className="block text-[15px] font-semibold">Votre banque
+                    {banques.length > 0 ? (
+                      <select name="banque" required defaultValue="" className={`${classeSaisie} mt-1 block`}>
+                        <option value="" disabled>Choisir votre banque…</option>
+                        {banques.map((b) => <option key={b.nom} value={b.nom}>{b.nom}</option>)}
+                      </select>
+                    ) : <input name="banque" required placeholder="Nom de votre banque" className={`${classeSaisie} mt-1 block`} />}
+                  </label>
+                </Formulaire>
+              )}
+            </>
+          )}
+        </Partie>
+      )}
 
       {gerer && (
         <Partie titre="Déposer un relevé">
@@ -128,7 +190,7 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
           <p className="mt-4 text-sm text-zinc">Un paiement rapproché par erreur s'annule depuis la fiche de la location : l'entrée revient alors dans « À rapprocher ».</p>
         </Partie>
       )}
-      <Carte><p className="text-[15px] text-zinc">La synchronisation automatique avec votre banque n'est pas proposée : elle exige un prestataire agréé et un abonnement. Le dépôt d'un relevé suffit, et ne coûte rien.</p></Carte>
+      {!synchro && <Carte><p className="text-[15px] text-zinc">Le dépôt d'un relevé suffit pour rapprocher vos loyers, et ne coûte rien.</p></Carte>}
     </div>
   );
 }
