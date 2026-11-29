@@ -25,13 +25,16 @@ export async function passerRelancesAutomatiques(): Promise<BilanPassage> {
       const { data: id, error: e1 } = await service.rpc("enregistrer_relance_auto", { p_bail: bailId });
       if (e1) { bilan.echecs += 1; console.error("relance automatique", e1.code); continue; }
       bilan.relances += 1;
-      const [{ data: relance }, { data: bail }, { data: organisation }, { data: marque }, { data: proprietaire }] = await Promise.all([
+      const [{ data: relance }, { data: bail }, { data: organisation }, { data: marqueLue }, { data: proprietaire }, { data: abonnement }] = await Promise.all([
         service.from("relances").select("*").eq("id", id).single(),
         service.from("baux").select("lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom, email))").eq("id", bailId).single(),
         service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", org).single(),
         service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, logo_type, logo_base64, email_contact").eq("organisation_id", org).maybeSingle(),
         service.from("organisation_membres").select("user_id").eq("organisation_id", org).eq("role", "proprietaire").limit(1).maybeSingle(),
+        service.from("abonnements").select("plan_code").eq("organisation_id", org).maybeSingle(),
       ]);
+      // Offre gratuite : ni logo, ni couleur, ni mentions d'agence.
+      const marque = abonnement?.plan_code === "gratuit" ? null : marqueLue;
       const r = relance as Relance;
       const lot = (bail as unknown as { lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null } }).lots;
       const locataires = (bail as unknown as { bail_parties: { locataires: { prenom: string; nom: string; email: string | null } }[] }).bail_parties.map((p) => p.locataires);

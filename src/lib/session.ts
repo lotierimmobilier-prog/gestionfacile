@@ -49,6 +49,8 @@ export const contexte = cache(async (): Promise<Contexte> => {
     abonnement: reste, plan: plans,
     quota: (quota as Quota | null) ?? { utilises: 0, maximum: plans.lots_max },
     comptes: (membres ?? []).map((m) => m.organisations as unknown as Organisation).filter(Boolean).map((o) => ({ id: o.id, nom: o.nom })),
-    marque: (marque as Marque | null) ?? null,
+    // L'offre gratuite n'a ni logo, ni couleur, ni mentions d'agence, ni nom d'agence sur ses documents et ses e-mails : la personnalisation appartient aux offres
+    // payantes. Ce qui est enregistré reste en base et revient dès que le compte repasse sur une offre payante.
+    marque: plans.code === "gratuit" ? null : (marque as Marque | null) ?? null,
   };
 });

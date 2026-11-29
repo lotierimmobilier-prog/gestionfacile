@@ -16,12 +16,15 @@ export type Org = { bailleur: { nom: string; adresse: string }; marque: NonNulla
 
 /** Ce qui sert à tous les envois d'un compte : nom du bailleur, couleur, adresse de réponse, compte où payer. */
 export async function lireOrg(service: SupabaseClient, id: string, repondreAConnu?: string | null, coordonneesConnues?: { titulaire: string; iban_chiffre: string; banque: string | null } | null): Promise<Org> {
-  const [{ data: o }, { data: m }, { data: p }, { data: prop }] = await Promise.all([
+  const [{ data: o }, { data: marqueLue }, { data: p }, { data: prop }, { data: abonnement }] = await Promise.all([
     service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", id).single(),
     service.from("organisation_marque").select("*").eq("organisation_id", id).maybeSingle(),
     coordonneesConnues !== undefined ? Promise.resolve({ data: coordonneesConnues }) : service.from("coordonnees_paiement").select("titulaire, iban_chiffre, banque").eq("organisation_id", id).maybeSingle(),
     service.from("organisation_membres").select("user_id").eq("organisation_id", id).eq("role", "proprietaire").limit(1).maybeSingle(),
+    service.from("abonnements").select("plan_code").eq("organisation_id", id).maybeSingle(),
   ]);
+  // Offre gratuite : ni logo, ni couleur, ni mentions d'agence sur les documents et les e-mails.
+  const m = abonnement?.plan_code === "gratuit" ? null : marqueLue;
   let paiement: Paiement = null;
   // Un IBAN illisible (clé changée) n'empêche pas l'envoi : l'avis part sans coordonnées plutôt que de ne pas partir.
   if (p) { try { paiement = { titulaire: p.titulaire as string, iban: dechiffrer(p.iban_chiffre as string), banque: (p.banque as string | null) ?? null }; } catch { paiement = null; } }
