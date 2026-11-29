@@ -13,7 +13,7 @@ export const faq = (n: number): Question[] => [
   { question: "À qui s'adresse Quittancio ?",
     reponse: "Aux particuliers qui louent un ou plusieurs logements, aux SCI et indivisions, et aux agences immobilières qui gèrent des biens pour le compte de propriétaires. Chacun a son offre : Gratuit, Plus et Pro Agence." },
   { question: "Quittancio convient-il à une SCI ou à une indivision ?",
-    reponse: "Oui. Vous choisissez « SCI ou indivision » à l'ouverture du compte. La gestion de plusieurs bailleurs et des quotes-parts fait partie de l'offre Plus." },
+    reponse: "Oui. Vous choisissez « SCI ou indivision » à l'ouverture du compte. Le compte est au nom de la société ou de l'indivision ; le suivi par associé (quotes-parts) n'est pas encore disponible." },
   { question: "Que propose l'offre Pro Agence ?",
     reponse: "Un nombre de logements sans limite, un essai de 30 jours, et la personnalisation de l'espace : couleur, logo et informations légales de l'agence. Elle ajoute les fonctions de la gestion pour compte de tiers : mandats, comptabilité mandant, honoraires et comptes rendus de gestion." },
   { question: "Quel est le lien avec Signabail et Constatio ?",

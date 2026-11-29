@@ -53,7 +53,7 @@ const PUIS_JE = [
   "donner un espace en ligne à votre locataire",
   "suivre les travaux et garder le carnet d'adresses de vos prestataires",
   "préparer votre déclaration de revenus fonciers",
-  "gérer plusieurs bailleurs et des SCI avec l'offre Plus",
+  "ouvrir un compte au nom d'une SCI ou d'une indivision",
   "inviter un collaborateur avec un rôle précis, avec les offres payantes",
   "faire signer vos baux et faire vos états des lieux avec nos partenaires Signabail et Constatio",
   "personnaliser vos documents avec votre logo et votre couleur, avec les offres payantes",
@@ -62,7 +62,7 @@ const PUIS_JE = [
 
 const publics = (n: number) => [
   { titre: "Particuliers", texte: `Jusqu'à ${n} logement${n > 1 ? "s" : ""} : tout est gratuit, sans limite de durée. Au-delà, l'offre Plus prend le relais.` },
-  { titre: "SCI et indivisions", texte: "Un compte au nom de la société ou de l'indivision. Plusieurs bailleurs et quotes-parts avec l'offre Plus." },
+  { titre: "SCI et indivisions", texte: "Un compte au nom de la société ou de l'indivision, avec ses logements, ses locataires et ses documents." },
   { titre: "Agences", texte: "Logements sans limite, mandats et comptes rendus de gestion, espace à votre couleur, avec votre logo et vos mentions légales." },
 ];
 
