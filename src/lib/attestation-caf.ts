@@ -5,6 +5,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { adresseDe } from "@/components/logements";
 import { dechiffrer } from "./chiffrement";
 import { aujourdhuiParis, moisAnnee, periodeLisible } from "./dates";
+import { signatureDe, tailleLogo, tamponDe, type Habillage } from "./logo-pdf";
 import { lireLocation } from "./locations";
 import { contexte } from "./session";
 import { supabaseServeur } from "./supabase/serveur";
@@ -68,7 +69,7 @@ export async function champsCaf(bailId: string, options: { versementDirect: bool
   };
 }
 
-export async function attestationCafPdf(f: ChampsCaf): Promise<Uint8Array> {
+export async function attestationCafPdf(f: ChampsCaf, habillage?: Habillage): Promise<Uint8Array> {
   const doc = await PDFDocument.load(await readFile(join(process.cwd(), "public", "caf", "cerfa-10842.pdf")));
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const gras = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -104,5 +105,16 @@ export async function attestationCafPdf(f: ChampsCaf): Promise<Uint8Array> {
     if (f.versementDirect && f.iban) f.iban.match(/.{1,4}/g)?.forEach((g, i) => texte(p2, g, 120 + i * 37, 703, 7, MARINE, true));
     texte(p2, f.faitA, 35, 767, 8, MARINE, true); texte(p2, f.leDate, 165, 767, 8, MARINE, true);
   }
+  // Signature et tampon de l'agence (offre Pro Agence), dans les cadres « Signature - cachet » du formulaire : la signature à gauche, le tampon à droite.
+  const signature = await signatureDe(doc, habillage), tampon = await tamponDe(doc, habillage);
+  const poser = (page: (typeof pages)[number] | undefined, cadre: { x: number; haut: number; largeur: number; hauteur: number }, tampons: { x: number; haut: number; largeur: number; hauteur: number }) => {
+    if (!page) return;
+    const h = page.getSize().height;
+    if (signature) { const t = tailleLogo(signature, cadre.largeur, cadre.hauteur); page.drawImage(signature, { x: cadre.x, y: h - cadre.haut - t.hauteur, width: t.largeur, height: t.hauteur }); }
+    if (tampon) { const t = tailleLogo(tampon, tampons.largeur, tampons.hauteur); page.drawImage(tampon, { x: tampons.x, y: h - tampons.haut - t.hauteur, width: t.largeur, height: t.hauteur }); }
+  };
+  // Cadre de la page 1 : de x 358 à 552, du haut 643 à 683 (le libellé occupe le haut). Cadre de la page 2 : de x 313 à 567, du haut 763 à 815.
+  poser(p1, { x: 362, haut: 661, largeur: 140, hauteur: 20 }, { x: 508, haut: 646, largeur: 42, hauteur: 36 });
+  poser(p2, { x: 318, haut: 787, largeur: 180, hauteur: 26 }, { x: 510, haut: 768, largeur: 52, hauteur: 44 });
   return doc.save();
 }

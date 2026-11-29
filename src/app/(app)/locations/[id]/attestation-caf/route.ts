@@ -13,7 +13,7 @@ export async function GET(requete: Request, { params }: { params: Promise<{ id: 
   try {
     const champs = await champsCaf(id, { versementDirect: q.get("direct") === "1", decenceConforme: q.get("decence") !== "0" });
     if (!champs) return new Response("Document introuvable.", { status: 404 });
-    pdf = await attestationCafPdf(champs);
+    pdf = await attestationCafPdf(champs, c.marque);
   } catch (e) {
     console.error("attestation CAF", (e as Error).message);
     return new Response("L'attestation n'a pas pu être préparée pour le moment. Réessayez dans un instant ; si le problème continue, prévenez l'administrateur du site.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } });

@@ -10,6 +10,7 @@ export type Marque = {
   carte_pro_numero: string | null; carte_pro_delivree_par: string | null;
   garant_nom: string | null; garant_adresse: string | null; assureur_rcp: string | null; assureur_rcp_adresse: string | null;
   mediateur: string | null; mediateur_adresse: string | null; mentions_libres: string | null;
+  signature_type?: string | null; signature_base64?: string | null; tampon_type?: string | null; tampon_base64?: string | null;
 };
 
 export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];

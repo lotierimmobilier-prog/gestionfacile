@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { blocAdresse } from "./adresse-postale";
-import { couleurDe, logoDe, mentionsDe, tailleLogo, type Habillage } from "./logo-pdf";
+import { couleurDe, logoDe, mentionsDe, signatureDe, tailleLogo, tamponDe, type Habillage } from "./logo-pdf";
 import { mentionsLegales, type Marque } from "./marque";
 import { NOM_PRODUIT } from "./produit";
 import type { Quittance } from "./quittance";
@@ -104,6 +104,10 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
   const nomBailleur = net(bailleur.nom);
   const xSignature = marge + largeur - Math.max(gras.widthOfTextAtSize(nomBailleur, 11), 120);
   ecrire("Le bailleur", xSignature, y - 30, { taille: 9, couleur: GRIS });
+  // Signature et tampon de l'agence (offre Pro Agence) : la signature au-dessus du trait, le tampon à sa gauche, sans toucher au texte.
+  const signature = await signatureDe(pdf, habillage), tampon = await tamponDe(pdf, habillage);
+  if (signature) { const t = tailleLogo(signature, marge + largeur - xSignature, 44); page.drawImage(signature, { x: xSignature, y: y - 74, width: t.largeur, height: t.hauteur }); }
+  if (tampon) { const t = tailleLogo(tampon, 80, 80); page.drawImage(tampon, { x: Math.max(marge, xSignature - t.largeur - 12), y: y - 84, width: t.largeur, height: t.hauteur }); }
   page.drawLine({ start: { x: xSignature, y: y - 76 }, end: { x: marge + largeur, y: y - 76 }, thickness: 0.6, color: GRIS });
   ecrire(nomBailleur, marge + largeur - gras.widthOfTextAtSize(nomBailleur, 11), y - 90, { police: gras, taille: 11 });
 

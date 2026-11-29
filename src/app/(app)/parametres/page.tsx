@@ -7,7 +7,7 @@ import { reglerRelancesAuto } from "@/lib/actions-locations";
 import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
-import { enregistrerIdentite, enregistrerMarque } from "@/lib/actions-marque";
+import { enregistrerIdentite, enregistrerMarque, enregistrerSignatureTampon } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, ROLES_INVITABLES, estProprietaire, peutGerer } from "@/lib/droits";
 import { contactEditeur } from "@/contenu/editeur";
 import { dateLongue } from "@/lib/dates";
@@ -137,6 +137,31 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
+      {personnalisable && proprietaire && (
+        <Partie titre="Signature et tampon" id="signature">
+          <p className="max-w-2xl pb-5 text-[15px] text-zinc">
+            Importez votre signature et le tampon de l'agence : ils sont posés automatiquement dans le cadre de signature de vos quittances, appels de loyer, courriers
+            et de l'attestation CAF. Photographiez ou scannez-les sur une feuille blanche : le fond est rendu transparent pour vous.
+          </p>
+          <Formulaire action={enregistrerSignatureTampon} envoyer="Enregistrer la signature et le tampon" className="max-w-2xl space-y-6">
+            {([["signature", "Signature", m?.signature_type, m?.signature_base64], ["tampon", "Tampon de l'agence", m?.tampon_type, m?.tampon_base64]] as const).map(([genre, libelle, type, base64]) => (
+              <fieldset key={genre} className="space-y-3">
+                <legend className="text-lg font-bold">{libelle}</legend>
+                {base64 && type && (
+                  <div className="flex flex-wrap items-center gap-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`data:${type};base64,${base64}`} alt={`${libelle} actuel`} className="max-h-24 max-w-64 rounded-xl border border-filet bg-white p-2" />
+                    <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" name={`${genre}_retirer`} className="h-4 w-4 accent-email" />Retirer</label>
+                  </div>
+                )}
+                <Champ libelle={base64 ? `Remplacer ${libelle.toLowerCase()}` : `Importer ${libelle.toLowerCase()}`} aide="Image PNG, JPEG ou WebP (photo acceptée, 8 Mo au plus).">
+                  <input name={genre} type="file" accept="image/png,image/jpeg,image/webp" className="block w-full text-[15px] file:mr-3 file:rounded-full file:border-0 file:bg-email-pale file:px-4 file:py-2.5 file:font-semibold file:text-email" />
+                </Champ>
+              </fieldset>
+            ))}
+          </Formulaire>
+        </Partie>
+      )}
       {/* Un compte d'agence n'a pas de bailleur unique : chaque logement a son propriétaire (le mandant), qui figure sur ses quittances. */}
       {c.organisation.type !== "agence" && (
       <Partie titre="Le bailleur sur vos quittances" id="bailleur">

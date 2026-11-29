@@ -29,7 +29,7 @@ export async function passerRelancesAutomatiques(): Promise<BilanPassage> {
         service.from("relances").select("*").eq("id", id).single(),
         service.from("baux").select("lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom, email))").eq("id", bailId).single(),
         service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", org).single(),
-        service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, logo_type, logo_base64, email_contact").eq("organisation_id", org).maybeSingle(),
+        service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, logo_type, logo_base64, email_contact, signature_type, signature_base64, tampon_type, tampon_base64").eq("organisation_id", org).maybeSingle(),
         service.from("organisation_membres").select("user_id").eq("organisation_id", org).eq("role", "proprietaire").limit(1).maybeSingle(),
         service.from("abonnements").select("plan_code").eq("organisation_id", org).maybeSingle(),
       ]);
