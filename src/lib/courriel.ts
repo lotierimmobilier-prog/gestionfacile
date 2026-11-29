@@ -116,3 +116,35 @@ export function courrielPaiementsRecus(d: { lignes: { locataire: string; logemen
       + `Si la quittance automatique est activée, elle part au locataire dès que le loyer est soldé.\n\nVous recevez ce message parce que l'alerte de paiement est activée : vous pouvez la désactiver dans Paramètres, rubrique « Alertes ».\n\n--\n${NOM_PRODUIT}`,
   };
 }
+
+/** Au bailleur : des loyers sont en retard depuis la dernière nuit. */
+export function courrielRetards(d: { lignes: { locataire: string; logement: string; resteCents: number; dateEcheance: string }[] }): Courriel {
+  const n = d.lignes.length;
+  const detail = d.lignes.map((l) => `- ${l.locataire}, ${l.logement} : ${euros(l.resteCents)} dû depuis le ${dateLongue(l.dateEcheance)}`).join("\n");
+  return {
+    objet: n === 1 ? `Loyer en retard : ${d.lignes[0].locataire}` : `${n} loyers en retard`,
+    texte: `Bonjour,\n\n${n === 1 ? "Un loyer n'est pas encore réglé" : `${n} loyers ne sont pas encore réglés`} :\n\n${detail}\n\n`
+      + `Vous pouvez relancer d'un clic depuis la fiche de la location. Si les relances automatiques sont activées, elles partent selon votre réglage.\n\nVous recevez ce message parce que l'alerte de retard est activée : vous pouvez la désactiver dans Paramètres, rubrique « Alertes ».\n\n--\n${NOM_PRODUIT}`,
+  };
+}
+
+/** Au bailleur : des loyers ont été révisés automatiquement cette nuit. */
+export function courrielRevisionsAppliquees(d: { lignes: { locataire: string; logement: string; ancienCents: number; nouveauCents: number }[] }): Courriel {
+  const n = d.lignes.length;
+  const detail = d.lignes.map((l) => `- ${l.locataire}, ${l.logement} : ${euros(l.ancienCents)} devient ${euros(l.nouveauCents)}`).join("\n");
+  return {
+    objet: n === 1 ? `Loyer révisé automatiquement : ${d.lignes[0].locataire}` : `${n} loyers révisés automatiquement`,
+    texte: `Bonjour,\n\n${n === 1 ? "Un loyer a été révisé" : `${n} loyers ont été révisés`} selon l'indice, comme vous l'avez demandé :\n\n${detail}\n\n`
+      + `La lettre de révision part au locataire s'il a une adresse e-mail. Vous pouvez annuler une révision depuis la fiche de la location.\n\n--\n${NOM_PRODUIT}`,
+  };
+}
+
+/** Au locataire : la lettre de révision du loyer est en pièce jointe. */
+export function courrielRevision(d: { bailleur: string; logement: string }): Courriel {
+  return { objet: "Révision annuelle de votre loyer", texte: `Bonjour,\n\nVous trouverez ci-joint la lettre de révision annuelle du loyer du logement situé ${d.logement}.\n\n${pied(d.bailleur)}` };
+}
+
+/** Au locataire : le décompte de sortie est en pièce jointe. */
+export function courrielDecompte(d: { bailleur: string; logement: string }): Courriel {
+  return { objet: "Décompte de sortie et dépôt de garantie", texte: `Bonjour,\n\nVous trouverez ci-joint le décompte de sortie du logement situé ${d.logement}, avec le détail du dépôt de garantie.\n\n${pied(d.bailleur)}` };
+}

@@ -6,6 +6,8 @@ import { lireLocation, nomLocataires } from "./locations";
 import { composerQuittance } from "./quittance";
 import type { Habillage } from "./logo-pdf";
 import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
+import { composerLettreRevision, type Revision } from "./revision";
+import { composerDecompte, type Decompte } from "./depart";
 import { composerRelance, type Relance } from "./relances";
 import { contexte } from "./session";
 import { supabaseServeur } from "./supabase/serveur";
@@ -68,3 +70,36 @@ export async function pdfRelance(bailId: string, relanceId: string) {
 export const reponsePdf = (pdf: Uint8Array, nomFichier: string) => new Response(Buffer.from(pdf), {
   headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${nomFichier}"`, "cache-control": "private, no-store" },
 });
+
+
+/** Lettre de révision du loyer, à partir de données déjà lues : sert au téléchargement, à l'envoi à la main et au passage de nuit. */
+export async function fabriquerLettreRevision(d: { bailleur: { nom: string; adresse: string }; locataire: string; logement: string; chargesCents: number; revision: Revision; marque?: Habillage }) {
+  const r = d.revision;
+  const lettre = composerLettreRevision({
+    bailleur: d.bailleur.nom, locataire: d.locataire, logement: d.logement, trimestre: r.trimestre, anneeAncienne: r.annee_ancienne, anneeNouvelle: r.annee_nouvelle,
+    indiceAncien: Number(r.indice_ancien), indiceNouveau: Number(r.indice_nouveau), ancienLoyerCents: r.ancien_loyer_cents, nouveauLoyerCents: r.nouveau_loyer_cents,
+    chargesCents: d.chargesCents, demandeeLe: r.demandee_le, faitLe: aujourdhuiParis(), indiceCode: r.indice_code,
+  });
+  return { nomFichier: lettre.nomFichier, pdf: await documentEnPdf(lettre, d.bailleur, d.locataire, d.logement, d.marque) };
+}
+
+export async function pdfRevision(bailId: string, revisionId: string) {
+  const k = await cadre(bailId);
+  if (!k) return null;
+  const { data } = await k.supabase.from("revisions").select("*").eq("id", revisionId).eq("bail_id", bailId).maybeSingle();
+  const r = data as Revision | null;
+  if (!r || r.annulee_le) return null;
+  return { ...k, ...(await fabriquerLettreRevision({ bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, chargesCents: k.location.charges_cents, revision: r, marque: k.c.marque })) };
+}
+
+/** Décompte de sortie ; `departId` est la référence tracée de l'envoi. */
+export async function pdfDecompte(bailId: string, departId: string) {
+  const k = await cadre(bailId);
+  if (!k) return null;
+  const { data: depart } = await k.supabase.from("departs").select("id, nouvelle_adresse, nouveau_code_postal, nouvelle_ville").eq("id", departId).eq("bail_id", bailId).maybeSingle();
+  if (!depart) return null;
+  const { data: decompte } = await k.supabase.rpc("simuler_decompte", { p_depart: depart.id });
+  const document = composerDecompte({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, decompte: decompte as Decompte, faitLe: aujourdhuiParis() });
+  const envoi = adresseDe({ adresse: depart.nouvelle_adresse, code_postal: depart.nouveau_code_postal, ville: depart.nouvelle_ville }) || k.logement;
+  return { ...k, nomFichier: document.nomFichier, pdf: await documentEnPdf(document, k.bailleur, k.locataire, envoi, k.c.marque) };
+}

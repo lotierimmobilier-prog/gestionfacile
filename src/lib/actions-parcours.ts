@@ -34,14 +34,16 @@ export async function reglerEnvois(_: Retour, f: FormData): Promise<Retour> {
   return { info: "Réglage enregistré. Le premier passage aura lieu cette nuit." };
 }
 
-/** Alerte « un paiement est arrivé » : ouverte à toutes les offres, active par défaut. */
-export async function reglerAlertePaiement(_: Retour, f: FormData): Promise<Retour> {
+/** Alertes et automatismes de nuit. Rapprochement et révision automatiques sont désactivés tant qu'on ne les coche pas. */
+export async function reglerAlertes(_: Retour, f: FormData): Promise<Retour> {
   const { organisation } = await contexte();
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("regler_alerte_paiement", { p_org: organisation.id, p_actif: f.get("paiement") === "on" });
-  if (error) return { erreur: lireErreur(error).message };
+  const a = await supabase.rpc("regler_alerte_paiement", { p_org: organisation.id, p_actif: f.get("paiement") === "on" });
+  if (a.error) return { erreur: lireErreur(a.error).message };
+  const b = await supabase.rpc("regler_automatisations", { p_org: organisation.id, p_retard: f.get("retard") === "on", p_rapprochement: f.get("rapprochement") === "on", p_revision: f.get("revision") === "on" });
+  if (b.error) return { erreur: lireErreur(b.error).message };
   revalidatePath("/", "layout");
-  return { info: "Réglage enregistré." };
+  return { info: "Réglages enregistrés. Ils s'appliquent dès cette nuit." };
 }
 
 /** Active la réception automatique des baux de Signabail et des états des lieux de Constatio. Réservé au titulaire du compte. */

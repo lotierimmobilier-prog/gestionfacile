@@ -68,8 +68,14 @@ export default async function FicheLocation({ params, searchParams }: {
   // La liaison avec Signabail : proposée seulement si le serveur est réglé pour elle ; active seulement si le propriétaire l'a demandé.
   const liaisonDisponible = Boolean(process.env.SIGNABAIL_WEBHOOK_SECRET);
   const { data: liaisonSignabail } = liaisonDisponible ? await supabase.from("reglages_liaison").select("signabail_actif").eq("organisation_id", location.organisation_id).maybeSingle() : { data: null };
+  const [{ data: revisionsFaites }, { data: departBail }] = await Promise.all([
+    supabase.from("revisions").select("id, date_revision, demandee_le").eq("bail_id", id).is("annulee_le", null).order("created_at", { ascending: false }).limit(3),
+    supabase.from("departs").select("id").eq("bail_id", id).maybeSingle(),
+  ]);
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
+    ...(revisionsFaites ?? []).map((r) => ({ valeur: `revision:${r.id}`, libelle: `Lettre de révision du loyer, ${dateLongue(r.demandee_le as string)}` })),
+    ...(departBail ? [{ valeur: `decompte:${departBail.id}`, libelle: "Décompte de sortie" }] : []),
     ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
   ];
   const paiements = (p ?? []) as Paiement[];

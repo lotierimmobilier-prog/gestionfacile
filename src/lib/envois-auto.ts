@@ -10,10 +10,10 @@ import { montantsParLocataire } from "./colocation";
 import { composerQuittance } from "./quittance";
 import { quittanceEnPdf } from "./quittance-pdf";
 
-type Org = { bailleur: { nom: string; adresse: string }; marque: { couleur: string | null; logo_type: string | null; logo_base64: string | null }; repondreA: string | null; paiement: Paiement };
+export type Org = { bailleur: { nom: string; adresse: string }; marque: { couleur: string | null; logo_type: string | null; logo_base64: string | null }; repondreA: string | null; paiement: Paiement };
 
 /** Ce qui sert à tous les envois d'un compte : nom du bailleur, couleur, adresse de réponse, compte où payer. */
-async function lireOrg(service: SupabaseClient, id: string): Promise<Org> {
+export async function lireOrg(service: SupabaseClient, id: string): Promise<Org> {
   const [{ data: o }, { data: m }, { data: p }, { data: prop }] = await Promise.all([
     service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", id).single(),
     service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, logo_type, logo_base64, email_contact").eq("organisation_id", id).maybeSingle(),

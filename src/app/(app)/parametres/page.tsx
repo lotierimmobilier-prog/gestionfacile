@@ -3,7 +3,7 @@ import { ChampsAdresse } from "@/components/champs-adresse";
 import { ChampsIdentite } from "@/components/champs-identite";
 import { Formulaire } from "@/components/formulaires";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
-import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertePaiement, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
+import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
 import { enregistrerIdentite, enregistrerMarque } from "@/lib/actions-marque";
@@ -35,7 +35,7 @@ export default async function Parametres() {
   ]) : [{ data: null }, { data: null }];
   const [{ data: paiementActuel }, { data: alerteActuelle }, { data: envoisActuels }] = await Promise.all([
     supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin").eq("organisation_id", c.organisation.id).maybeSingle(),
-    supabase.from("reglages_alertes").select("prevenir_paiement").eq("organisation_id", c.organisation.id).maybeSingle(),
+    supabase.from("reglages_alertes").select("prevenir_paiement, prevenir_retard, rapprochement_auto, revision_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
   const contact = contactEditeur();
@@ -176,12 +176,25 @@ export default async function Parametres() {
         ) : <p className="mt-3 text-zinc">Seule l'équipe de gestion règle ces coordonnées.</p>}
       </Partie>
 
-      <Partie titre="Alertes" id="alertes">
+      <Partie titre="Alertes et automatismes" id="alertes">
         {peutGerer(c.role) ? (
-          <Formulaire action={reglerAlertePaiement} envoyer="Enregistrer" className="max-w-2xl">
+          <Formulaire action={reglerAlertes} envoyer="Enregistrer" className="max-w-2xl">
+            <p className="text-[15px] text-zinc">Chaque nuit, Quittancio travaille pour vous. Les alertes vous préviennent par e-mail ; les automatismes agissent à votre place, et restent annulables.</p>
             <label className="flex items-start gap-3">
               <input type="checkbox" name="paiement" defaultChecked={alerteActuelle?.prevenir_paiement ?? true} className="mt-1 h-5 w-5 accent-(--color-email)" />
-              <span><span className="font-semibold">Me prévenir par e-mail quand un paiement est enregistré</span><br /><span className="text-[15px] text-zinc">Un seul message par nuit, avec le locataire, le logement et le montant. Les paiements saisis à la main, rapprochés d'un relevé ou lus à votre banque sont tous annoncés.</span></span>
+              <span><span className="font-semibold">Me prévenir quand un paiement est enregistré</span><br /><span className="text-[15px] text-zinc">Un seul message par nuit : locataire, logement, montant. Saisie à la main, relevé ou banque.</span></span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="retard" defaultChecked={alerteActuelle?.prevenir_retard ?? true} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Me prévenir quand un loyer est en retard</span><br /><span className="text-[15px] text-zinc">Une seule fois par loyer, dès le lendemain de l'échéance, sans attendre que vous ouvriez l'application.</span></span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="rapprochement" defaultChecked={alerteActuelle?.rapprochement_auto ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Enregistrer automatiquement les virements sûrs</span><br /><span className="text-[15px] text-zinc">Seulement quand le nom du locataire figure dans le libellé ET que la somme est exactement son loyer. Au moindre doute (même somme déjà vue, paiement semblable), l'entrée vous attend. Un paiement enregistré ainsi s'annule comme les autres, et n'est jamais refait.</span></span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="revision" defaultChecked={alerteActuelle?.revision_auto ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Réviser automatiquement les loyers et envoyer la lettre</span><br /><span className="text-[15px] text-zinc">Offres Plus et Pro. À la date anniversaire, si l'indice est publié, si le bail prévoit la révision et sans gel du loyer : le loyer est révisé, la lettre part au locataire, et vous en êtes prévenu. Sinon la révision vous attend.</span></span>
             </label>
           </Formulaire>
         ) : <p className="text-zinc">Seule l'équipe de gestion règle les alertes.</p>}

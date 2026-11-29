@@ -651,3 +651,12 @@ les réponses arrivent dans la boîte habituelle. L'envoi réel suppose le SMTP 
 Migration `20261127000041_alerte_paiement.sql`, vérifications `supabase/tests/99_alerte_paiement.sql` (9). Toutes les offres, active par défaut, désactivable dans Paramètres, « Alertes ».
 Le passage de nuit (`/api/cron/quotidien`, étape `paiements`) envoie au titulaire du compte UN message par nuit listant les paiements enregistrés depuis (saisie, rapprochement, banque).
 Un paiement n'est marqué annoncé qu'après l'envoi réussi ; les paiements existants avant la migration sont réputés annoncés (aucun message rétroactif).
+
+## Automatismes de nuit (retard, rapprochement, révision, envois)
+
+Migration `20261127000042_automatisations.sql`, vérifications `supabase/tests/99_automatisations.sql` (25). Réglages : Paramètres, « Alertes et automatismes ».
+- **Alerte de retard** (active par défaut) : un message par nuit, une seule fois par échéance ; les retards existants à la migration ne sont pas annoncés.
+- **Rapprochement automatique** (désactivé par défaut) : seulement nom du locataire dans le libellé ET somme exacte du loyer ou du solde ; la base refuse au doute (paiement semblable, même somme à ±3 jours dans un autre relevé). Annulable ; une entrée libérée n'est jamais reprise.
+- **Révision automatique** (Plus et Pro, désactivée par défaut) : indice publié, clause, pas de gel ; le titulaire est prévenu, la lettre part aux locataires. Sinon la révision reste à la main.
+- **Envoi à la main** de la lettre de révision et du décompte de sortie depuis la fiche de location.
+- Mécanisme : les fonctions de nuit agissent « au nom du titulaire » (`private.agir_comme_proprietaire`, clé de service seulement) pour réutiliser les fonctions métier ; les lignes créées sont marquées `automatique`.
