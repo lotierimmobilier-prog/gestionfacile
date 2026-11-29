@@ -19,7 +19,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
   const mentions = marque ? mentionsLegales(marque) : "";
   const logoAgence = Boolean(marque?.logo_base64);
   return (
-    <div style={styleDeMarque(marque)} className="flex min-h-screen flex-col bg-lavie">
+    <div style={styleDeMarque(marque)} className="flex min-h-screen flex-col bg-lave">
       <header className="bg-page">
         <div className="mx-auto max-w-6xl px-5 md:px-8">
           <div className="flex items-center justify-between gap-6 pb-2 pt-4">
@@ -27,7 +27,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
               {logoAgence ? <LogoAgence marque={marque} nom={organisation.nom} /> : <LogoProduit />}
             </Link>
             <div className="flex items-center gap-4 text-sm text-zinc">
-              <span className="hidden max-w-56 truncate sm:inline">{organisation.nom}</span>
+              <span className="hidden max-w-56 truncate sm:inline">{organisation.nom}, offre {plan.nom}</span>
               {admin && <Link href="/admin" className="font-semibold text-email underline-offset-4 hover:underline">Administration</Link>}
               <form action={deconnecter} className="inline">
                 <button className="font-semibold text-encre underline-offset-4 hover:text-email hover:underline">Se déconnecter</button>
