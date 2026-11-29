@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { LogoProduit } from "@/components/marque";
 import { Carte, Etat } from "@/components/ui";
-import { changerLotsGratuits, changerOffre, changerStockage, enregistrerIndice } from "@/lib/actions-admin";
-import { etatIntegrations } from "@/lib/integrations";
+import { changerLotsGratuits, changerOffre, changerStockage, effacerCle, enregistrerCle, enregistrerIndice } from "@/lib/actions-admin";
+import { etatIntegrations, type Stockee } from "@/lib/integrations";
 import { dateLongue } from "@/lib/dates";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Plan, StatutAbonnement, TypeOrganisation } from "@/lib/types";
@@ -24,6 +24,8 @@ const champ = "min-h-10 rounded-full border border-filet bg-page px-3 text-sm";
 
 export default async function Administration() {
   const supabase = await supabaseServeur();
+  const { data: cles } = await supabase.rpc("admin_secrets_visibles");
+  const stockees = (cles ?? []) as Stockee[];
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/connexion");
   // Page introuvable pour qui n'administre pas : on ne révèle pas son existence.
@@ -76,18 +78,29 @@ export default async function Administration() {
         <span id="services" className="block scroll-mt-24" />
         <Carte>
           <h2 className="text-xl">Services externes (clés API)</h2>
-          <p className="mt-1 text-[15px] text-zinc">Les clés se règlent chez l'hébergeur, en variables d'environnement : elles ne s'écrivent jamais ici ni dans le code. Cette liste montre seulement si chacune est présente.</p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {etatIntegrations().map((i) => (
+          <p className="mt-1 max-w-3xl text-[15px] text-zinc">Collez ici les clés Stripe et DocuSeal. Elles sont chiffrées par le serveur avant d'être gardées et ne s'affichent jamais : on ne voit que les quatre derniers caractères. Pour changer une clé, collez-en une nouvelle.</p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {etatIntegrations(stockees).map((i) => (
               <div key={i.code} className="rounded-2xl border border-filet p-4">
-                <p className="flex flex-wrap items-center gap-2 font-semibold">{i.nom}<Etat ton={i.actif ? "ok" : "neutre"}>{i.actif ? "Prêt" : "À régler"}</Etat></p>
+                <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">{i.nom}<Etat ton={i.actif ? "ok" : "neutre"}>{i.actif ? "Prêt" : "À régler"}</Etat></p>
                 <p className="mt-1 text-sm text-zinc">{i.role}</p>
-                <ul className="mt-3 space-y-2 text-sm">
-                  {i.variables.map((v) => (
-                    <li key={v.cle}>
-                      <code className="font-semibold">{v.cle}</code>{" "}
-                      <span className={v.regle ? "text-acquit" : "text-zinc"}>{v.regle ? "réglée" : v.obligatoire ? "manquante" : "facultative"}</span>
-                      <br /><span className="text-zinc">{v.aide}</span>
+                <ul className="mt-4 space-y-5">
+                  {i.cles.map((c) => (
+                    <li key={c.cle}>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                        <code className="font-semibold">{c.cle}</code>
+                        {c.source === "administration" ? <Etat ton="ok">Enregistrée, …{c.fin}</Etat> : c.source === "serveur" ? <Etat ton="ok">Réglée sur le serveur</Etat> : <Etat ton={c.obligatoire ? "alerte" : "neutre"}>{c.obligatoire ? "Manquante" : "Facultative"}</Etat>}
+                      </p>
+                      <p className="mt-1 text-sm text-zinc">{c.aide}</p>
+                      <Formulaire action={enregistrerCle} envoyer={c.source === "administration" ? "Remplacer" : "Enregistrer"} className="mt-2 flex flex-wrap items-start gap-2 space-y-0!">
+                        <input type="hidden" name="cle" value={c.cle} />
+                        <label className="sr-only" htmlFor={`cle-${c.cle}`}>Valeur de {c.cle}</label>
+                        <input id={`cle-${c.cle}`} name="valeur" type="password" autoComplete="off" spellCheck={false} placeholder="Coller la clé" className={`min-w-0 flex-1 basis-48 ${champ}`} />
+                      </Formulaire>
+                      {c.source === "administration" && (
+                        <form action={effacerCle} className="mt-1"><input type="hidden" name="cle" value={c.cle} />
+                          <button className="rounded-full px-3 py-1.5 text-sm font-semibold text-tampon hover:bg-tampon-pale">Effacer cette clé<span className="sr-only"> {c.cle}</span></button></form>
+                      )}
                     </li>
                   ))}
                 </ul>

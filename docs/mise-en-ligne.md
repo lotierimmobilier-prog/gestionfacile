@@ -52,8 +52,7 @@ Contrôle de santé : `GET /api/sante` répond `{"etat":"ok"}` quand le site et 
 
 ## 3 bis. Clés Stripe et DocuSeal (emplacements prêts, services pas encore branchés)
 
-Les variables ci-dessous se règlent chez l'hébergeur (Hostinger, Node.js, variables d'environnement) ; jamais dans le dépôt, qui est public. La page
-Administration (« Services externes ») montre si chacune est réglée, sans jamais afficher la valeur. Les fonctions qui s'en servent (paiement des
+Les clés se **saisissent dans l'administration de la plateforme** (menu Administration, « Clés API ») : chiffrées par le serveur (AES-256-GCM, `CLE_CHIFFREMENT`, donc à régler d'abord) avant d'aller en base, jamais réaffichées (quatre derniers caractères seulement), journalisées sans leur valeur. À défaut, la variable d'environnement du même nom est lue. Jamais dans le dépôt, qui est public. Les fonctions qui s'en servent (paiement des
 offres, signature des documents) restent à construire : tant que les clés manquent, rien n'est proposé.
 
 | Service | Variables | Où les trouver |

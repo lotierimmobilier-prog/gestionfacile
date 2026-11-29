@@ -1,0 +1,22 @@
+-- Clés des services externes saisies dans l'administration : réservées à l'administrateur, jamais lisibles, journalisées sans leur valeur.
+select t.role('postgres');
+select public.admin_designer('bruno@exemple.test');
+select t.connecter(t.id('alice'));
+select t.refuse('un utilisateur ordinaire n''enregistre pas de clé', $$select public.admin_enregistrer_secret('STRIPE_CLE_SECRETE', repeat('x', 40), 'abcd')$$, '42501');
+select t.refuse('ni ne les liste', $$select * from public.admin_secrets_visibles()$$, '42501');
+select t.refuse('ni ne lit la table', $$select * from public.secrets_plateforme$$, '42501');
+select t.connecter(t.id('bruno'));
+select public.admin_enregistrer_secret('STRIPE_CLE_SECRETE', 'aGVsbG8gd29ybGQgaGVsbG8gd29ybGQ=.c2VhbA==.ZG9ubmVlcw==', 'wxyz');
+select t.vaut('l''administrateur voit la clé par ses quatre derniers caractères', $$select cle || '/' || fin from public.admin_secrets_visibles()$$, 'STRIPE_CLE_SECRETE/wxyz');
+select t.refuse('mais ne lit jamais la valeur dans la table', $$select valeur_chiffree from public.secrets_plateforme$$, '42501');
+select t.refuse('une clé inconnue est refusée', $$select public.admin_enregistrer_secret('AUTRE_CLE', repeat('x', 40), 'abcd')$$, '23514');
+select public.admin_enregistrer_secret('STRIPE_CLE_SECRETE', 'bm91dmVsbGUgdmFsZXVyIG5vdXZlbGxlIHZhbGV1cg==.c2VhbA==.ZG9ubmVlcw==', 'ab12');
+select t.vaut('remplacer une clé garde une seule ligne', $$select count(*) || '/' || max(fin) from public.admin_secrets_visibles()$$, '1/ab12');
+select t.role('service_role');
+select t.vaut('le serveur lit la valeur chiffrée pour s''en servir', $$select count(*) from public.secrets_plateforme where valeur_chiffree like 'bm91dmVs%'$$, '1');
+select t.vaut('deux écritures sont journalisées', $$select count(*) from public.secrets_plateforme_journal where cle = 'STRIPE_CLE_SECRETE' and action = 'enregistree'$$, '2');
+select t.connecter(t.id('bruno'));
+select public.admin_effacer_secret('STRIPE_CLE_SECRETE');
+select t.vaut('effacer retire la clé', $$select count(*) from public.admin_secrets_visibles()$$, '0');
+select t.connecter(t.id('alice'));
+select t.refuse('un utilisateur ordinaire n''efface pas', $$select public.admin_effacer_secret('STRIPE_CLE_SECRETE')$$, '42501');

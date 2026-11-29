@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { supabaseServeur } from "./supabase/serveur";
+import { chiffrer } from "./chiffrement";
+import { definitionCle } from "./integrations";
 import { lireErreur } from "./erreurs";
 import type { Retour } from "./actions-compte";
 
@@ -58,4 +60,28 @@ export async function enregistrerIndice(_: Retour, f: FormData): Promise<Retour>
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/admin");
   return { info: `${code} du ${trimestre === 1 ? "1er" : `${trimestre}e`} trimestre ${annee} enregistré : ${valeur.toFixed(2).replace(".", ",")}.` };
+}
+
+/**
+ * Enregistre la clé d'un service externe. La valeur est chiffrée ICI, par le serveur, avant d'aller en base ; elle n'est jamais renvoyée.
+ * La base vérifie que l'appelant administre la plateforme.
+ */
+export async function enregistrerCle(_: Retour, f: FormData): Promise<Retour> {
+  const cle = String(f.get("cle") ?? ""), valeur = String(f.get("valeur") ?? "").trim();
+  const def = definitionCle(cle);
+  if (!def) return { erreur: "Clé inconnue." };
+  if (valeur.length < 8 || /\s/.test(valeur)) return { erreur: "Collez la clé entière, sans espace." };
+  if (def.debut && !valeur.startsWith(def.debut)) return { erreur: `Cette clé commence par « ${def.debut} ». Vérifiez que vous avez copié la bonne.` };
+  let chiffree: string;
+  try { chiffree = chiffrer(valeur); } catch { return { erreur: "Le chiffrement n'est pas réglé sur le serveur (CLE_CHIFFREMENT). La clé n'a pas été enregistrée." }; }
+  const { error } = await (await supabaseServeur()).rpc("admin_enregistrer_secret", { p_cle: cle, p_valeur_chiffree: chiffree, p_fin: valeur.slice(-4) });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/admin");
+  return { info: `Clé enregistrée (se termine par ${valeur.slice(-4)}).` };
+}
+
+export async function effacerCle(f: FormData) {
+  const { error } = await (await supabaseServeur()).rpc("admin_effacer_secret", { p_cle: String(f.get("cle") ?? "") });
+  if (error) console.error("admin_effacer_secret", error.code);
+  revalidatePath("/admin");
 }
