@@ -28,12 +28,13 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
   const fonctions = (f ?? []).slice().sort((a, b) =>
     plans.filter((pl) => ouvert(pl, b.code)).length - plans.filter((pl) => ouvert(pl, a.code)).length);
   const joursEssai = joursEssaiRestants(c.abonnement, new Date());
+  const lignes = [...SOCLE.map((libelle) => ({ code: libelle, libelle, socle: true })), ...fonctions.map((x) => ({ ...x, socle: false }))];
   const cellule = "border-b border-filet px-3 py-2.5 text-center";
 
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="px-1 text-[44px]">Abonnement</h1>
+        <h1 className="px-1 text-4xl sm:text-[44px]">Abonnement</h1>
         <p className="mt-2 px-1 text-lg text-zinc">
           Vous êtes sur l'offre {c.plan.nom}
           {joursEssai !== null && joursEssai >= 0 && `, à l'essai encore ${joursEssai} jour${joursEssai > 1 ? "s" : ""}`}.
@@ -46,7 +47,39 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
         </Message>
       )}
 
-      <div className="relative overflow-x-auto rounded-(--radius-carte) bg-page p-5 sm:p-7">
+      {/* Téléphone : une carte par offre, lisible sans défiler de côté. */}
+      <div className="space-y-4 md:hidden">
+        {plans.map((pl) => {
+          const votre = pl.code === c.plan.code;
+          return (
+            <section key={pl.code} aria-label={`Offre ${pl.nom}`}
+              className={`rounded-(--radius-carte) bg-page p-5 ${votre ? "ring-2 ring-email" : ""}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl">{pl.nom}</h2>
+                  <p className="text-sm text-zinc">{pl.edition === "pro" ? "Agences" : "Particuliers et SCI"}</p>
+                </div>
+                {votre && <span className="shrink-0 rounded-full bg-email-pale px-3 py-1 text-sm font-semibold text-email">Votre offre</span>}
+              </div>
+              <p className="mt-3 text-lg font-semibold">{prix(pl)}</p>
+              <p className="mt-1 text-[15px]">{pl.lots_max ? `Jusqu'à ${pl.lots_max} logements` : "Logements sans limite"}</p>
+              <ul className="mt-3 divide-y divide-filet text-[15px]">
+                {lignes.map((ligne) => {
+                  const oui = ligne.socle || ouvert(pl, ligne.code);
+                  return (
+                    <li key={ligne.code} className={`flex items-start justify-between gap-3 py-2 ${oui ? "" : "text-zinc"}`}>
+                      <span>{ligne.libelle}</span>
+                      {oui ? <span className="shrink-0 font-semibold text-acquit">Oui</span> : <span className="shrink-0" aria-label="Non compris">—</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+
+      <div className="relative hidden overflow-x-auto rounded-(--radius-carte) bg-page p-5 sm:p-7 md:block">
         <table className="w-full min-w-[40rem] border-collapse text-[15px]">
           <caption className="sr-only">Barème des offres</caption>
           <thead>
@@ -72,7 +105,7 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
                 </td>
               ))}
             </tr>
-            {[...SOCLE.map((libelle) => ({ code: libelle, libelle, socle: true })), ...fonctions.map((x) => ({ ...x, socle: false }))].map((ligne) => (
+            {lignes.map((ligne) => (
               <tr key={ligne.code}>
                 <th scope="row" className="border-b border-filet py-2.5 pr-3 text-left font-normal">{ligne.libelle}</th>
                 {plans.map((pl) => {
