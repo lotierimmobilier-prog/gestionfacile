@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { blocAdresse } from "./adresse-postale";
-import { couleurDe, logoDe, tailleLogo, type Habillage } from "./logo-pdf";
+import { couleurDe, logoDe, mentionsDe, tailleLogo, type Habillage } from "./logo-pdf";
+import { mentionsLegales, type Marque } from "./marque";
 import { NOM_PRODUIT } from "./produit";
 import type { Quittance } from "./quittance";
 
@@ -30,7 +31,8 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
   const couleur = couleurDe(habillage);
   const pdf = await PDFDocument.create();
   pdf.setTitle(q.titre); pdf.setLanguage("fr-FR");
-  const page = pdf.addPage([595.28, 841.89]);
+  let page = pdf.addPage([595.28, 841.89]);
+  const bandeau = () => page.drawRectangle({ x: 0, y: 841.89 - 7, width: 595.28, height: 7, color: accent });
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const gras = await pdf.embedFont(StandardFonts.HelveticaBold);
   const accent = couleur && /^#[0-9a-f]{6}$/i.test(couleur)
@@ -59,12 +61,16 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
   }
 
   // Bandeau de couleur en tête de page : discret, il ne touche ni l'adresse de l'expéditeur ni la fenêtre du destinataire.
-  page.drawRectangle({ x: 0, y: 841.89 - 7, width: 595.28, height: 7, color: accent });
+  bandeau();
   // Le logo du compte, au-dessus du nom de l'expéditeur, sans toucher à la fenêtre du destinataire.
   const logo = await logoDe(pdf, habillage);
   if (logo) { const t = tailleLogo(logo, 140, 26); page.drawImage(logo, { x: marge, y: 802, width: t.largeur, height: t.hauteur }); }
 
-  // Montants : un encadré clair, le total en valeur.
+  // Montants : un encadré clair, le total en valeur. Un tableau de lignes longues (planning, détail) se présente autrement : date ou libellé à gauche,
+  // texte à droite sur plusieurs lignes, et le document passe à la page suivante au besoin.
+  const brefs = q.lignes.every(([l, v]) => l.length <= 38 && v.length <= 24);
+  const nouvellePage = () => { page = pdf.addPage([595.28, 841.89]); bandeau(); y = 790; };
+  if (brefs) {
   y -= 10;
   const hauteurLignes = q.lignes.reduce((h, [libelle]) => h + (libelle.startsWith("Total") ? 39 : 26), 0) + 14;
   page.drawSvgPath(`M 8 0 H ${largeur - 8} Q ${largeur} 0 ${largeur} 8 V ${hauteurLignes - 8} Q ${largeur} ${hauteurLignes} ${largeur - 8} ${hauteurLignes} H 8 Q 0 ${hauteurLignes} 0 ${hauteurLignes - 8} V 8 Q 0 0 8 0 Z`,
@@ -79,7 +85,20 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
     ecrire(m, marge + largeur - 16 - police.widthOfTextAtSize(m, taille), y, { police, taille, couleur: total ? accent : MARINE });
     y -= total ? 30 : 26;
   }
+  } else {
+    const colG = 118, xV = marge + 16 + colG + 14, largV = largeur - 32 - colG - 14;
+    for (const [libelle, valeur] of q.lignes) {
+      const lg = couper(net(libelle), gras, 11, colG), lv = couper(net(valeur), normal, 11, largV);
+      const h = Math.max(lg.length, lv.length) * 14 + 16;
+      if (y - h < 150) nouvellePage();
+      page.drawLine({ start: { x: marge, y: y + 12 }, end: { x: marge + largeur, y: y + 12 }, thickness: 0.5, color: rgb(0.88, 0.9, 0.93) });
+      lg.forEach((t, i) => ecrire(t, marge + 16, y - i * 14, { police: gras, taille: 11 }));
+      lv.forEach((t, i) => ecrire(t, xV, y - i * 14, { taille: 11 }));
+      y -= h;
+    }
+  }
   y -= 22;
+  if (y < 190) nouvellePage();
   ecrire(q.mention, marge, y, { taille: 11 });
   // Signature : la place de signer, puis le nom du bailleur.
   const nomBailleur = net(bailleur.nom);
@@ -88,9 +107,18 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
   page.drawLine({ start: { x: xSignature, y: y - 76 }, end: { x: marge + largeur, y: y - 76 }, thickness: 0.6, color: GRIS });
   ecrire(nomBailleur, marge + largeur - gras.widthOfTextAtSize(nomBailleur, 11), y - 90, { police: gras, taille: 11 });
 
-  // Pied de page.
-  page.drawLine({ start: { x: marge, y: 44 }, end: { x: marge + largeur, y: 44 }, thickness: 0.5, color: rgb(0.88, 0.9, 0.93) });
-  ecrire(`Document établi avec ${NOM_PRODUIT}`, marge, 30, { taille: 8, couleur: GRIS });
+  // Pied de page de chaque page : les mentions légales de l'agence (société, SIRET, carte professionnelle, garantie financière, assurance, médiateur),
+  // puis la mention du logiciel et le numéro de page.
+  const mentions = net(mentionsDe(habillage, (m) => mentionsLegales(m as Partial<Marque>)));
+  const lignesMentions = mentions ? couper(mentions, normal, 7.5, largeur) : [];
+  const pages = pdf.getPages();
+  pages.forEach((pg, i) => {
+    const hautPied = 44 + lignesMentions.length * 9.5;
+    pg.drawLine({ start: { x: marge, y: hautPied }, end: { x: marge + largeur, y: hautPied }, thickness: 0.5, color: rgb(0.88, 0.9, 0.93) });
+    lignesMentions.forEach((t, k) => pg.drawText(t, { x: marge, y: hautPied - 11 - k * 9.5, size: 7.5, font: normal, color: GRIS }));
+    pg.drawText(net(`Document établi avec ${NOM_PRODUIT}`), { x: marge, y: 24, size: 8, font: normal, color: GRIS });
+    if (pages.length > 1) { const t = `Page ${i + 1} sur ${pages.length}`; pg.drawText(t, { x: marge + largeur - normal.widthOfTextAtSize(t, 8), y: 24, size: 8, font: normal, color: GRIS }); }
+  });
   return pdf.save();
 }
 

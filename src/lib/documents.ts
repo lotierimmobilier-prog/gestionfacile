@@ -8,7 +8,7 @@ import { composerQuittance } from "./quittance";
 import type { Habillage } from "./logo-pdf";
 import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
 import { composerLettreRevision, type Revision } from "./revision";
-import { composerLettreReprise, composerPlanningReprise, erreurReprise, planningReprise, type ParametresReprise } from "./reprise";
+import { composerLettreReprise, composerLettreVente, composerPlanningReprise, erreurReprise, planningReprise, type ParametresReprise } from "./reprise";
 import { composerDecompte, type Decompte } from "./depart";
 import { composerRelance, type Relance } from "./relances";
 import { contexte } from "./session";
@@ -112,9 +112,11 @@ export async function pdfDecompte(bailId: string, departId: string) {
 /** Congé pour reprise : la lettre au locataire ou le planning pour le bailleur. Seulement pour une location vide ou meublée en cours. */
 export async function pdfReprise(bailId: string, p: ParametresReprise, quoi: "lettre" | "planning") {
   const k = await cadre(bailId);
-  if (!k || k.location.statut !== "actif" || (k.location.type !== "vide" && k.location.type !== "meuble") || erreurReprise(p)) return null;
-  const planning = planningReprise({ type: k.location.type, dateDebut: k.location.date_debut, dateFin: k.location.date_fin, societe: k.c.organisation.type === "sci", aujourdhui: aujourdhuiParis(), remise: p.remise });
-  const courrier = quoi === "lettre"
+  if (!k || k.location.statut !== "actif" || (k.location.type !== "vide" && k.location.type !== "meuble") || erreurReprise(p, k.location.type)) return null;
+  const planning = planningReprise({ motif: p.motif, type: k.location.type, dateDebut: k.location.date_debut, dateFin: k.location.date_fin, societe: k.c.organisation.type === "sci", aujourdhui: aujourdhuiParis(), remise: p.remise });
+  const courrier = quoi === "lettre" && p.motif === "vente"
+    ? composerLettreVente({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, type: k.location.type, dateBail: k.location.date_debut, planning, mode: p.mode, prixCents: p.prixCents, conditions: p.conditions })
+    : quoi === "lettre"
     ? composerLettreReprise({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, type: k.location.type, dateBail: k.location.date_debut, planning, beneficiaire: p.beneficiaire, nomBeneficiaire: p.nom, adresseBeneficiaire: p.adresse, mode: p.mode })
     : composerPlanningReprise({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, planning, faitLe: aujourdhuiParis() });
   return { nomFichier: courrier.nomFichier, pdf: await documentEnPdf(courrier, k.bailleur, k.locataire, k.logement, k.c.marque) };

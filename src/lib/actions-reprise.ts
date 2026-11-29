@@ -15,12 +15,12 @@ export async function ajouterRappelsReprise(_: Retour, f: FormData): Promise<Ret
   const location = await lireLocation(String(f.get("bail") ?? ""));
   if (!location || location.statut !== "actif" || (location.type !== "vide" && location.type !== "meuble")) return { erreur: "Cette location ne peut pas faire l'objet d'un congé pour reprise." };
   const p = lireParametresReprise(Object.fromEntries([...f.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>);
-  const e = erreurReprise(p);
+  const e = erreurReprise(p, location.type);
   if (e) return { erreur: e };
-  const planning = planningReprise({ type: location.type, dateDebut: location.date_debut, dateFin: location.date_fin, societe: c.organisation.type === "sci", aujourdhui: aujourdhuiParis(), remise: p.remise });
+  const planning = planningReprise({ motif: p.motif, type: location.type, dateDebut: location.date_debut, dateFin: location.date_fin, societe: c.organisation.type === "sci", aujourdhui: aujourdhuiParis(), remise: p.remise });
   const nom = nomLocataires(location);
   const lignes = planning.jalons.map((j) => ({
-    organisation_id: c.organisation.id, lot_id: location.lot_id, titre: `Reprise, ${nom} : ${j.titre}`.slice(0, 200), echeance: j.date, repetition: "aucune", notes: j.detail.slice(0, 500),
+    organisation_id: c.organisation.id, lot_id: location.lot_id, titre: `${p.motif === "vente" ? "Vente" : "Reprise"}, ${nom} : ${j.titre}`.slice(0, 200), echeance: j.date, repetition: "aucune", notes: j.detail.slice(0, 500),
   }));
   const { error } = await (await supabaseServeur()).from("rappels").insert(lignes);
   if (error) return { erreur: lireErreur(error).message };

@@ -503,9 +503,9 @@ export default async function FicheLocation({ params, searchParams }: {
           {gerer && <LienBouton href={`/documents?bail=${id}#ajouter`} ton="contour" className="mt-4">Ajouter un document</LienBouton>}
           {gerer && location.statut === "actif" && (location.type === "vide" || location.type === "meuble") && (
             <div className="mt-6 border-t border-filet pt-5">
-              <h3 className="font-semibold">Reprise du logement</h3>
-              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Vous voulez reprendre le logement pour l'habiter ou y loger un proche : la lettre de congé et le planning à respecter, date par date.</p>
-              <LienBouton href={`/locations/${id}/reprise`} ton="contour" className="mt-3">Préparer un congé pour reprise</LienBouton>
+              <h3 className="font-semibold">Reprise ou vente du logement</h3>
+              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Vous voulez reprendre le logement pour l'habiter ou y loger un proche, ou le vendre : la lettre de congé, le planning à respecter date par date et, pour une vente, l'offre au locataire avec le prix.</p>
+              <LienBouton href={`/locations/${id}/reprise`} ton="contour" className="mt-3">Préparer un congé : reprise ou vente</LienBouton>
             </div>
           )}
           {estProprietaire(c.role) && location.statut === "actif" && (

@@ -1,7 +1,10 @@
 import type { PDFDocument, PDFImage } from "pdf-lib";
 
 /** Ce qui habille un document : la couleur seule (ancienne forme), ou la marque du compte (couleur et logo). */
-export type Habillage = string | null | undefined | { couleur?: string | null; logo_type?: string | null; logo_base64?: string | null };
+export type Habillage = string | null | undefined | ({ couleur?: string | null; logo_type?: string | null; logo_base64?: string | null } & Record<string, unknown>);
+
+/** Les mentions légales de l'agence (société, SIRET, carte professionnelle, garant, assureur, médiateur) à imprimer en pied de page, ou « » sans marque. */
+export const mentionsDe = (h: Habillage, calcul: (m: Record<string, unknown>) => string): string => (h && typeof h !== "string" ? calcul(h) : "");
 
 export const couleurDe = (h: Habillage): string | null => (typeof h === "string" ? h : h?.couleur ?? null);
 

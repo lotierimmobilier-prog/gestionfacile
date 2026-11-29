@@ -4,8 +4,10 @@
 // notice d'information jointe au congé. Une règle de droit qui change se change ICI, à un seul endroit.
 import { dateLongue } from "./dates";
 import type { Courrier } from "./revision";
+import { versCentimes } from "./saisie";
 
 export type TypeReprise = "vide" | "meuble";
+export type MotifConge = "reprise" | "vente";
 export type ModeRemise = "lrar" | "commissaire" | "main_propre";
 export type Beneficiaire = "bailleur" | "conjoint" | "pacs" | "concubin" | "ascendant" | "descendant";
 
@@ -43,7 +45,9 @@ export const ajouterJours = (date: string, jours: number) => iso(jourTs(date) + 
 
 export type Jalon = { date: string; titre: string; detail: string; limite?: boolean };
 export type Planning = {
-  type: TypeReprise; preavisMois: number; echeance: string; limiteReception: string; envoiConseille: string;
+  type: TypeReprise; motif: MotifConge; preavisMois: number;
+  /** Congé pour vendre un logement loué vide : le congé vaut offre de vente au locataire, valable les deux premiers mois du préavis (loi du 6 juillet 1989, art. 15, II). */
+  finOffre: string | null; echeance: string; limiteReception: string; envoiConseille: string;
   /** Date retenue pour la remise du congé (celle saisie, sinon la date conseillée). */
   remise: string; dansLesDelais: boolean; jalons: Jalon[];
   /** Vrai quand la date d'échéance a dû être reportée à la reconduction suivante. */
@@ -54,7 +58,7 @@ export type Planning = {
  * Le planning d'un congé pour reprise. L'échéance retenue est la PREMIÈRE dont la date limite de réception (échéance moins préavis)
  * n'est pas dépassée à la date de remise prévue : sinon le congé serait sans effet à cette échéance et le bail se reconduirait.
  */
-export function planningReprise(d: { type: TypeReprise; dateDebut: string; dateFin: string | null; societe: boolean; aujourdhui: string; remise?: string | null }): Planning {
+export function planningReprise(d: { motif?: MotifConge; type: TypeReprise; dateDebut: string; dateFin: string | null; societe: boolean; aujourdhui: string; remise?: string | null }): Planning {
   const preavis = PREAVIS_MOIS[d.type], duree = dureeBailMois(d.type, d.societe);
   const reference = d.remise && d.remise >= d.aujourdhui ? d.remise : d.aujourdhui;
   const premiere = d.dateFin ?? ajouterMois(d.dateDebut, duree);
@@ -64,14 +68,20 @@ export function planningReprise(d: { type: TypeReprise; dateDebut: string; dateF
   const conseille = ajouterJours(limite, -MARGE_ENVOI_JOURS);
   const envoiConseille = conseille < d.aujourdhui ? d.aujourdhui : conseille;
   const remise = d.remise && d.remise >= d.aujourdhui ? d.remise : envoiConseille;
+  const motif = d.motif ?? "reprise";
+  // Offre de vente au locataire : seulement pour un congé pour vendre d'un logement loué vide.
+  const finOffre = motif === "vente" && d.type === "vide" ? ajouterMois(remise, 2) : null;
   const jalons: Jalon[] = [
-    { date: d.aujourdhui, titre: "Préparer le congé", detail: "Vérifier le bénéficiaire et le motif, signer la lettre, joindre la notice d'information officielle (arrêté du 13 décembre 2017, à valider)." },
+    { date: d.aujourdhui, titre: "Préparer le congé", detail: motif === "vente"
+      ? `${d.type === "vide" ? "Fixer le prix et les conditions de la vente, joindre le texte du II de l'article 15 de la loi du 6 juillet 1989 (à valider), " : ""}signer la lettre, joindre la notice d'information officielle (arrêté du 13 décembre 2017, à valider).`
+      : "Vérifier le bénéficiaire et le motif, signer la lettre, joindre la notice d'information officielle (arrêté du 13 décembre 2017, à valider)." },
     { date: envoiConseille, titre: "Envoi conseillé", detail: `Quinze jours avant la date limite, pour laisser le temps à une recommandée d'être présentée.` },
     { date: limite, titre: "Date limite : le locataire doit avoir reçu le congé", detail: "Pour une recommandée, la date de première présentation compte. Passé ce jour, le congé ne vaut que pour l'échéance suivante.", limite: true },
+    ...(finOffre ? [{ date: finOffre, titre: "Fin de l'offre de vente au locataire", detail: "L'offre vaut pendant les deux premiers mois du préavis. Sans acceptation à cette date, le locataire n'a plus de titre d'occupation et la vente à un tiers redevient possible. S'il accepte, il dispose de deux mois à compter de l'envoi de sa réponse pour signer l'acte (quatre mois s'il recourt à un prêt)." }] : []),
     { date: echeance, titre: "Fin du bail : le locataire quitte le logement", detail: "Clés remises, état des lieux de sortie contradictoire le jour du départ. Le locataire peut partir plus tôt." },
     { date: ajouterMois(echeance, 1), titre: "Dépôt de garantie, si le logement est conforme", detail: "Un mois après la remise des clés (deux mois si l'état des lieux de sortie diffère de celui d'entrée)." },
-  ];
-  return { type: d.type, preavisMois: preavis, echeance, limiteReception: limite, envoiConseille, remise, dansLesDelais: remise <= limite, jalons, reporte: echeance !== premiere };
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  return { type: d.type, motif, finOffre, preavisMois: preavis, echeance, limiteReception: limite, envoiConseille, remise, dansLesDelais: remise <= limite, jalons, reporte: echeance !== premiere };
 }
 
 const beneficiaire = (code: Beneficiaire) => BENEFICIAIRES.find((b) => b.code === code) ?? BENEFICIAIRES[0];
@@ -106,11 +116,44 @@ export function composerLettreReprise(d: {
   };
 }
 
+const eurosEntiers = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d),)/g, " ")} €`;
+
+/**
+ * Congé pour vendre. Location vide : le congé vaut offre de vente au locataire, au prix indiqué, valable les deux premiers mois du préavis (art. 15, II, loi du
+ * 6 juillet 1989). Location meublée : pas d'offre au locataire. À valider par un juriste : le congé pour vendre doit reproduire le texte du II de l'article 15.
+ */
+export function composerLettreVente(d: {
+  bailleur: string; locataire: string; logement: string; type: TypeReprise; dateBail: string; planning: Planning; mode: ModeRemise; prixCents: number | null; conditions: string;
+}): Courrier {
+  const p = d.planning, vide = d.type === "vide";
+  const article = vide ? "15" : "25-8";
+  const paragraphes = [
+    `${d.locataire},`,
+    `Conformément à l'article ${article} de la loi n° 89-462 du 6 juillet 1989, je vous donne congé du logement situé ${d.logement}, que vous occupez en vertu du bail conclu le ${dateLongue(d.dateBail)}, pour le motif suivant : vente du logement.`,
+  ];
+  if (vide && d.prixCents && p.finOffre) {
+    paragraphes.push(
+      `Prix et conditions de la vente projetée : le logement est proposé à la vente au prix de ${eurosEntiers(d.prixCents)}${d.conditions ? `. ${d.conditions.replace(/[.\s]+$/, "")}` : ""}.`,
+      `Ce congé vaut offre de vente à votre profit. Cette offre est valable pendant les deux premiers mois du préavis, soit jusqu'au ${dateLongue(p.finOffre)}. À l'expiration de ce délai, si vous n'avez pas accepté l'offre, vous serez déchu de plein droit de tout titre d'occupation sur le logement.`,
+      `Si vous acceptez, vous disposez d'un délai de deux mois à compter de la date d'envoi de votre réponse pour réaliser l'acte de vente. Si vous indiquez dans votre réponse que vous recourez à un prêt, l'acceptation est subordonnée à son obtention et ce délai est porté à quatre mois.`,
+    );
+  }
+  paragraphes.push(
+    `Ce congé met fin au bail le ${dateLongue(p.echeance)}, date d'échéance du bail. Il vous est notifié ${MODES_REMISE.find((m) => m.code === d.mode)?.phrase ?? "par lettre recommandée avec avis de réception"}, au moins ${p.preavisMois} mois avant cette date. Vous devrez avoir libéré le logement et remis les clés au plus tard ce jour-là ; un état des lieux de sortie sera établi avec vous.`,
+    `Vous pouvez quitter le logement avant cette date, en m'en informant : vous ne devrez alors le loyer et les charges que pour le temps où vous l'aurez réellement occupé.`,
+    `Vous pouvez contester ce congé devant le juge. Une notice d'information sur vos droits est jointe à cette lettre.`,
+  );
+  const lignes: [string, string][] = [["Logement", d.logement], ["Bail conclu le", dateLongue(d.dateBail)], ["Motif", "Vente du logement"]];
+  if (vide && d.prixCents && p.finOffre) lignes.push(["Prix proposé", eurosEntiers(d.prixCents)], ["Offre valable jusqu'au", dateLongue(p.finOffre)]);
+  lignes.push(["Préavis", `${p.preavisMois} mois`], ["Fin du bail", dateLongue(p.echeance)]);
+  return { titre: "Congé pour vendre le logement", paragraphes, lignes, mention: `Fait le ${dateLongue(p.remise)}.`, nomFichier: `conge-vente-${p.echeance}.pdf` };
+}
+
 /** Le planning, mis en forme comme document pour le bailleur (une ligne par date). */
 export function composerPlanningReprise(d: { bailleur: string; locataire: string; logement: string; planning: Planning; faitLe: string }): Courrier {
   const p = d.planning;
   return {
-    titre: "Planning du congé pour reprise",
+    titre: d.planning.motif === "vente" ? "Planning du congé pour vendre" : "Planning du congé pour reprise",
     paragraphes: [
       `Logement : ${d.logement}. Locataire : ${d.locataire}.`,
       `Le préavis est de ${p.preavisMois} mois. Pour prendre fin le ${dateLongue(p.echeance)}, le congé doit avoir été reçu par le locataire au plus tard le ${dateLongue(p.limiteReception)}.`,
@@ -119,17 +162,19 @@ export function composerPlanningReprise(d: { bailleur: string; locataire: string
     ],
     lignes: p.jalons.map((j) => [dateLongue(j.date), `${j.titre}. ${j.detail}`] as [string, string]),
     mention: `Établi le ${dateLongue(d.faitLe)}.`,
-    nomFichier: `planning-reprise-${p.echeance}.pdf`,
+    nomFichier: `planning-${p.motif === "vente" ? "vente" : "reprise"}-${p.echeance}.pdf`,
   };
 }
 
-export type ParametresReprise = { beneficiaire: Beneficiaire; nom: string; adresse: string; mode: ModeRemise; remise: string | null; age65: boolean };
+export type ParametresReprise = { motif: MotifConge; prixCents: number | null; conditions: string; beneficiaire: Beneficiaire; nom: string; adresse: string; mode: ModeRemise; remise: string | null; age65: boolean };
 
 /** Lit et nettoie les réponses du formulaire (adresse de la page). Une valeur inconnue retombe sur le choix par défaut. */
 export function lireParametresReprise(q: Record<string, string | string[] | undefined>): ParametresReprise {
   const un = (c: string) => { const v = q[c]; return (Array.isArray(v) ? v[0] : v)?.trim() ?? ""; };
   const propre = (t: string, max: number) => t.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").slice(0, max);
+  const prix = un("prix") ? versCentimes(un("prix")) : null;
   return {
+    motif: un("motif") === "vente" ? "vente" : "reprise", prixCents: prix && prix > 0 ? prix : null, conditions: propre(un("conditions"), 600),
     beneficiaire: BENEFICIAIRES.some((b) => b.code === un("beneficiaire")) ? (un("beneficiaire") as Beneficiaire) : "bailleur",
     nom: propre(un("nom"), 120), adresse: propre(un("adresse"), 200),
     mode: MODES_REMISE.some((m) => m.code === un("mode")) ? (un("mode") as ModeRemise) : "lrar",
@@ -138,7 +183,10 @@ export function lireParametresReprise(q: Record<string, string | string[] | unde
 }
 
 /** Ce qui manque pour délivrer la lettre : le bénéficiaire autre que le bailleur doit être nommé et localisé. */
-export const erreurReprise = (p: ParametresReprise) => p.beneficiaire !== "bailleur" && (!p.nom || !p.adresse) ? "Indiquez le nom et l'adresse de la personne qui occupera le logement." : null;
+export const erreurReprise = (p: ParametresReprise, type?: TypeReprise) => {
+  if (p.motif === "vente") return (type ?? "vide") === "vide" && !p.prixCents ? "Indiquez le prix de vente : le congé vaut offre de vente au locataire, qui doit en connaître le prix." : null;
+  return p.beneficiaire !== "bailleur" && (!p.nom || !p.adresse) ? "Indiquez le nom et l'adresse de la personne qui occupera le logement." : null;
+};
 
 // --- Préavis reçu du locataire --------------------------------------------------------------------------------------------
 export const MODES_RECEPTION_PREAVIS: { code: ModeRemise; libelle: string }[] = [
