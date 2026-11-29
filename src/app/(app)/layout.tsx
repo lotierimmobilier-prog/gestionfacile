@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MenuAdmin } from "@/components/menu-admin";
 import { LogoAgence, LogoProduit, styleDeMarque } from "@/components/marque";
 import { Navigation } from "@/components/navigation";
 import { SelecteurCompte } from "@/components/selecteur-compte";
@@ -30,7 +31,7 @@ export default async function Espace({ children }: { children: React.ReactNode }
             <div className="flex items-center gap-4 text-sm text-zinc">
               {comptes.length > 1 && <SelecteurCompte comptes={comptes} actif={organisation.id} />}
               <span className="hidden max-w-56 truncate sm:inline">{organisation.nom}, offre {plan.nom}</span>
-              {admin && <Link href="/admin" className="font-semibold text-email underline-offset-4 hover:underline">Administration</Link>}
+              {admin && <MenuAdmin />}
               <form action={deconnecter} className="inline">
                 <button className="font-semibold text-encre underline-offset-4 hover:text-email hover:underline">Se déconnecter</button>
               </form>

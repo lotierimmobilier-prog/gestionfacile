@@ -20,7 +20,7 @@ import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
-import { peutGerer } from "@/lib/droits";
+import { estProprietaire, peutGerer } from "@/lib/droits";
 import { LIBELLE_BAIL, lireLocation, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -437,6 +437,23 @@ export default async function FicheLocation({ params, searchParams }: {
             </ul>
           )}
           {gerer && <LienBouton href={`/documents?bail=${id}#ajouter`} ton="contour" className="mt-4">Ajouter un document</LienBouton>}
+          {gerer && location.statut === "actif" && (location.type === "vide" || location.type === "meuble") && (
+            <div className="mt-6 border-t border-filet pt-5">
+              <h3 className="font-semibold">Reprise du logement</h3>
+              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Vous voulez reprendre le logement pour l'habiter ou y loger un proche : la lettre de congé et le planning à respecter, date par date.</p>
+              <LienBouton href={`/locations/${id}/reprise`} ton="contour" className="mt-3">Préparer un congé pour reprise</LienBouton>
+            </div>
+          )}
+          {estProprietaire(c.role) && location.statut === "actif" && (
+            <div className="mt-6 border-t border-filet pt-5">
+              <h3 className="font-semibold">Attestation de loyer pour la CAF</h3>
+              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Sur demande du locataire : le formulaire officiel de la CAF ou de la MSA (Cerfa 10842), prérempli avec ce bail. Relisez-le, signez-le, puis envoyez-le vous-même. Elle n'est jamais envoyée automatiquement et seul le propriétaire du compte peut la délivrer.</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <LienBouton href={`/locations/${id}/attestation-caf`} target="_blank" ton="contour">Attestation, versement au locataire</LienBouton>
+                <LienBouton href={`/locations/${id}/attestation-caf?direct=1`} target="_blank" ton="contour">Attestation, aide versée au bailleur</LienBouton>
+              </div>
+            </div>
+          )}
         </Partie>
       )}
 

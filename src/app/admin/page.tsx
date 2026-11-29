@@ -58,6 +58,7 @@ export default async function Administration() {
           </p>
         </div>
 
+        <span id="offre-gratuite" className="block scroll-mt-24" />
         <Carte>
           <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl">Offre gratuite<Etat ton="neutre">{lotsGratuits} logement{lotsGratuits > 1 ? "s" : ""} aujourd'hui</Etat></h2>
           <p className="mt-1 max-w-2xl text-[15px] text-zinc">
@@ -72,6 +73,7 @@ export default async function Administration() {
           </Formulaire>
         </Carte>
 
+        <span id="services" className="block scroll-mt-24" />
         <Carte>
           <h2 className="text-xl">Services externes (clés API)</h2>
           <p className="mt-1 text-[15px] text-zinc">Les clés se règlent chez l'hébergeur, en variables d'environnement : elles ne s'écrivent jamais ici ni dans le code. Cette liste montre seulement si chacune est présente.</p>
@@ -94,6 +96,7 @@ export default async function Administration() {
           </div>
         </Carte>
 
+        <span id="indices" className="block scroll-mt-24" />
         <Carte>
           <h2 className="text-xl">Indices de révision des loyers</h2>
           <p className="mt-1 max-w-2xl text-[15px] text-zinc">
@@ -120,6 +123,7 @@ export default async function Administration() {
           </p>
         </Carte>
 
+        <span id="stockage" className="block scroll-mt-24" />
         <Carte>
           <h2 className="text-xl">Espace de documents par offre</h2>
           <p className="mt-1 max-w-2xl text-[15px] text-zinc">Place accordée à chaque compte pour ses PDF (2 Mo au plus par fichier). Les documents sont gardés dans la base : cette limite en maîtrise la taille et donc le coût. Baisser une limite ne supprime rien : les comptes qui la dépassent ne peuvent plus déposer.</p>
@@ -137,6 +141,7 @@ export default async function Administration() {
           </ul>
         </Carte>
 
+        <span id="comptes" className="block scroll-mt-24" />
         {liste.length === 0 ? <Carte><p className="text-zinc">Aucun compte pour l'instant.</p></Carte> : (
           <ul className="space-y-4">
             {liste.map((c) => (

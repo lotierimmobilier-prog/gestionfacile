@@ -660,3 +660,10 @@ Migration `20261127000042_automatisations.sql`, vérifications `supabase/tests/9
 - **Révision automatique** (Plus et Pro, désactivée par défaut) : indice publié, clause, pas de gel ; le titulaire est prévenu, la lettre part aux locataires. Sinon la révision reste à la main.
 - **Envoi à la main** de la lettre de révision et du décompte de sortie depuis la fiche de location.
 - Mécanisme : les fonctions de nuit agissent « au nom du titulaire » (`private.agir_comme_proprietaire`, clé de service seulement) pour réutiliser les fonctions métier ; les lignes créées sont marquées `automatique`.
+
+## Courriers, CAF, réglages et administration
+
+- **Attestation de loyer CAF/MSA** : `/locations/<id>/attestation-caf` remplit le formulaire officiel Cerfa 10842*07 (`public/caf/`), cases et textes posés aux coordonnées du formulaire. À la demande, **réservée au propriétaire du compte**, jamais envoyée automatiquement. Une copie de test : `CAF_SORTIE=/tmp/x.pdf npx vitest run src/lib/__tests__/attestation-caf.test.ts`. Si la CAF publie une nouvelle version du formulaire, les coordonnées sont à revoir.
+- **Congé pour reprise** : `/locations/<id>/reprise` (location vide : préavis 6 mois, art. 15 ; meublée : 3 mois, art. 25-8). Planning date par date, lettre de congé et planning en PDF, ajout des dates aux tâches. Règles et textes dans `src/lib/reprise.ts` (à faire valider par un juriste).
+- **Enregistrement automatique** des réglages (Paramètres) : chaque modification s'enregistre en quittant le champ (`Formulaire auto`). Non appliqué aux formulaires qui envoient ou créent quelque chose (invitation, IBAN).
+- **Menu à gauche** rangé par rubriques ; **menu Administration** à raccourcis dans l'en-tête pour l'administrateur de la plateforme.

@@ -6,12 +6,23 @@ import { Bouton, Message } from "./ui";
 
 /** Formulaire relié à une action serveur : affiche le message de retour et bloque le double envoi.
     En cas d'erreur, la saisie est conservée ; elle n'est remise à zéro qu'après un succès. */
-export function Formulaire({ action, envoyer, children, className = "" }: {
+export function Formulaire({ action, envoyer, children, className = "", auto = false }: {
   action: (etat: Retour, f: FormData) => Promise<Retour>; envoyer: string; children: ReactNode; className?: string;
+  /** Réglages : chaque modification est enregistrée toute seule dès qu'on quitte le champ (case, liste, texte). Le bouton reste pour qui n'a pas JavaScript. */
+  auto?: boolean;
 }) {
   const [etat, lancer, enCours] = useActionState(action, undefined);
   const formulaire = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (etat?.info) formulaire.current?.reset(); }, [etat]);
+  // Un formulaire à enregistrement automatique garde ce qui est affiché : on ne le vide jamais.
+  useEffect(() => { if (etat?.info && !auto) formulaire.current?.reset(); }, [etat, auto]);
+  const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (minuterie.current) clearTimeout(minuterie.current); }, []);
+  // « change » part à la sortie d'un champ texte, tout de suite pour une case ou une liste ; le délai regroupe deux changements rapprochés.
+  function modifie() {
+    if (!auto) return;
+    if (minuterie.current) clearTimeout(minuterie.current);
+    minuterie.current = setTimeout(() => { if (formulaire.current) startTransition(() => lancer(new FormData(formulaire.current!))); }, 400);
+  }
 
   // Envoi piloté à la main : React vide sinon le formulaire après chaque action, erreur comprise.
   // L'attribut action reste en place pour un navigateur sans JavaScript.
@@ -22,11 +33,15 @@ export function Formulaire({ action, envoyer, children, className = "" }: {
   }
 
   return (
-    <form ref={formulaire} action={lancer} onSubmit={envoi} className={`space-y-4 ${className}`} noValidate>
+    <form ref={formulaire} action={lancer} onSubmit={envoi} onChange={modifie} className={`space-y-4 ${className}`} noValidate>
       {children}
       {etat?.erreur && <Message ton="bloquant">{etat.erreur}</Message>}
-      {etat?.info && <Message ton="ok">{etat.info}</Message>}
-      <Bouton type="submit" disabled={enCours} className="w-full sm:w-auto">{enCours ? "Un instant…" : envoyer}</Bouton>
+      {auto ? (
+        <p role="status" aria-live="polite" className="min-h-6 text-[15px] text-zinc">
+          {enCours ? "Enregistrement…" : etat?.info ? <span className="text-acquit">✓ Enregistré. <span className="text-zinc">{etat.info}</span></span> : "Vos modifications s'enregistrent toutes seules."}
+        </p>
+      ) : etat?.info && <Message ton="ok">{etat.info}</Message>}
+      <Bouton type="submit" disabled={enCours} className={auto ? "sr-only" : "w-full sm:w-auto"}>{enCours ? "Un instant…" : envoyer}</Bouton>
     </form>
   );
 }

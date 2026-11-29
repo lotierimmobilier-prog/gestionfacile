@@ -80,7 +80,7 @@ export default async function Parametres() {
           {identiteOuverte ? (
             <>
               <p className="max-w-2xl pb-5 text-[15px] text-zinc">Votre couleur et votre logo habillent votre espace et vos documents PDF.</p>
-              <Formulaire action={enregistrerIdentite} envoyer="Enregistrer" className="max-w-2xl space-y-8">
+              <Formulaire auto action={enregistrerIdentite} envoyer="Enregistrer" className="max-w-2xl space-y-8">
                 <ChampsIdentite marque={m} />
               </Formulaire>
             </>
@@ -95,7 +95,7 @@ export default async function Parametres() {
             Votre couleur et votre logo habillent votre espace. Vos informations légales figurent en pied de page ;
             elles seront reprises sur vos documents et dans les espaces de vos propriétaires et locataires.
           </p>
-          <Formulaire action={enregistrerMarque} envoyer="Enregistrer la personnalisation" className="max-w-2xl space-y-8">
+          <Formulaire auto action={enregistrerMarque} envoyer="Enregistrer la personnalisation" className="max-w-2xl space-y-8">
             <ChampsIdentite marque={m} />
 
             <fieldset className="space-y-4">
@@ -135,7 +135,7 @@ export default async function Parametres() {
       <Partie titre="Le bailleur sur vos quittances" id="bailleur">
         <p className="max-w-2xl text-[15px] text-zinc">Une quittance doit dire qui la délivre. Ce nom et cette adresse figurent en en-tête de vos quittances, avis et courriers{c.marque?.raison_sociale || c.marque?.adresse ? " (la personnalisation de l'agence ci-dessous les remplace)" : ""}.</p>
         {proprietaire ? (
-          <Formulaire action={enregistrerBailleur} envoyer="Enregistrer" className="mt-4 max-w-2xl">
+          <Formulaire auto action={enregistrerBailleur} envoyer="Enregistrer" className="mt-4 max-w-2xl">
             <Champ libelle="Nom du bailleur" aide="Votre nom, ou celui de la société ou de l'indivision qui loue."><input name="nom" required defaultValue={c.organisation.nom} autoComplete="name" className={classeSaisie} /></Champ>
             <ChampsAdresse requis libelleAdresse="Adresse du bailleur" libelleCp="Code postal du bailleur" libelleVille="Ville du bailleur" defaut={c.organisation} />
           </Formulaire>
@@ -146,7 +146,7 @@ export default async function Parametres() {
         <Partie titre="Signabail et Constatio" id="liaison">
           <p className="max-w-2xl text-[15px] text-zinc">Votre bail signé avec Signabail et votre état des lieux fait avec Constatio arrivent tout seuls dans « Documents », rangés dans la bonne location. Pour que Quittancio reconnaisse votre compte, utilisez la même adresse e-mail dans les trois services : <strong className="text-encre">{c.email}</strong>.</p>
           {proprietaire ? (
-            <Formulaire action={reglerLiaison} envoyer="Enregistrer" className="mt-4 max-w-2xl">
+            <Formulaire auto action={reglerLiaison} envoyer="Enregistrer" className="mt-4 max-w-2xl">
               <label className="flex items-start gap-3"><input type="checkbox" name="signabail" defaultChecked={liaisonActuelle?.signabail_actif ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Recevoir mes baux signés avec Signabail</span></span></label>
               <label className="flex items-start gap-3"><input type="checkbox" name="constatio" defaultChecked={liaisonActuelle?.constatio_actif ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Recevoir mes états des lieux faits avec Constatio</span></span></label>
               <label className="flex items-start gap-3"><input type="checkbox" name="partage" defaultChecked={liaisonActuelle?.partage_auto ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Les partager aussitôt avec le locataire</span><br /><span className="text-[15px] text-zinc">Dans son espace, quand le document est rattaché à sa location. Sinon, vous choisissez vous-même, document par document.</span></span></label>
@@ -178,7 +178,7 @@ export default async function Parametres() {
 
       <Partie titre="Alertes et automatismes" id="alertes">
         {peutGerer(c.role) ? (
-          <Formulaire action={reglerAlertes} envoyer="Enregistrer" className="max-w-2xl">
+          <Formulaire auto action={reglerAlertes} envoyer="Enregistrer" className="max-w-2xl">
             <p className="text-[15px] text-zinc">Chaque nuit, Quittancio travaille pour vous. Les alertes vous préviennent par e-mail ; les automatismes agissent à votre place, et restent annulables.</p>
             <label className="flex items-start gap-3">
               <input type="checkbox" name="paiement" defaultChecked={alerteActuelle?.prevenir_paiement ?? true} className="mt-1 h-5 w-5 accent-(--color-email)" />
@@ -202,7 +202,7 @@ export default async function Parametres() {
 
       <Partie titre="Avis d'échéance et quittances automatiques" id="envois">
         {relancesAutoOuvertes && peutGerer(c.role) ? (
-          <Formulaire action={reglerEnvois} envoyer="Enregistrer" className="max-w-2xl">
+          <Formulaire auto action={reglerEnvois} envoyer="Enregistrer" className="max-w-2xl">
             <p className="text-[15px] text-zinc">Chaque nuit, Quittancio envoie à vos locataires (qui ont une adresse e-mail) ce que vous avez coché ci-dessous. Seuls les loyers à venir sont concernés : activer l'option n'envoie jamais d'anciens documents.</p>
             <p className="flex flex-wrap gap-2">
               <Etat ton={envoisActuels?.avis_echeance ? "ok" : "neutre"}>{envoisActuels?.avis_echeance ? `Avis d'échéance ${envoisActuels.avis_jours} jours avant` : "Avis d'échéance : désactivé"}</Etat>
@@ -232,7 +232,7 @@ export default async function Parametres() {
         </ol>
         <p className="mt-3 max-w-2xl text-sm text-zinc">Les jours se comptent depuis la date d'échéance du plus ancien loyer impayé. Chaque relance s'arrête dès que le locataire a payé.</p>
         {relancesAutoOuvertes && peutGerer(c.role) ? (
-          <Formulaire key={String(relancesAuto)} action={reglerRelancesAuto} envoyer="Enregistrer" className="mt-5 max-w-2xl border-t border-filet pt-5">
+          <Formulaire auto key={String(relancesAuto)} action={reglerRelancesAuto} envoyer="Enregistrer" className="mt-5 max-w-2xl border-t border-filet pt-5">
             <input type="hidden" name="org" value={c.organisation.id} />
             <p><Etat ton={relancesAuto ? "ok" : "neutre"}>{relancesAuto ? "Envoi automatique activé" : "Envoi automatique désactivé"}</Etat></p>
             <label className="flex items-start gap-3">
