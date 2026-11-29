@@ -20,7 +20,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const document = composerDecompte({ bailleur: bailleur.nom, locataire: nomLocataires(location), logement, decompte: k as Decompte, faitLe: aujourdhuiParis() });
   // Le courrier part à la nouvelle adresse du locataire, si elle est connue.
   const envoi = adresseDe({ adresse: depart.nouvelle_adresse, code_postal: depart.nouveau_code_postal, ville: depart.nouvelle_ville }) || logement;
-  const pdf = await documentEnPdf(document, bailleur, nomLocataires(location), envoi, c.marque?.couleur);
+  const pdf = await documentEnPdf(document, bailleur, nomLocataires(location), envoi, c.marque);
   return new Response(Buffer.from(pdf), {
     headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${document.nomFichier}"`, "cache-control": "private, no-store" },
   });

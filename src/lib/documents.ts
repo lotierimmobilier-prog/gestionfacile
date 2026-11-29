@@ -3,6 +3,7 @@ import { adresseDe } from "@/components/logements";
 import { aujourdhuiParis } from "./dates";
 import { lireLocation, nomLocataires } from "./locations";
 import { composerQuittance } from "./quittance";
+import type { Habillage } from "./logo-pdf";
 import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
 import { composerRelance, type Relance } from "./relances";
 import { contexte } from "./session";
@@ -32,15 +33,15 @@ export async function pdfQuittance(bailId: string, echeanceId: string) {
     loyerCents: e.loyer_cents, chargesCents: e.charges_cents, payeCents: e.paye_cents, statut: e.statut,
     modeCharges: k.location.mode_charges, faitLe: aujourdhuiParis(),
   });
-  return { ...k, echeance: e, nomFichier: q.nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, k.locataire, k.logement, k.c.marque?.couleur) };
+  return { ...k, echeance: e, nomFichier: q.nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, k.locataire, k.logement, k.c.marque) };
 }
 
 /** Lettre de relance, à partir de données déjà lues : sert aussi au passage automatique, sans session. */
-export async function fabriquerRelance(d: { bailleur: { nom: string; adresse: string }; locataire: string; logement: string; relance: Relance; couleur?: string | null }) {
+export async function fabriquerRelance(d: { bailleur: { nom: string; adresse: string }; locataire: string; logement: string; relance: Relance; marque?: Habillage }) {
   const r = d.relance;
   const lettre = composerRelance({ bailleur: d.bailleur.nom, locataire: d.locataire, logement: d.logement, niveau: r.niveau, resteCents: r.reste_cents, impayeDepuis: r.impaye_depuis, faitLe: r.date_relance,
     modele: r.modele_corps ? { titre: r.modele_titre ?? "", corps: r.modele_corps } : null });
-  return { titre: lettre.titre, nomFichier: lettre.nomFichier, pdf: await documentEnPdf(lettre, d.bailleur, d.locataire, d.logement, d.couleur) };
+  return { titre: lettre.titre, nomFichier: lettre.nomFichier, pdf: await documentEnPdf(lettre, d.bailleur, d.locataire, d.logement, d.marque) };
 }
 
 export async function pdfRelance(bailId: string, relanceId: string) {
@@ -49,7 +50,7 @@ export async function pdfRelance(bailId: string, relanceId: string) {
   const { data } = await k.supabase.from("relances").select("*").eq("id", relanceId).eq("bail_id", bailId).maybeSingle();
   const r = data as Relance | null;
   if (!r) return null;
-  return { ...k, relance: r, ...(await fabriquerRelance({ bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, relance: r, couleur: k.c.marque?.couleur })) };
+  return { ...k, relance: r, ...(await fabriquerRelance({ bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, relance: r, marque: k.c.marque })) };
 }
 
 export const reponsePdf = (pdf: Uint8Array, nomFichier: string) => new Response(Buffer.from(pdf), {

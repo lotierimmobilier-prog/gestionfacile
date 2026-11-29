@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { blocAdresse } from "./adresse-postale";
+import { couleurDe, logoDe, tailleLogo, type Habillage } from "./logo-pdf";
 import { NOM_PRODUIT } from "./produit";
 import type { Quittance } from "./quittance";
 
@@ -25,7 +26,8 @@ function couper(texte: string, police: PDFFont, taille: number, largeur: number)
 const net = (t: string) => t.replace(/[  ]/g, " ").replace(/−/g, "-");
 
 /** Document en PDF A4, à la norme de courrier AFNOR : il se plie en trois dans une enveloppe à fenêtre. */
-export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, couleur?: string | null) {
+export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, habillage?: Habillage) {
+  const couleur = couleurDe(habillage);
   const pdf = await PDFDocument.create();
   pdf.setTitle(q.titre); pdf.setLanguage("fr-FR");
   const page = pdf.addPage([595.28, 841.89]);
@@ -58,6 +60,9 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
 
   // Bandeau de couleur en tête de page : discret, il ne touche ni l'adresse de l'expéditeur ni la fenêtre du destinataire.
   page.drawRectangle({ x: 0, y: 841.89 - 7, width: 595.28, height: 7, color: accent });
+  // Le logo du compte, au-dessus du nom de l'expéditeur, sans toucher à la fenêtre du destinataire.
+  const logo = await logoDe(pdf, habillage);
+  if (logo) { const t = tailleLogo(logo, 140, 26); page.drawImage(logo, { x: marge, y: 802, width: t.largeur, height: t.hauteur }); }
 
   // Montants : un encadré clair, le total en valeur.
   y -= 10;
@@ -90,5 +95,5 @@ export async function documentEnPdf(q: ContenuPdf, bailleur: { nom: string; adre
 }
 
 /** Quittance ou reçu en PDF. */
-export const quittanceEnPdf = (q: Quittance, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, couleur?: string | null) =>
-  documentEnPdf({ titre: q.titre, paragraphes: [q.texte], lignes: q.lignes, mention: q.mention }, bailleur, locataire, logement, couleur);
+export const quittanceEnPdf = (q: Quittance, bailleur: { nom: string; adresse: string }, locataire: string, logement: string, habillage?: Habillage) =>
+  documentEnPdf({ titre: q.titre, paragraphes: [q.texte], lignes: q.lignes, mention: q.mention }, bailleur, locataire, logement, habillage);

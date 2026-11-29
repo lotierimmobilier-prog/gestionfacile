@@ -21,6 +21,6 @@ export async function GET(requete: Request) {
   if (error) return new Response("Récapitulatif indisponible pour ce compte.", { status: 404 });
   const bilan = (k ?? { annee, lots: [], depenses_sans_logement: {} }) as Bilan;
   const bailleur = { nom: c.marque?.raison_sociale || org?.nom || c.organisation.nom, adresse: adresseDe(c.marque?.adresse ? c.marque : (org ?? { adresse: null, code_postal: null, ville: null })) };
-  const pdf = await recapitulatifEnPdf(composerRecapitulatif(bilan, (p ?? []) as ParametreFiscal[], bailleur), c.marque?.couleur, aujourdhuiParis());
+  const pdf = await recapitulatifEnPdf(composerRecapitulatif(bilan, (p ?? []) as ParametreFiscal[], bailleur), c.marque, aujourdhuiParis());
   return reponsePdf(pdf, `recapitulatif-${annee}.pdf`);
 }

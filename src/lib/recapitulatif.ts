@@ -3,6 +3,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { euros } from "./argent";
 import { dateLongue } from "./dates";
+import { couleurDe, logoDe, tailleLogo, type Habillage } from "./logo-pdf";
 import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type Bilan, type Foncier, type Meuble, type ParametreFiscal } from "./fiscal";
 
 export type LigneLogement = { designation: string; meuble: boolean; loyersCents: number; chargesCents: number; recuperablesCents: number; proprietaireCents: number };
@@ -42,7 +43,8 @@ function rectangleRond(page: PDFPage, x: number, y: number, l: number, h: number
 }
 
 /** Le récapitulatif en PDF A4, sur autant de pages que nécessaire. */
-export async function recapitulatifEnPdf(r: Recapitulatif, couleur?: string | null, faitLe?: string): Promise<Uint8Array> {
+export async function recapitulatifEnPdf(r: Recapitulatif, habillage?: Habillage, faitLe?: string): Promise<Uint8Array> {
+  const couleur = couleurDe(habillage);
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Récapitulatif ${r.annee}`); pdf.setLanguage("fr-FR");
   const normal = await pdf.embedFont(StandardFonts.Helvetica), gras = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -78,14 +80,25 @@ export async function recapitulatifEnPdf(r: Recapitulatif, couleur?: string | nu
 
   // --- Bandeau d'en-tête ---------------------------------------------------------------------------------------------------------
   nouvellePage();
-  page.drawRectangle({ x: 0, y: HAUTEUR - 112, width: LARGEUR, height: 112, color: MARINE });
-  page.drawRectangle({ x: 0, y: HAUTEUR - 116, width: LARGEUR, height: 4, color: accent });
+  // Avec un logo, le bandeau est plus haut : le logo repose sur une pastille blanche (il est dessiné pour un fond clair), le nom dessous.
+  const logo = await logoDe(pdf, habillage);
+  const bande = logo ? 138 : 112;
+  page.drawRectangle({ x: 0, y: HAUTEUR - bande, width: LARGEUR, height: bande, color: MARINE });
+  page.drawRectangle({ x: 0, y: HAUTEUR - bande - 4, width: LARGEUR, height: 4, color: accent });
   texte("RÉCAPITULATIF ANNUEL", MARGE, { police: gras, taille: 9.5, couleur: rgb(0.75, 0.82, 0.92), y: HAUTEUR - 44 });
   texte(String(r.annee), MARGE, { police: gras, taille: 38, couleur: BLANC, y: HAUTEUR - 84 });
+  let hautNom = HAUTEUR - 50;
+  if (logo) {
+    const t = tailleLogo(logo, 150, 36);
+    const l = t.largeur + 20, h = t.hauteur + 16, x = LARGEUR - MARGE - l, yb = HAUTEUR - 22 - h;
+    rectangleRond(page, x, yb, l, h, 8, { fond: BLANC });
+    page.drawImage(logo, { x: x + 10, y: yb + 8, width: t.largeur, height: t.hauteur });
+    hautNom = yb - 20;
+  }
   const nom = coupe(r.bailleur.nom, gras, 12, 250);
-  nom.forEach((n, i) => droite(n, LARGEUR - MARGE, { police: gras, taille: 12, couleur: BLANC, y: HAUTEUR - 50 - 15 * i }));
-  coupe(r.bailleur.adresse, normal, 9.5, 250).forEach((l, i) => droite(l, LARGEUR - MARGE, { taille: 9.5, couleur: rgb(0.75, 0.82, 0.92), y: HAUTEUR - 50 - 15 * nom.length - 13 * i }));
-  y = HAUTEUR - 116 - 30;
+  nom.forEach((n, i) => droite(n, LARGEUR - MARGE, { police: gras, taille: 12, couleur: BLANC, y: hautNom - 15 * i }));
+  coupe(r.bailleur.adresse, normal, 9.5, 250).forEach((l, i) => droite(l, LARGEUR - MARGE, { taille: 9.5, couleur: rgb(0.75, 0.82, 0.92), y: hautNom - 15 * nom.length - 13 * i }));
+  y = HAUTEUR - bande - 30;
   paragraphe("Ce que vos logements ont rapporté et coûté dans l'année, et de quoi préparer votre déclaration de revenus. Sont comptés les paiements reçus et les dépenses payées en " + r.annee + ".", { couleur: GRIS });
 
   // --- Trois chiffres -------------------------------------------------------------------------------------------------------------

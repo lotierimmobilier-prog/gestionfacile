@@ -1072,3 +1072,45 @@ describe("invitation d'un collaborateur", () => {
     expect(m.objet).toContain("Alice Bcc: pirate@exemple.test");
   });
 });
+
+import { PDFDocument } from "pdf-lib";
+import sharp from "sharp";
+import { couleurDe, logoDe, tailleLogo } from "../logo-pdf";
+import { documentEnPdf } from "../quittance-pdf";
+describe("logo sur les PDF", () => {
+  const png = async () => (await sharp({ create: { width: 300, height: 100, channels: 3, background: "#0f5c4a" } }).png().toBuffer()).toString("base64");
+  const jpeg = async () => (await sharp({ create: { width: 300, height: 100, channels: 3, background: "#0f5c4a" } }).jpeg().toBuffer()).toString("base64");
+  const webp = async () => (await sharp({ create: { width: 300, height: 100, channels: 3, background: "#0f5c4a" } }).webp().toBuffer()).toString("base64");
+  it("lit la couleur, qu'elle vienne seule ou avec la marque", () => {
+    expect(couleurDe("#0f5c4a")).toBe("#0f5c4a");
+    expect(couleurDe({ couleur: "#7a3b8f" })).toBe("#7a3b8f");
+    expect(couleurDe(null)).toBeNull();
+  });
+  it("prépare un PNG, un JPEG et un WebP (converti), et rien quand il n'y a pas de logo ou qu'il est illisible", async () => {
+    for (const [type, base64] of [["image/png", await png()], ["image/jpeg", await jpeg()], ["image/webp", await webp()]] as const) {
+      const pdf = await PDFDocument.create();
+      const image = await logoDe(pdf, { couleur: null, logo_type: type, logo_base64: base64 });
+      expect(image, type).not.toBeNull();
+      expect(image!.width).toBe(300);
+    }
+    const pdf = await PDFDocument.create();
+    expect(await logoDe(pdf, { logo_type: null, logo_base64: null })).toBeNull();
+    expect(await logoDe(pdf, "#0f5c4a")).toBeNull();
+    expect(await logoDe(pdf, { logo_type: "image/png", logo_base64: "pas une image" })).toBeNull();
+  });
+  it("réduit un grand logo sans le déformer ni l'agrandir", async () => {
+    const pdf = await PDFDocument.create();
+    const image = (await logoDe(pdf, { logo_type: "image/png", logo_base64: await png() }))!;
+    expect(tailleLogo(image, 150, 30)).toEqual({ largeur: 90, hauteur: 30 });
+    expect(tailleLogo(image, 1000, 1000)).toEqual({ largeur: 300, hauteur: 100 });
+  });
+  it("un document sort avec le logo, et sort aussi quand le logo est illisible", async () => {
+    const doc = { titre: "Quittance", paragraphes: ["Texte."], lignes: [["Total reçu", "650,00 €"]] as [string, string][], mention: "Fait à Lyon." };
+    const bailleur = { nom: "Alice", adresse: "1 rue du Test 69003 Lyon" };
+    const sans = await documentEnPdf(doc, bailleur, "Hugo Marty", "2 rue du Collège 11700 Capendu", "#0f5c4a");
+    const avec = await documentEnPdf(doc, bailleur, "Hugo Marty", "2 rue du Collège 11700 Capendu", { couleur: "#0f5c4a", logo_type: "image/png", logo_base64: await png() });
+    const casse = await documentEnPdf(doc, bailleur, "Hugo Marty", "2 rue du Collège 11700 Capendu", { couleur: "#0f5c4a", logo_type: "image/png", logo_base64: "xxxx" });
+    expect(avec.length).toBeGreaterThan(sans.length);
+    expect(Buffer.from(casse.slice(0, 5)).toString()).toBe("%PDF-");
+  });
+});

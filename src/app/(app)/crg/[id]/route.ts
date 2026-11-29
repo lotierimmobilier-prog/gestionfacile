@@ -22,7 +22,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     depensesCents: crg.depenses_cents, gliCents: crg.gli_cents, netCents: crg.net_cents, reversementCents: crg.reversement_cents,
     tauxHonoraires: Number(crg.detail.taux_honoraires), tauxTva: Number(crg.detail.taux_tva), encaissements: crg.detail.encaissements, depenses: crg.detail.depenses,
   });
-  const pdf = await documentEnPdf(document, agence, proprietaire, adresseDe(p), c.marque?.couleur);
+  const pdf = await documentEnPdf(document, agence, proprietaire, adresseDe(p), c.marque);
   return new Response(Buffer.from(pdf), {
     headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${document.nomFichier}"`, "cache-control": "private, no-store" },
   });

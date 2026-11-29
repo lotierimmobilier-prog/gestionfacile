@@ -557,3 +557,10 @@ Migration `20261127000028_identite_visuelle.sql`, vérifications `supabase/tests
 couleur générale et logo. Les informations légales d'agence (raison sociale, carte professionnelle, garants, mentions) restent réservées à la Pro
 (`marque_personnalisee`) ; la base vérifie l'offre à chaque écriture, selon ce qui change. Paramètres › « Votre logo et votre couleur » (Plus) ou
 « Personnalisation de l'agence » (Pro, qui comprend le même bloc). La couleur habille l'espace et les PDF ; le logo remplace celui de l'en-tête.
+
+## Logo sur les PDF
+
+Le logo choisi dans Paramètres (offres Plus et Pro) figure sur les quittances, relances, décomptes, lettres de révision, CRG et le récapitulatif annuel, envoyés
+par e-mail ou téléchargés. Lettre : au-dessus du nom de l'expéditeur, sans toucher à la fenêtre d'enveloppe. Récapitulatif : sur une pastille blanche du bandeau.
+`src/lib/logo-pdf.ts` : PNG et JPEG directement, WebP converti en PNG (`sharp`) ; un logo illisible n'empêche jamais le document de sortir.
+Quittance du locataire (lien) : logo lu à part par `espace_logo(jeton)` (migration `20261127000029_logo_espace.sql`, 5 vérifications), car trop lourd pour l'espace.

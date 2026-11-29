@@ -17,7 +17,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ jeton: str
   const logement = adresseDe(e.logement) || e.logement.designation;
   const q = composerQuittance({ bailleur, locataire: e.locataire, logement, periodeDebut: x.periode_debut, periodeFin: x.periode_fin,
     loyerCents: x.loyer_cents, chargesCents: x.charges_cents, payeCents: x.paye_cents, statut: x.statut, modeCharges: e.mode_charges, faitLe: aujourdhuiParis() });
-  const pdf = await quittanceEnPdf(q, bailleur, e.locataire, logement, e.bailleur.couleur);
+  // Le logo est lu à part (il est lourd) et seulement ici, avec le même lien.
+  const { data: logo } = await supabase.rpc("espace_logo", { p_jeton: jeton });
+  const pdf = await quittanceEnPdf(q, bailleur, e.locataire, logement, { couleur: e.bailleur.couleur, ...(logo as { logo_type?: string; logo_base64?: string } | null) });
   return new Response(Buffer.from(pdf), {
     headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${q.nomFichier}"`, "cache-control": "private, no-store" },
   });

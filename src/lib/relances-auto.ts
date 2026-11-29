@@ -29,7 +29,7 @@ export async function passerRelancesAutomatiques(): Promise<BilanPassage> {
         service.from("relances").select("*").eq("id", id).single(),
         service.from("baux").select("lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom, email))").eq("id", bailId).single(),
         service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", org).single(),
-        service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, email_contact").eq("organisation_id", org).maybeSingle(),
+        service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, logo_type, logo_base64, email_contact").eq("organisation_id", org).maybeSingle(),
         service.from("organisation_membres").select("user_id").eq("organisation_id", org).eq("role", "proprietaire").limit(1).maybeSingle(),
       ]);
       const r = relance as Relance;
@@ -38,7 +38,7 @@ export async function passerRelancesAutomatiques(): Promise<BilanPassage> {
       const bailleur = { nom: marque?.raison_sociale || organisation!.nom, adresse: adresseDe(marque?.adresse ? marque : organisation!) };
       const logement = adresseDe(lot) || lot.designation;
       const nom = locataires.map((l) => [l.prenom, l.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
-      const lettre = await fabriquerRelance({ bailleur, locataire: nom, logement, relance: r, couleur: marque?.couleur });
+      const lettre = await fabriquerRelance({ bailleur, locataire: nom, logement, relance: r, marque });
       const courrielBailleur = marque?.email_contact || (proprietaire ? (await service.auth.admin.getUserById(proprietaire.user_id)).data.user?.email : null) || null;
       const piece = { nom: lettre.nomFichier, contenu: lettre.pdf };
 

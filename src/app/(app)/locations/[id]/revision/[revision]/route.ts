@@ -25,7 +25,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     ancienLoyerCents: r.ancien_loyer_cents, nouveauLoyerCents: r.nouveau_loyer_cents, chargesCents: location.charges_cents,
     demandeeLe: r.demandee_le, faitLe: aujourdhuiParis(),
   });
-  const pdf = await documentEnPdf(lettre, bailleur, nomLocataires(location), logement, c.marque?.couleur);
+  const pdf = await documentEnPdf(lettre, bailleur, nomLocataires(location), logement, c.marque);
   return new Response(Buffer.from(pdf), {
     headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${lettre.nomFichier}"`, "cache-control": "private, no-store" },
   });

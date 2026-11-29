@@ -9,13 +9,13 @@ import { preparerNotification } from "./notification-document";
 import { composerQuittance } from "./quittance";
 import { quittanceEnPdf } from "./quittance-pdf";
 
-type Org = { bailleur: { nom: string; adresse: string }; couleur: string | null; repondreA: string | null; paiement: Paiement };
+type Org = { bailleur: { nom: string; adresse: string }; marque: { couleur: string | null; logo_type: string | null; logo_base64: string | null }; repondreA: string | null; paiement: Paiement };
 
 /** Ce qui sert à tous les envois d'un compte : nom du bailleur, couleur, adresse de réponse, compte où payer. */
 async function lireOrg(service: SupabaseClient, id: string): Promise<Org> {
   const [{ data: o }, { data: m }, { data: p }, { data: prop }] = await Promise.all([
     service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", id).single(),
-    service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, email_contact").eq("organisation_id", id).maybeSingle(),
+    service.from("organisation_marque").select("raison_sociale, adresse, code_postal, ville, couleur, logo_type, logo_base64, email_contact").eq("organisation_id", id).maybeSingle(),
     service.from("coordonnees_paiement").select("titulaire, iban_chiffre").eq("organisation_id", id).maybeSingle(),
     service.from("organisation_membres").select("user_id").eq("organisation_id", id).eq("role", "proprietaire").limit(1).maybeSingle(),
   ]);
@@ -25,7 +25,7 @@ async function lireOrg(service: SupabaseClient, id: string): Promise<Org> {
   const proprietaire = prop ? (await service.auth.admin.getUserById(prop.user_id as string)).data.user?.email ?? null : null;
   return {
     bailleur: { nom: (m?.raison_sociale as string) || (o!.nom as string), adresse: adresseDe(m?.adresse ? (m as { adresse: string; code_postal: string | null; ville: string | null }) : (o as { adresse: string | null; code_postal: string | null; ville: string | null })) },
-    couleur: (m?.couleur as string | null) ?? null, repondreA: (m?.email_contact as string) || proprietaire, paiement,
+    marque: { couleur: (m?.couleur as string | null) ?? null, logo_type: (m?.logo_type as string | null) ?? null, logo_base64: (m?.logo_base64 as string | null) ?? null }, repondreA: (m?.email_contact as string) || proprietaire, paiement,
   };
 }
 
@@ -67,7 +67,7 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
       } else {
         const q = composerQuittance({ bailleur: org.bailleur, locataire: nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, loyerCents: e!.loyer_cents, chargesCents: e!.charges_cents,
           payeCents: e!.paye_cents, statut: e!.statut, modeCharges: (b as unknown as { mode_charges: "provision" | "forfait" }).mode_charges, faitLe: aujourdhuiParis() });
-        const pdf = await quittanceEnPdf(q, org.bailleur, nom, logement, org.couleur);
+        const pdf = await quittanceEnPdf(q, org.bailleur, nom, logement, org.marque);
         const m = courrielQuittance({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, quittance: true });
         objet = m.objet;
         envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA, piece: { nom: q.nomFichier, contenu: pdf } });
