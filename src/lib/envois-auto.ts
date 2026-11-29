@@ -15,17 +15,18 @@ import { quittanceEnPdf } from "./quittance-pdf";
 export type Org = { bailleur: { nom: string; adresse: string }; marque: NonNullable<Exclude<Habillage, string>>; repondreA: string | null; paiement: Paiement };
 
 /** Ce qui sert à tous les envois d'un compte : nom du bailleur, couleur, adresse de réponse, compte où payer. */
-export async function lireOrg(service: SupabaseClient, id: string): Promise<Org> {
+export async function lireOrg(service: SupabaseClient, id: string, repondreAConnu?: string | null, coordonneesConnues?: { titulaire: string; iban_chiffre: string; banque: string | null } | null): Promise<Org> {
   const [{ data: o }, { data: m }, { data: p }, { data: prop }] = await Promise.all([
     service.from("organisations").select("nom, adresse, code_postal, ville").eq("id", id).single(),
     service.from("organisation_marque").select("*").eq("organisation_id", id).maybeSingle(),
-    service.from("coordonnees_paiement").select("titulaire, iban_chiffre, banque").eq("organisation_id", id).maybeSingle(),
+    coordonneesConnues !== undefined ? Promise.resolve({ data: coordonneesConnues }) : service.from("coordonnees_paiement").select("titulaire, iban_chiffre, banque").eq("organisation_id", id).maybeSingle(),
     service.from("organisation_membres").select("user_id").eq("organisation_id", id).eq("role", "proprietaire").limit(1).maybeSingle(),
   ]);
   let paiement: Paiement = null;
   // Un IBAN illisible (clé changée) n'empêche pas l'envoi : l'avis part sans coordonnées plutôt que de ne pas partir.
   if (p) { try { paiement = { titulaire: p.titulaire as string, iban: dechiffrer(p.iban_chiffre as string), banque: (p.banque as string | null) ?? null }; } catch { paiement = null; } }
-  const proprietaire = prop ? (await service.auth.admin.getUserById(prop.user_id as string)).data.user?.email ?? null : null;
+  // Un envoi lancé à la main connaît déjà l'adresse de l'utilisateur : pas besoin de la clé de service pour la retrouver.
+  const proprietaire = repondreAConnu !== undefined ? repondreAConnu : prop ? (await service.auth.admin.getUserById(prop.user_id as string)).data.user?.email ?? null : null;
   return {
     bailleur: { nom: (m?.raison_sociale as string) || (o!.nom as string), adresse: adresseDe(m?.adresse ? (m as { adresse: string; code_postal: string | null; ville: string | null }) : (o as { adresse: string | null; code_postal: string | null; ville: string | null })) },
     marque: m ? (m as Exclude<Habillage, string | null | undefined>) : { couleur: null, logo_type: null, logo_base64: null }, repondreA: (m?.email_contact as string) || proprietaire, paiement,
