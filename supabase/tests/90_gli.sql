@@ -64,9 +64,26 @@ insert into t.ids select 'cot2', public.valider_cotisation_gli(t.id('contrat'), 
 select t.lignes('une cotisation non payée s''annule', $$select public.annuler_cotisation_gli(t.id('cot2'))$$, 1);
 select t.vaut('la balance est équilibrée', $$select sum(solde_cents) from public.soldes_comptes$$, '0');
 
+-- Marge de l'agence : facturée au propriétaire, jamais payée à l'assureur ----------------------------
+select t.refuse('une marge négative', $$select public.regler_marge_gli(t.id('contrat'), -1)$$, 'GF060');
+select t.refuse('un taux facturé au-delà de 15 %', $$select public.regler_marge_gli(t.id('contrat'), 13)$$, 'GF060');
+select public.regler_marge_gli(t.id('contrat'), 1.00);
+select t.vaut('simulation : cotisation 21,50 €, facturé 30,10 €, marge 8,60 €',
+  $$select (s ->> 'total_cents') || '/' || (s ->> 'facture_cents') || '/' || (s ->> 'marge_cents') from public.simuler_cotisation_gli(t.id('contrat'), t.mois(0)) s$$, '2150/3010/860');
+insert into t.ids select 'cot3', public.valider_cotisation_gli(t.id('contrat'), t.mois(0));
+select t.vaut('le propriétaire est débité du facturé', $$select sum(l.debit_cents) from public.ecriture_lignes l join public.comptes c on c.id = l.compte_id join public.ecritures e on e.id = l.ecriture_id where c.numero = '404' and e.origine_id = t.id('cot3')$$, '3010');
+select t.vaut('l''assureur est dû du seul montant du contrat', $$select -solde_cents from public.soldes_comptes where numero = '401'$$, '2150');
+select t.vaut('la marge est constatée en produit', $$select -solde_cents from public.soldes_comptes where numero = '7062'$$, '860');
+select t.vaut('la cotisation garde facturé et marge', $$select total_cents || '/' || facture_cents || '/' || marge_cents from public.cotisations_gli where id = t.id('cot3')$$, '2150/3010/860');
+select public.regler_marge_gli(t.id('contrat'), 0);
+select t.vaut('changer la marge ne touche pas une cotisation déjà établie', $$select facture_cents from public.cotisations_gli where id = t.id('cot3')$$, '3010');
+select public.payer_cotisation_gli(t.id('cot3'), current_date);
+select t.vaut('l''assureur est payé sans la marge', $$select solde_cents from public.soldes_comptes where numero = '401'$$, '0');
+select t.vaut('la balance reste équilibrée avec la marge', $$select sum(solde_cents) from public.soldes_comptes$$, '0');
+
 -- Cloisonnement, rôles, offre ---------------------------------------------------------------------
 select t.connecter(t.id('denis'));
-select t.vaut('le lecteur consulte contrats et cotisations', $$select (select count(*) from public.contrats_gli) || '/' || (select count(*) from public.cotisations_gli)$$, '1/2');
+select t.vaut('le lecteur consulte contrats et cotisations', $$select (select count(*) from public.contrats_gli) || '/' || (select count(*) from public.cotisations_gli)$$, '1/3');
 select t.refuse('mais ne valide pas de cotisation', $$select public.valider_cotisation_gli(t.id('contrat'), t.mois(1))$$, '42501');
 select t.connecter(t.id('alice'));
 select t.vaut('un autre compte ne voit rien',

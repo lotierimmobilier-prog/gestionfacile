@@ -70,11 +70,23 @@ export async function creerContratGli(_: Retour, f: FormData): Promise<Retour> {
   const tauxGli = Number(texte(f, "taux").replace(",", "."));
   if (!(tauxGli > 0 && tauxGli <= 10)) return { erreur: "Le taux de cotisation se situe entre 0 et 10 %. Exemple : 2,5." };
   if (!DATE.test(texte(f, "date_debut"))) return { erreur: "Indiquez la date d'effet du contrat." };
+  const marge = texte(f, "marge") ? Number(texte(f, "marge").replace(",", ".")) : 0;
+  if (!(marge >= 0 && tauxGli + marge <= 15)) return { erreur: "La marge ne peut pas être négative, et le taux facturé (cotisation et marge) ne peut pas dépasser 15 %." };
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("creer_contrat_gli", { p_org: organisation.id, p_assureur: texte(f, "assureur"), p_numero: texte(f, "numero"), p_taux: tauxGli, p_date_debut: texte(f, "date_debut") });
+  const { error } = await supabase.rpc("creer_contrat_gli", { p_org: organisation.id, p_assureur: texte(f, "assureur"), p_numero: texte(f, "numero"), p_taux: tauxGli, p_date_debut: texte(f, "date_debut"), p_marge: marge });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
   return { info: "Contrat enregistré." };
+}
+
+/** Change la marge de l'agence pour les cotisations à venir ; celles déjà établies gardent la leur. */
+export async function reglerMargeGli(_: Retour, f: FormData): Promise<Retour> {
+  const marge = texte(f, "marge") ? Number(texte(f, "marge").replace(",", ".")) : 0;
+  if (!(marge >= 0 && marge <= 15)) return { erreur: "Indiquez la marge en points de pourcentage. Exemple : 0,5." };
+  const { error } = await (await supabaseServeur()).rpc("regler_marge_gli", { p_contrat: texte(f, "contrat"), p_marge: marge });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Marge enregistrée pour les prochaines cotisations." };
 }
 
 export async function adhererGli(_: Retour, f: FormData): Promise<Retour> {
