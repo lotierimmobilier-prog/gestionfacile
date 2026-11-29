@@ -480,3 +480,26 @@ le texte du PDF (qui délivre, à qui, la somme, le détail loyer et charges, la
 **Identité du bailleur** : Paramètres, « Le bailleur sur vos quittances » (toutes les offres), nom et adresse complète ;
 tant qu'elle manque, le tableau de bord le demande, car une quittance doit identifier celui qui la délivre
 (loi du 6 juillet 1989, art. 21).
+
+## Espace de documents : PDF légers uniquement
+
+Migration `20261127000023_documents.sql`, vérifications `supabase/tests/99_documents.sql` (31). Page `/documents`, et rubrique
+« Documents de la location » sur la fiche d'une location.
+
+- **PDF seulement**, 2 Mo au plus par fichier : l'en-tête est vérifié (un fichier nommé .pdf qui n'en est pas un est refusé),
+  et les PDF qui portent du contenu actif (JavaScript, lancement, fichier intégré) sont refusés par sécurité.
+- **Espace limité par offre** (`plans.stockage_max_octets`) : 10 Mo en gratuit, 100 Mo en Plus, 500 Mo en Pro. L'administration
+  règle chaque offre (carte « Espace de documents par offre », `/admin`) ; chaque changement est tracé. Baisser la limite ne
+  supprime rien : les comptes qui la dépassent ne peuvent plus déposer. Un dépôt à la fois par compte : l'espace ne peut pas être
+  dépassé par deux envois simultanés.
+- **Coût maîtrisé** : le contenu est gardé en binaire compact dans une table à part (lister les documents ne lit jamais un
+  fichier), et ne se lit que par fonction, après vérification du droit d'accès.
+- **Téléchargement sûr** : toujours en pièce jointe, avec `nosniff` et une politique « bac à sable » sans aucune ressource ;
+  le document d'un autre compte est introuvable.
+- **Types** : bail, état des lieux, assurance, diagnostic, facture ou devis, courrier, autre ; rattachement à une location,
+  à un logement ou à rien ; filtre par type.
+- **Taille contrôlée dès le choix du fichier** (navigateur) puis par le serveur et par la base ; la limite des actions serveur est
+  portée à 3 Mo (elle valait 1 Mo : l'import de relevés de 2 Mo en aurait souffert).
+- L'export des données du compte reprend la liste des documents (pas leur contenu).
+
+Non fait : partage d'un document avec le locataire depuis son espace, et recherche dans le texte des PDF.

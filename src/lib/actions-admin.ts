@@ -19,6 +19,17 @@ export async function changerOffre(_: Retour, f: FormData): Promise<Retour> {
   return { info: "Offre mise à jour." };
 }
 
+/** Règle l'espace de documents d'une offre, en Mo. Vaut tout de suite pour tous les comptes de cette offre. */
+export async function changerStockage(_: Retour, f: FormData): Promise<Retour> {
+  const mo = Number(String(f.get("mo") ?? "").trim().replace(",", "."));
+  if (!Number.isFinite(mo) || mo < 0 || mo > 5120) return { erreur: "Indiquez un nombre de Mo entre 0 et 5 120." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("admin_changer_stockage", { p_plan: String(f.get("plan") ?? ""), p_octets: Math.round(mo * 1048576) });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/admin");
+  return { info: "Espace mis à jour." };
+}
+
 /** Règle le nombre de logements compris dans l'offre gratuite. Vaut pour tous les comptes gratuits, dès maintenant. */
 export async function changerLotsGratuits(_: Retour, f: FormData): Promise<Retour> {
   const lots = Number(String(f.get("lots") ?? "").trim());

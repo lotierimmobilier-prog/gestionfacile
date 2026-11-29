@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { LogoProduit } from "@/components/marque";
 import { Carte, Etat } from "@/components/ui";
-import { changerLotsGratuits, changerOffre } from "@/lib/actions-admin";
+import { changerLotsGratuits, changerOffre, changerStockage } from "@/lib/actions-admin";
 import { dateLongue } from "@/lib/dates";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Plan, StatutAbonnement, TypeOrganisation } from "@/lib/types";
@@ -30,10 +30,10 @@ export default async function Administration() {
   if (!admin) notFound();
 
   const [{ data: comptes }, { data: plans }] = await Promise.all([
-    supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom, lots_max").order("ordre"),
+    supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom, lots_max, stockage_max_octets").order("ordre"),
   ]);
   const liste = (comptes ?? []) as Compte[];
-  const offres = (plans ?? []) as Pick<Plan, "code" | "nom" | "lots_max">[];
+  const offres = (plans ?? []) as (Pick<Plan, "code" | "nom" | "lots_max"> & { stockage_max_octets: number })[];
   const lotsGratuits = offres.find((o) => o.code === "gratuit")?.lots_max ?? 2;
   const auDessus = liste.filter((c) => c.plan_code === "gratuit" && c.lots > lotsGratuits).length;
   const total = (type?: TypeOrganisation) => liste.filter((c) => !type || c.type === type).length;
@@ -67,6 +67,23 @@ export default async function Administration() {
               <input name="lots" type="number" min={1} max={50} step={1} required defaultValue={lotsGratuits} className={`mt-1 block w-28 ${champ}`} />
             </label>
           </Formulaire>
+        </Carte>
+
+        <Carte>
+          <h2 className="text-xl">Espace de documents par offre</h2>
+          <p className="mt-1 max-w-2xl text-[15px] text-zinc">Place accordée à chaque compte pour ses PDF (2 Mo au plus par fichier). Les documents sont gardés dans la base : cette limite en maîtrise la taille et donc le coût. Baisser une limite ne supprime rien : les comptes qui la dépassent ne peuvent plus déposer.</p>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-3">
+            {offres.map((o) => (
+              <li key={o.code}>
+                <Formulaire key={`${o.code}-${o.stockage_max_octets}`} action={changerStockage} envoyer="Enregistrer" className="flex flex-wrap items-end gap-3 space-y-0!">
+                  <input type="hidden" name="plan" value={o.code} />
+                  <label className="text-sm font-semibold">{o.nom}, en Mo
+                    <input name="mo" type="number" min={0} max={5120} step={1} required defaultValue={Math.round(o.stockage_max_octets / 1048576)} aria-label={`Espace de l'offre ${o.nom} (Mo)`} className={`mt-1 block w-28 ${champ}`} />
+                  </label>
+                </Formulaire>
+              </li>
+            ))}
+          </ul>
         </Carte>
 
         {liste.length === 0 ? <Carte><p className="text-zinc">Aucun compte pour l'instant.</p></Carte> : (

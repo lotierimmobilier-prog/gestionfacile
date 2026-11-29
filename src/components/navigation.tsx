@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, BarChart3, Building2, CreditCard, FileText, KeyRound, Landmark, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Building2, FolderOpen, CreditCard, FileText, KeyRound, Landmark, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Settings, Wallet } from "lucide-react";
 
 const ENTREES = [
   { href: "/tableau-de-bord", libelle: "Accueil", Icone: LayoutDashboard },
@@ -11,6 +11,7 @@ const ENTREES = [
   { href: "/loyers", libelle: "Loyers", Icone: Wallet },
   { href: "/rapprochement", libelle: "Rapprochement", Icone: ArrowLeftRight },
   { href: "/depenses", libelle: "Dépenses", Icone: Receipt },
+  { href: "/documents", libelle: "Documents", Icone: FolderOpen },
   { href: "/rapports", libelle: "Rapports", Icone: BarChart3 },
   { href: "/abonnement", libelle: "Offre", Icone: CreditCard },
   { href: "/parametres", libelle: "Paramètres", Icone: Settings },
@@ -27,7 +28,7 @@ const ENTREES_PRO = [
 /** Menu principal : une icône et son libellé. En haut sur ordinateur, en bas d'écran sur téléphone. */
 export function Navigation({ pro = false }: { pro?: boolean }) {
   const chemin = usePathname();
-  const entrees = pro ? [...ENTREES.slice(0, 7), ...ENTREES_PRO, ...ENTREES.slice(7)] : ENTREES;
+  const entrees = pro ? [...ENTREES.slice(0, 8), ...ENTREES_PRO, ...ENTREES.slice(8)] : ENTREES;
   return (
     <nav aria-label="Menu principal"
       className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-filet bg-page px-1 pb-1 md:static md:overflow-visible md:gap-1 md:border-0 md:bg-transparent md:p-0">

@@ -881,3 +881,49 @@ describe("avis d'échéance et lien de l'espace locataire", () => {
     expect(m.texte).toContain("ne le transmettez pas");
   });
 });
+
+import { CATEGORIES, PDF_MAX_OCTETS, formaterTaille, nomDeFichier, verifierPdf } from "../depot-pdf";
+
+describe("espace de documents : PDF légers", () => {
+  const pdf = (corps = "") => new TextEncoder().encode(`%PDF-1.4\n${corps}\n%%EOF\n`);
+  it("un PDF simple est accepté, avec son empreinte", () => {
+    const v = verifierPdf(pdf("1 0 obj << /Type /Catalog >> endobj"), "Bail Durand.pdf");
+    expect(v).toMatchObject({ ok: true, nom: "Bail Durand.pdf" });
+    expect(v.ok && v.empreinte).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it("un fichier qui n'est pas un PDF est refusé, même nommé .pdf", () => {
+    expect(verifierPdf(new TextEncoder().encode("bonjour"), "x.pdf")).toEqual({ ok: false, erreur: "Seuls les fichiers PDF sont acceptés. Ce fichier n'en est pas un." });
+    expect(verifierPdf(new Uint8Array(0), "x.pdf")).toMatchObject({ ok: false, erreur: "Ce fichier est vide." });
+  });
+  it("plus de 2 Mo : refusé avec le moyen d'alléger", () => {
+    const gros = new Uint8Array(PDF_MAX_OCTETS + 1); gros.set(pdf().subarray(0, 5));
+    const v = verifierPdf(gros, "scan.pdf");
+    expect(v.ok).toBe(false);
+    expect(!v.ok && v.erreur).toContain("2 Mo au plus");
+    const pile = new Uint8Array(PDF_MAX_OCTETS); pile.set(pdf().subarray(0, 5));
+    expect(verifierPdf(pile, "limite.pdf").ok).toBe(true);
+  });
+  it("un contenu actif (script, lancement, fichier intégré) est refusé", () => {
+    for (const actif of ["/S /JavaScript /JS (app.alert(1))", "/Launch /Win", "/EmbeddedFile", "/RichMedia"]) {
+      const v = verifierPdf(pdf(actif), "piege.pdf");
+      expect(v.ok, actif).toBe(false);
+    }
+    expect(verifierPdf(pdf("/OpenAction [1 0 R /Fit] /JSON"), "ok.pdf").ok).toBe(true);   // une action d'ouverture de page n'est pas du contenu actif
+  });
+  it("nom de fichier : sans chemin ni caractère de contrôle, avec l'extension .pdf, 200 caractères au plus", () => {
+    expect(nomDeFichier("C:\\Users\\moi\\Bail  Durand.PDF")).toBe("Bail Durand.PDF");
+    expect(nomDeFichier("../../etc/passwd")).toBe("passwd.pdf");
+    expect(nomDeFichier("a\u0000b\nc")).toBe("abc.pdf");
+    expect(nomDeFichier("   ")).toBe("document.pdf");
+    expect(nomDeFichier("x".repeat(500)).length).toBe(200);
+  });
+  it("tailles lisibles, types de documents", () => {
+    expect([15, 1024, 12 * 1024, 1572864, 2097152].map(formaterTaille)).toEqual(["15 o", "1 Ko", "12 Ko", "1,5 Mo", "2 Mo"]);
+    expect(CATEGORIES.map((c) => c.code)).toEqual(["bail", "etat_des_lieux", "assurance", "diagnostic", "facture", "courrier", "autre"]);
+  });
+});
+
+import { formaterTaille as tailleLisible } from "../taille";
+describe("taille lisible, côté navigateur comme côté serveur", () => {
+  it("même résultat des deux côtés", () => { expect(tailleLisible(1572864)).toBe(formaterTaille(1572864)); });
+});

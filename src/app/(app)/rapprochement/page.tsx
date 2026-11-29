@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChampFichier } from "@/components/champ-fichier";
 import { Formulaire } from "@/components/formulaires";
 import { Bouton, Carte, Etat, Message, Partie, classeSaisie } from "@/components/ui";
 import { deconnecterBanque, demarrerConnexionBancaire, synchroniserMaintenant } from "@/lib/actions-synchro";
@@ -9,7 +10,7 @@ import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { lireCandidats, type LigneEnBase } from "@/lib/rapprochement";
-import { paiementSemblable, proposer, type PaiementSaisi } from "@/lib/releve";
+import { TAILLE_MAX, paiementSemblable, proposer, type PaiementSaisi } from "@/lib/releve";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
@@ -120,9 +121,7 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
               Sur le site de votre banque, téléchargez les opérations de votre compte au format <strong>CSV</strong>, <strong>OFX</strong>, <strong>QIF</strong> ou <strong>CAMT.053</strong>, puis déposez le fichier ici.
               Seules les entrées d'argent sont retenues. Le fichier n'est pas conservé, et un relevé déposé deux fois ne crée aucun doublon.
             </p>
-            <label className="block text-[15px] font-semibold">Fichier du relevé
-              <input name="fichier" type="file" required accept=".csv,.ofx,.qfx,.qif,.xml,.txt,text/csv,application/xml,text/xml" className={`${classeSaisie} mt-1 block cursor-pointer py-2.5`} />
-            </label>
+            <ChampFichier nom="fichier" libelle="Fichier du relevé" accept=".csv,.ofx,.qfx,.qif,.xml,.txt,text/csv,application/xml,text/xml" maxOctets={TAILLE_MAX} className={classeSaisie} />
           </Formulaire>
           {releves.length > 0 && (
             <ul className="mt-6 space-y-1 border-t border-filet pt-4 text-[15px] text-zinc">

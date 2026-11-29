@@ -1234,3 +1234,88 @@ test("parcours du locataire : où payer, lien par e-mail, avis d'échéance et q
   await visiteur.goto(lien);
   expect(await visiteur.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test("espace de documents : PDF légers seulement, espace limité par offre, accès cloisonné", async ({ page, browser, request }) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const base = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  const sql = (requete: string) => execFileSync("psql", [base, "-qAt", "-c", requete]).toString().trim();
+  const unPdf = async (texte: string) => { const d = await PDFDocument.create(); d.addPage().drawText(texte); return Buffer.from(await d.save()); };
+  const bail = await unPdf("Bail de location");
+  const quotaInitial = sql("select stockage_max_octets from plans where code = 'gratuit'");
+
+  await inscrire(page, "Hana", `hana-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Studio des Lilas");
+  await page.goto("/locations");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durand");
+  await page.getByLabel("Date d'entrée").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  const fiche = page.url();
+
+  try {
+    await page.getByRole("link", { name: "Documents" }).click();
+    await expect(page.getByText("0 o utilisés sur 10 Mo")).toBeVisible();
+
+    // Un PDF léger se dépose, rattaché à la location, et se retrouve sur sa fiche.
+    const depot = async (nom: string, contenu: Buffer, type = "application/pdf") => {
+      await page.getByLabel("Fichier PDF").setInputFiles({ name: nom, mimeType: type, buffer: contenu });
+      await page.getByLabel("Type de document").selectOption("bail");
+      await page.getByLabel("Rattaché à").selectOption((await page.locator("option", { hasText: "Durand, Studio" }).getAttribute("value"))!);
+      await page.getByRole("button", { name: "Déposer le document" }).click();
+    };
+    await depot("Bail Durand.pdf", bail);
+    await expect(page.getByText("« Bail Durand.pdf » est déposé.")).toBeVisible();
+    await expect(page.getByText(/Bail, \d+ o, déposé le|Bail .* o, déposé le/).first()).toBeVisible();
+    await capture(page, "43-documents");
+    const lien = (await page.getByRole("link", { name: /^Télécharger Bail Durand\.pdf/ }).getAttribute("href"))!;
+    const reponse = await page.request.get(lien);
+    expect(reponse.status()).toBe(200);
+    expect(reponse.headers()["content-type"]).toBe("application/pdf");
+    expect(reponse.headers()["content-disposition"]).toContain("attachment");
+    expect(reponse.headers()["content-security-policy"]).toContain("sandbox");
+    expect(reponse.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(Buffer.compare(await reponse.body(), bail)).toBe(0);                          // le fichier revient octet pour octet
+    await page.goto(fiche);
+    await expect(page.getByRole("heading", { name: "Documents de la location" })).toBeVisible();
+    await expect(page.locator("#documents").getByText("Bail Durand.pdf").first()).toBeVisible();
+
+    // Ce qui n'est pas un PDF léger et sûr est refusé.
+    await page.goto("/documents");
+    await depot("faux.pdf", Buffer.from("ceci n'est pas un pdf"));
+    await expect(page.getByText("Seuls les fichiers PDF sont acceptés. Ce fichier n'en est pas un.")).toBeVisible();
+    await depot("piege.pdf", Buffer.from("%PDF-1.4\n1 0 obj << /S /JavaScript /JS (app.alert(1)) >> endobj\n%%EOF"));
+    await expect(page.getByText(/contient du contenu actif/)).toBeVisible();
+    // Un fichier trop lourd ne part même pas : le navigateur le refuse dès le choix, avant tout envoi.
+    await page.getByLabel("Fichier PDF").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(2 * 1024 * 1024 + 10, 65)]) });
+    await expect(page.getByRole("alert").filter({ hasText: "dépasse la limite de 2 Mo" })).toBeVisible();
+    await page.getByLabel("Fichier PDF").setInputFiles({ name: "enorme.pdf", mimeType: "application/pdf", buffer: Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(5 * 1024 * 1024, 65)]) });
+    await expect(page.getByRole("alert").filter({ hasText: "dépasse la limite de 2 Mo" })).toBeVisible();
+    await expect(page.getByText("« enorme.pdf » est déposé.")).toHaveCount(0);
+
+    // L'espace de l'offre est une limite ferme : réglée à 1,2 Ko, un second PDF est refusé.
+    sql(`update plans set stockage_max_octets = ${bail.length + 400} where code = 'gratuit'`);
+    await page.goto("/documents");
+    await depot("Deuxieme.pdf", await unPdf("Second document avec un texte un peu plus long pour dépasser."));
+    await expect(page.getByText(/Votre espace de documents est plein/)).toBeVisible();
+    sql(`update plans set stockage_max_octets = ${quotaInitial} where code = 'gratuit'`);
+
+    // Les documents d'un compte ne sont jamais accessibles à un autre.
+    const autre = await (await browser.newContext({ locale: "fr-FR" })).newPage();
+    await inscrire(autre, "Ivan", `ivan-${unique}@exemple.test`);
+    expect((await autre.request.get(lien)).status()).toBe(404);
+    expect((await request.get(lien)).headers()["content-type"]).not.toContain("application/pdf");   // ni sans connexion (renvoyé vers la page de connexion)
+
+    // Sur téléphone, rien ne déborde ; supprimer libère l'espace.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/documents");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.getByRole("button", { name: /^Supprimer Bail Durand\.pdf/ }).click();
+    await expect(page.getByText("Aucun document pour l'instant.")).toBeVisible();
+    await expect(page.getByText("0 o utilisés sur 10 Mo")).toBeVisible();
+  } finally {
+    sql(`update plans set stockage_max_octets = ${quotaInitial} where code = 'gratuit'`);   // les autres parcours comptent sur l'espace d'origine
+  }
+});

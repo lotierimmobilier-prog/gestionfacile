@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Les actions serveur reçoivent des fichiers (relevés bancaires, PDF de l'espace de documents : 2 Mo) : 1 Mo par défaut ne suffit pas.
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   // Sortie autonome : le dossier .next/standalone suffit pour faire tourner le site (image Docker).
   output: "standalone",
   poweredByHeader: false,
@@ -10,14 +12,18 @@ const nextConfig: NextConfig = {
   async headers() {
     const csp = ["default-src 'self'", "img-src 'self' data: blob:", "style-src 'self' 'unsafe-inline'", "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"),
       "font-src 'self' data:", "connect-src 'self'" + (process.env.NODE_ENV === "production" ? "" : " ws: http://127.0.0.1:*"), "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join("; ");
-    return [{ source: "/:path*", headers: [
+    return [
+      { source: "/:path*", headers: [
       { key: "Content-Security-Policy", value: csp },
       { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-    ] }];
+    ] },
+      // Le dernier en-tête déclaré l'emporte : un PDF téléchargé reste dans un bac à sable, sans aucune ressource.
+      { source: "/documents/:id/telecharger", headers: [{ key: "Content-Security-Policy", value: "sandbox; default-src 'none'" }] },
+    ];
   },
   turbopack: {
     rules: {

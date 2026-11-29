@@ -4,9 +4,10 @@ import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
 import { BlocDepart } from "@/components/depart";
+import { libelleCategorie, formaterTaille } from "@/lib/depot-pdf";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
-import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
+import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, modifierLocataire, noterRecommande, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
@@ -55,6 +56,7 @@ export default async function FicheLocation({ params, searchParams }: {
   const echeances = (e ?? []) as EcheanceEtat[];
   const { data: postes } = await supabase.from("relances_recommandes").select("relance_id, poste_le, numero").in("relance_id", relances.map((r) => r.id));
   const recommandes = new Map((postes ?? []).map((x) => [x.relance_id as string, x as { poste_le: string; numero: string | null }]));
+  const { data: docsBail } = await supabase.from("documents").select("id, nom, categorie, taille_octets").eq("bail_id", id).order("created_at", { ascending: false }).limit(20);
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
     ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
@@ -299,6 +301,22 @@ export default async function FicheLocation({ params, searchParams }: {
               ))}
             </ul>
           )}
+        </Partie>
+      )}
+
+      {!location.est_demo && (
+        <Partie titre="Documents de la location" id="documents">
+          {(docsBail ?? []).length === 0 ? <p className="text-[15px] text-zinc">Aucun document rangé ici : bail, état des lieux, attestation d'assurance…</p> : (
+            <ul className="divide-y divide-filet text-[15px]">
+              {(docsBail ?? []).map((x) => (
+                <li key={x.id as string} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                  <p className="min-w-0 flex-1 basis-56 break-words"><span className="font-semibold">{x.nom as string}</span> <span className="text-zinc">{libelleCategorie(x.categorie as string)}, {formaterTaille(x.taille_octets as number)}</span></p>
+                  <a href={`/documents/${x.id}/telecharger`} className="font-semibold text-email underline-offset-4 hover:underline">Télécharger<span className="sr-only"> {x.nom as string}</span></a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {gerer && <LienBouton href={`/documents?bail=${id}#ajouter`} ton="contour" className="mt-4">Ajouter un document</LienBouton>}
         </Partie>
       )}
 
