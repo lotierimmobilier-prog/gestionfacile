@@ -6,6 +6,7 @@ import { courrielAvis, courrielQuittance, type Paiement } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
 import { aujourdhuiParis } from "./dates";
 import { preparerNotification } from "./notification-document";
+import { montantsParLocataire } from "./colocation";
 import { composerQuittance } from "./quittance";
 import { quittanceEnPdf } from "./quittance-pdf";
 
@@ -49,32 +50,45 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
       const org = orgs.get(l.organisation_id)!;
       const [{ data: e }, { data: b }] = await Promise.all([
         service.from("echeances_etat").select("*").eq("id", l.echeance_id).single(),
-        service.from("baux").select("mode_charges, lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom, email))").eq("id", l.bail_id).single(),
+        service.from("baux").select("mode_charges, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
       ]);
       const lot = (b as unknown as { lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null } }).lots;
-      const locataires = (b as unknown as { bail_parties: { locataires: { prenom: string; nom: string; email: string | null } }[] }).bail_parties.map((p) => p.locataires);
-      const a = locataires.find((x) => x.email?.trim())?.email?.trim().toLowerCase();
-      if (!a) continue;
+      const locataires = (b as unknown as { bail_parties: { quote_part_bp: number | null; locataires: { id: string; prenom: string; nom: string; email: string | null } }[] }).bail_parties
+        .map((p) => ({ ...p.locataires, quote_part_bp: p.quote_part_bp }));
+      // Chaque colocataire qui a une adresse reçoit son propre courriel ; sans adresse, personne n'est joint et on passe.
+      const destinataires = locataires.filter((x) => x.email?.trim());
+      if (destinataires.length === 0) continue;
       const logement = adresseDe(lot) || lot.designation;
-      const nom = locataires.map((x) => [x.prenom, x.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
+      const nomEnsemble = locataires.map((x) => [x.prenom, x.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
+      const parts = montantsParLocataire(e!.loyer_cents, e!.charges_cents, locataires);
+      const modeCharges = (b as unknown as { mode_charges: "provision" | "forfait" }).mode_charges;
 
-      let envoi;
-      let objet: string;
-      if (l.nature === "avis") {
-        const m = courrielAvis({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, dateEcheance: e!.date_echeance, loyerCents: e!.loyer_cents, chargesCents: e!.charges_cents, resteCents: e!.reste_cents, paiement: org.paiement });
-        objet = m.objet;
-        envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA });
-      } else {
-        const q = composerQuittance({ bailleur: org.bailleur, locataire: nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, loyerCents: e!.loyer_cents, chargesCents: e!.charges_cents,
-          payeCents: e!.paye_cents, statut: e!.statut, modeCharges: (b as unknown as { mode_charges: "provision" | "forfait" }).mode_charges, faitLe: aujourdhuiParis() });
-        const pdf = await quittanceEnPdf(q, org.bailleur, nom, logement, org.marque);
-        const m = courrielQuittance({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, quittance: true });
-        objet = m.objet;
-        envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA, piece: { nom: q.nomFichier, contenu: pdf } });
+      for (const dest of destinataires) {
+        const a = dest.email!.trim().toLowerCase();
+        const part = parts?.get(dest.id);
+        // Avec une répartition, chacun voit sa part ; sans, le bail entier (colocation solidaire, ou un seul locataire : comportement d'origine).
+        const loyerCents = part ? part.loyerCents : e!.loyer_cents, chargesCents = part ? part.chargesCents : e!.charges_cents;
+        const resteCents = part ? Math.max(0, Math.round((e!.reste_cents * (loyerCents + chargesCents)) / Math.max(1, e!.loyer_cents + e!.charges_cents))) : e!.reste_cents;
+        const nom = part ? [dest.prenom, dest.nom].filter(Boolean).join(" ") || "Locataire" : nomEnsemble;
+        let envoi;
+        let objet: string;
+        if (l.nature === "avis") {
+          const m = courrielAvis({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, dateEcheance: e!.date_echeance, loyerCents, chargesCents, resteCents, paiement: org.paiement });
+          objet = m.objet;
+          envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA });
+        } else {
+          const payeCents = part ? loyerCents + chargesCents : e!.paye_cents;
+          const q = composerQuittance({ bailleur: org.bailleur, locataire: nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, loyerCents, chargesCents,
+            payeCents, statut: e!.statut, modeCharges, faitLe: aujourdhuiParis() });
+          const pdf = await quittanceEnPdf(q, org.bailleur, nom, logement, org.marque);
+          const m = courrielQuittance({ bailleur: org.bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, quittance: true });
+          objet = m.objet;
+          envoi = await envoyerCourriel({ ...m, a, bailleur: org.bailleur.nom, repondreA: org.repondreA, piece: { nom: q.nomFichier, contenu: pdf } });
+        }
+        if (envoi.nonConfigure) { bilan.nonConfigure = true; return bilan; }
+        await service.from("envois_emails").insert({ organisation_id: l.organisation_id, bail_id: l.bail_id, nature: l.nature, reference_id: l.echeance_id, destinataire: a, objet: objet.slice(0, 200), statut: envoi.reussi ? "envoye" : "echec", created_by: null });
+        if (!envoi.reussi) bilan.echecs++; else if (l.nature === "avis") bilan.avis++; else bilan.quittances++;
       }
-      if (envoi.nonConfigure) { bilan.nonConfigure = true; return bilan; }
-      await service.from("envois_emails").insert({ organisation_id: l.organisation_id, bail_id: l.bail_id, nature: l.nature, reference_id: l.echeance_id, destinataire: a, objet: objet.slice(0, 200), statut: envoi.reussi ? "envoye" : "echec", created_by: null });
-      if (!envoi.reussi) bilan.echecs++; else if (l.nature === "avis") bilan.avis++; else bilan.quittances++;
     } catch (e) {
       bilan.echecs++;
       console.error("envoi automatique", (e as Error).message);

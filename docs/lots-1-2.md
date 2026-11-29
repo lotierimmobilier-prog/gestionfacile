@@ -639,3 +639,9 @@ les réponses arrivent dans la boîte habituelle. L'envoi réel suppose le SMTP 
 - Calcul des parts : `src/lib/colocation.ts` (`repartirMontant`, plus fort reste, somme exacte au centime).
 - Limites : les paiements restent au niveau du bail ; le lien de l'espace locataire est partagé.
 - À venir (partie 2) : quittance par colocataire, envois automatiques à chacun.
+
+## Colocation (partie 2)
+
+- Quittance par colocataire : `/locations/<id>/document/<échéance>?locataire=<id>`, seulement si une répartition est réglée et l'échéance soldée (loyer et charges partagés séparément, au centime).
+- Envois automatiques : un e-mail par colocataire ayant une adresse, avec sa part si la répartition existe, le montant entier sinon (solidaire). Une ligne de trace par destinataire. Bail à un seul locataire : comportement inchangé.
+- Limite : si un destinataire reçoit son courriel et un autre échoue, l'envoi n'est pas retenté (la base voit un envoi réussi).

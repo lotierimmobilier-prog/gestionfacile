@@ -1,6 +1,7 @@
 import "server-only";
 import { adresseDe } from "@/components/logements";
 import { aujourdhuiParis } from "./dates";
+import { montantsParLocataire } from "./colocation";
 import { lireLocation, nomLocataires } from "./locations";
 import { composerQuittance } from "./quittance";
 import type { Habillage } from "./logo-pdf";
@@ -22,18 +23,29 @@ async function cadre(bailId: string) {
   return { c, supabase, location, bailleur, locataire: nomLocataires(location), logement: adresseDe(location.lot) || location.lot.designation };
 }
 
-export async function pdfQuittance(bailId: string, echeanceId: string) {
+/** Quittance d'une échéance. Avec `locataireId` et une répartition réglée, quittance de la seule part de ce colocataire (échéance soldée uniquement). */
+export async function pdfQuittance(bailId: string, echeanceId: string, locataireId?: string | null) {
   const k = await cadre(bailId);
   if (!k) return null;
   const { data } = await k.supabase.from("echeances_etat").select("*").eq("id", echeanceId).eq("bail_id", bailId).maybeSingle();
   const e = data as EcheanceEtat | null;
   if (!e || e.paye_cents <= 0 || e.nature !== "loyer") return null;
+  let locataire = k.locataire, loyerCents = e.loyer_cents, chargesCents = e.charges_cents, payeCents = e.paye_cents;
+  if (locataireId) {
+    const part = montantsParLocataire(e.loyer_cents, e.charges_cents, k.location.locataires)?.get(locataireId);
+    const p = k.location.locataires.find((x) => x.id === locataireId);
+    // Pas de répartition, ou échéance non soldée : on ne délivre pas de quittance partielle par personne.
+    if (!part || !p || e.statut !== "paye") return null;
+    locataire = [p.prenom, p.nom].filter(Boolean).join(" ") || "Locataire";
+    loyerCents = part.loyerCents; chargesCents = part.chargesCents; payeCents = part.loyerCents + part.chargesCents;
+  }
   const q = composerQuittance({
-    bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, periodeDebut: e.periode_debut, periodeFin: e.periode_fin,
-    loyerCents: e.loyer_cents, chargesCents: e.charges_cents, payeCents: e.paye_cents, statut: e.statut,
+    bailleur: k.bailleur, locataire, logement: k.logement, periodeDebut: e.periode_debut, periodeFin: e.periode_fin,
+    loyerCents, chargesCents, payeCents, statut: e.statut,
     modeCharges: k.location.mode_charges, faitLe: aujourdhuiParis(),
   });
-  return { ...k, echeance: e, nomFichier: q.nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, k.locataire, k.logement, k.c.marque) };
+  const nomFichier = locataireId ? q.nomFichier.replace(".pdf", `-${locataire.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`) : q.nomFichier;
+  return { ...k, echeance: e, nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, locataire, k.logement, k.c.marque) };
 }
 
 /** Lettre de relance, à partir de données déjà lues : sert aussi au passage automatique, sans session. */

@@ -1337,3 +1337,18 @@ describe("colocation : répartition du loyer", () => {
     expect(partsDuBail([{ id: "a", quote_part_bp: 10000 }])).toBeNull();
   });
 });
+
+describe("colocation : montants par locataire", () => {
+  it("rend exactement le loyer et les charges, séparément", async () => {
+    const { montantsParLocataire } = await import("../colocation");
+    const m = montantsParLocataire(100001, 5000, [{ id: "a", quote_part_bp: 3334 }, { id: "b", quote_part_bp: 3333 }, { id: "c", quote_part_bp: 3333 }])!;
+    const v = [...m.values()];
+    expect(v.reduce((s, x) => s + x.loyerCents, 0)).toBe(100001);
+    expect(v.reduce((s, x) => s + x.chargesCents, 0)).toBe(5000);
+  });
+  it("rend null si la colocation est solidaire", async () => {
+    const { montantsParLocataire } = await import("../colocation");
+    expect(montantsParLocataire(80000, 0, [{ id: "a" }, { id: "b" }])).toBeNull();
+    expect(montantsParLocataire(80000, 0, [{ id: "a", quote_part_bp: 10000 }])).toBeNull();
+  });
+});

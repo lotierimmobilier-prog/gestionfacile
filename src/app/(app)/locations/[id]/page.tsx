@@ -118,6 +118,12 @@ export default async function FicheLocation({ params, searchParams }: {
                       {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> de {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
                     </a>
                   )}
+                  {x.paye_cents > 0 && x.nature === "loyer" && x.statut === "paye" && partsDuBail(location.locataires) && location.locataires.map((p) => (
+                    <a key={p.id} href={`/locations/${id}/document/${x.id}?locataire=${p.id}`} target="_blank" rel="noopener"
+                      className="rounded-full border border-filet px-4 py-2 text-sm font-semibold text-email hover:bg-email-pale">
+                      Quittance de {p.prenom || p.nom}<span className="sr-only"> pour {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
+                    </a>
+                  ))}
                 </li>
               ))}
             </ul>

@@ -45,3 +45,16 @@ export function partsDuBail(locataires: { id: string; quote_part_bp?: number | n
   const parts = locataires.map((l) => ({ id: l.id, bp: l.quote_part_bp as number }));
   return parts.reduce((s, p) => s + p.bp, 0) === 10000 ? parts : null;
 }
+
+export type MontantsPart = { loyerCents: number; chargesCents: number };
+
+/**
+ * Loyer et charges revenant à chaque colocataire. Les deux montants sont partagés séparément, chacun au centime près : les parts
+ * ajoutées redonnent exactement le loyer et exactement les charges. Null si la colocation est solidaire (chacun répond du tout).
+ */
+export function montantsParLocataire(loyerCents: number, chargesCents: number, locataires: { id: string; quote_part_bp?: number | null }[]): Map<string, MontantsPart> | null {
+  const parts = partsDuBail(locataires);
+  if (!parts) return null;
+  const loyers = repartirMontant(loyerCents, parts), charges = repartirMontant(chargesCents, parts);
+  return new Map(parts.map((p) => [p.id, { loyerCents: loyers.get(p.id)!, chargesCents: charges.get(p.id)! }]));
+}
