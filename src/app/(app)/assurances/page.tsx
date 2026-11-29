@@ -26,10 +26,10 @@ export default async function Assurances({ searchParams }: { searchParams: Promi
   const [{ data: k }, { data: a }, { data: h }, locations] = await Promise.all([
     supabase.from("contrats_gli").select("*").eq("organisation_id", c.organisation.id).order("created_at"),
     supabase.from("adhesions_gli").select("*").eq("organisation_id", c.organisation.id),
-    supabase.from("cotisations_gli").select("id, contrat_id, mois, nb, assiette_cents, total_cents, facture_cents, marge_cents, statut, payee_le").eq("organisation_id", c.organisation.id).order("mois", { ascending: false }),
+    supabase.from("cotisations_gli").select("*").eq("organisation_id", c.organisation.id).order("mois", { ascending: false }),
     lireLocations(c.organisation.id),
   ]);
-  const contrats = (k ?? []) as Contrat[], adhesions = (a ?? []) as Adhesion[], cotisations = (h ?? []) as Cotisation[];
+  const contrats = ((k ?? []) as Contrat[]).map((x) => ({ ...x, marge_taux: Number(x.marge_taux ?? 0) })), adhesions = (a ?? []) as Adhesion[], cotisations = ((h ?? []) as Cotisation[]).map((x) => ({ ...x, marge_cents: x.marge_cents ?? 0, facture_cents: x.facture_cents ?? x.total_cents }));
   const actives = locations.filter((l) => l.statut === "actif" && !l.est_demo);
   const couverte = (bail: string) => adhesions.find((x) => x.bail_id === bail && !x.date_fin);
   const gerer = peutGerer(c.role), comptable = peutComptabiliser(c.role);

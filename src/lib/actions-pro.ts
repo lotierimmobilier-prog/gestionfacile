@@ -73,7 +73,7 @@ export async function creerContratGli(_: Retour, f: FormData): Promise<Retour> {
   const marge = texte(f, "marge") ? Number(texte(f, "marge").replace(",", ".")) : 0;
   if (!(marge >= 0 && tauxGli + marge <= 15)) return { erreur: "La marge ne peut pas être négative, et le taux facturé (cotisation et marge) ne peut pas dépasser 15 %." };
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("creer_contrat_gli", { p_org: organisation.id, p_assureur: texte(f, "assureur"), p_numero: texte(f, "numero"), p_taux: tauxGli, p_date_debut: texte(f, "date_debut"), p_marge: marge });
+  const { error } = await supabase.rpc("creer_contrat_gli", { p_org: organisation.id, p_assureur: texte(f, "assureur"), p_numero: texte(f, "numero"), p_taux: tauxGli, p_date_debut: texte(f, "date_debut"), ...(marge > 0 ? { p_marge: marge } : {}) });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
   return { info: "Contrat enregistré." };
