@@ -1,3 +1,4 @@
+import { ChampsAdresse } from "@/components/champs-adresse";
 import { Formulaire } from "@/components/formulaires";
 import { Registre, STATUTS } from "@/components/logements";
 import { Bouton, Champ, LienBouton, Partie, Plaque, classeSaisie } from "@/components/ui";
@@ -71,13 +72,7 @@ export default async function Biens() {
               <Champ libelle="Désignation" aide="Le nom que vous donnez à ce logement pour le reconnaître : « T2 rue des Lilas », « Garage n° 4 »… Il figurera sur vos documents.">
                 <input name="designation" required maxLength={120} placeholder="T2 rue des Lilas" className={classeSaisie} />
               </Champ>
-              <Champ libelle="Adresse" aide="Numéro et rue. Le numéro s'inscrit sur la plaque du logement. Vous compléterez le reste de la fiche plus tard.">
-                <input name="adresse" autoComplete="off" className={classeSaisie} />
-              </Champ>
-              <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
-                <Champ libelle="Code postal"><input name="code_postal" inputMode="numeric" maxLength={5} className={classeSaisie} /></Champ>
-                <Champ libelle="Ville"><input name="ville" className={classeSaisie} /></Champ>
-              </div>
+              <ChampsAdresse aide="Numéro et rue : choisissez une proposition, le code postal et la ville se remplissent. Le numéro s'inscrit sur la plaque du logement. Vous compléterez le reste de la fiche plus tard." />
             </Formulaire>
           )}
         </Partie>

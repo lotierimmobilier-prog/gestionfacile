@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChampsAdresse } from "@/components/champs-adresse";
 import { Formulaire } from "@/components/formulaires";
 import { Champ, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerLogement } from "@/lib/actions-depenses";
@@ -33,11 +34,7 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
           <fieldset disabled={lecture} className="space-y-4">
             <input type="hidden" name="id" value={lot.id} />
             <Champ libelle="Désignation"><input name="designation" required defaultValue={lot.designation} className={classeSaisie} /></Champ>
-            <Champ libelle="Adresse"><input name="adresse" defaultValue={lot.adresse ?? ""} className={classeSaisie} /></Champ>
-            <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
-              <Champ libelle="Code postal"><input name="code_postal" inputMode="numeric" maxLength={5} defaultValue={lot.code_postal ?? ""} className={classeSaisie} /></Champ>
-              <Champ libelle="Ville"><input name="ville" defaultValue={lot.ville ?? ""} className={classeSaisie} /></Champ>
-            </div>
+            <ChampsAdresse defaut={lot} />
             <div className="grid gap-4 sm:grid-cols-3">
               <Champ libelle="Type de bien">
                 <select name="type" defaultValue={lot.type} className={classeSaisie}>{Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>

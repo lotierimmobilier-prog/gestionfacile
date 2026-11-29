@@ -1,3 +1,4 @@
+import { ChampsAdresse } from "@/components/champs-adresse";
 import { Formulaire } from "@/components/formulaires";
 import { LogoAgence } from "@/components/marque";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
@@ -100,11 +101,7 @@ export default async function Parametres() {
                 <Champ libelle="Numéro de TVA intracommunautaire"><input name="tva_intracom" defaultValue={m?.tva_intracom ?? ""} className={classeSaisie} /></Champ>
                 <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={m?.telephone ?? ""} className={classeSaisie} /></Champ>
               </div>
-              <Champ libelle="Adresse du siège"><input name="adresse" defaultValue={m?.adresse ?? ""} className={classeSaisie} /></Champ>
-              <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
-                <Champ libelle="Code postal"><input name="code_postal" inputMode="numeric" defaultValue={m?.code_postal ?? ""} className={classeSaisie} /></Champ>
-                <Champ libelle="Ville"><input name="ville" defaultValue={m?.ville ?? ""} className={classeSaisie} /></Champ>
-              </div>
+              <ChampsAdresse libelleAdresse="Adresse du siège" defaut={m ?? undefined} />
               <Champ libelle="Adresse e-mail de contact"><input name="email_contact" type="email" defaultValue={m?.email_contact ?? ""} className={classeSaisie} /></Champ>
             </fieldset>
 
@@ -132,11 +129,7 @@ export default async function Parametres() {
         {proprietaire ? (
           <Formulaire action={enregistrerBailleur} envoyer="Enregistrer" className="mt-4 max-w-2xl">
             <Champ libelle="Nom du bailleur" aide="Votre nom, ou celui de la société ou de l'indivision qui loue."><input name="nom" required defaultValue={c.organisation.nom} autoComplete="name" className={classeSaisie} /></Champ>
-            <Champ libelle="Adresse du bailleur"><input name="adresse" required defaultValue={c.organisation.adresse ?? ""} autoComplete="street-address" className={classeSaisie} /></Champ>
-            <div className="grid grid-cols-[8rem_1fr] gap-3">
-              <Champ libelle="Code postal du bailleur"><input name="code_postal" required inputMode="numeric" pattern="[0-9]{5}" defaultValue={c.organisation.code_postal ?? ""} autoComplete="postal-code" className={classeSaisie} /></Champ>
-              <Champ libelle="Ville du bailleur"><input name="ville" required defaultValue={c.organisation.ville ?? ""} autoComplete="address-level2" className={classeSaisie} /></Champ>
-            </div>
+            <ChampsAdresse requis libelleAdresse="Adresse du bailleur" libelleCp="Code postal du bailleur" libelleVille="Ville du bailleur" defaut={c.organisation} />
           </Formulaire>
         ) : <p className="mt-3 text-zinc">Seul le titulaire du compte règle ces informations.</p>}
       </Partie>

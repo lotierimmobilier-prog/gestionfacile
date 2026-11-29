@@ -1,3 +1,4 @@
+import { communesDuCodePostal, suggestionsAdresse } from "../adresse";
 import { describe, expect, it } from "vitest";
 import { euros } from "../argent";
 import { peutComptabiliser, peutGerer, peutLire, estRoleDeGestion } from "../droits";
@@ -976,5 +977,33 @@ describe("liaison avec Signabail et Constatio : messages signés", () => {
   });
   it("l'empreinte est le SHA-256 du fichier", () => {
     expect(empreinteSha256(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+});
+
+describe("aide à la saisie des adresses", () => {
+  it("lit les communes d'un code postal et ignore un code invalide", async () => {
+    const urls: string[] = [];
+    const chercher = async (u: string) => { urls.push(u); return [{ nom: "CAPENDU", code: "11064" }, { nom: 3 }, {}]; };
+    expect(await communesDuCodePostal("11700", chercher)).toEqual(["CAPENDU"]);
+    expect(urls[0]).toContain("codePostal=11700");
+    expect(await communesDuCodePostal("117", chercher)).toEqual([]);
+    expect(urls).toHaveLength(1);
+  });
+  it("lit les adresses proposées, sans doublon ni résultat incomplet, et limite au code postal connu", async () => {
+    const urls: string[] = [];
+    const ok = { properties: { name: "2 Rue du Collège", postcode: "11700", city: "Capendu" } };
+    const chercher = async (u: string) => { urls.push(u); return { features: [ok, ok, { properties: { name: "x", postcode: "abc", city: "Y" } }, { properties: {} }] }; };
+    expect(await suggestionsAdresse("2 rue du col", "11700", chercher)).toEqual([
+      { libelle: "2 Rue du Collège, 11700 Capendu", adresse: "2 Rue du Collège", code_postal: "11700", ville: "Capendu" },
+    ]);
+    expect(urls[0]).toContain("postcode=11700");
+    expect(await suggestionsAdresse("2 ", null, chercher)).toEqual([]);
+    expect(urls).toHaveLength(1);
+  });
+  it("renvoie une liste vide, sans planter, quand le service est indisponible ou répond autre chose", async () => {
+    const panne = async () => { throw new Error("hors service"); };
+    expect(await communesDuCodePostal("11700", panne)).toEqual([]);
+    expect(await suggestionsAdresse("2 rue du collège", null, panne)).toEqual([]);
+    expect(await suggestionsAdresse("2 rue du collège", null, async () => "n'importe quoi")).toEqual([]);
   });
 });
