@@ -33,6 +33,7 @@ export default async function Biens() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LienBouton href="/immeubles" ton="contour">Voir les immeubles</LienBouton>
+          <LienBouton href="/candidats" ton="contour">Candidats locataires</LienBouton>
           {exemple && gerer && <form action={supprimerExemple}><Bouton ton="contour">Supprimer l'exemple</Bouton></form>}
         </div>
       </header>

@@ -1253,3 +1253,19 @@ describe("synthèse d'un immeuble", () => {
     expect(s.loues).toBe(2); expect(s.loyersCents).toBe(155000);
   });
 });
+
+import { libelleStatutCandidat, nomCandidat, parStatut } from "../candidats";
+describe("candidats locataires", () => {
+  const c = (id: string, statut: string, cree: string, prenom = "") => ({ id, lot_id: "L", prenom, nom: id, email: null, telephone: null, statut, date_visite: null, revenus_mensuels_cents: null, notes: null, created_at: cree });
+  it("range les candidats par statut dans l'ordre du dossier, les plus récents d'abord, sans statut vide", () => {
+    const g = parStatut([c("a", "retenu", "2026-11-01"), c("b", "nouveau", "2026-11-02"), c("c", "nouveau", "2026-11-05"), c("d", "refuse", "2026-10-01")]);
+    expect(g.map((x) => x.code)).toEqual(["nouveau", "retenu", "refuse"]);
+    expect(g[0].candidats.map((x) => x.id)).toEqual(["c", "b"]);
+  });
+  it("compose le nom et rend le code d'un statut inconnu", () => {
+    expect(nomCandidat({ prenom: "Hugo", nom: "Marty" })).toBe("Hugo Marty");
+    expect(nomCandidat({ prenom: "", nom: "Marty" })).toBe("Marty");
+    expect(libelleStatutCandidat("visite")).toBe("Visite prévue");
+    expect(libelleStatutCandidat("zzz")).toBe("zzz");
+  });
+});

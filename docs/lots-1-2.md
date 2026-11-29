@@ -617,3 +617,9 @@ ont été retirées des offres (`20261127000035_retirer_fonctions_absentes.sql`)
 Migration `20261127000037_immeubles.sql`, vérifications `supabase/tests/99_immeubles.sql` (14). Page `/immeubles` (bouton sur la page Biens) : un immeuble (nom, adresse, notes) regroupe des logements ; il affiche le nombre
 de logements, de loués, de vacants et les loyers mensuels hors charges (`src/lib/immeubles.ts`, calcul sur entiers, un logement n'est compté loué qu'une fois). Un logement se rattache depuis la liste de l'immeuble
 ou sa propre fiche, et peut être détaché ; supprimer un immeuble garde ses logements. Toutes les offres ; cloisonné par compte (la base refuse l'immeuble d'un autre compte).
+
+## Candidats locataires
+
+Migration `20261127000038_candidats.sql`, vérifications `supabase/tests/99_candidats.sql` (15). Page `/candidats` (bouton sur la page Biens) : un candidat est rattaché à un logement et avance par statuts (nouveau, visite prévue,
+dossier reçu, retenu, refusé) ; contact en un appui (appeler, écrire), revenus déclarés, date de visite, notes ; « Créer la location » pour un candidat retenu. Données minimales : aucune pièce d'identité ni justificatif
+n'est conservé ; un candidat s'efface à tout moment et ses données sont supprimées (droit à l'effacement). Toutes les offres ; cloisonné par compte ; le lecteur consulte sans modifier.
