@@ -693,3 +693,11 @@ Migration 50 (`paliers_tarifs`) : le prix mensuel TTC de l'offre Plus dépend du
 ## Offre Pro : suppléments par option, réglés dans l'administration
 
 Migration 51 : table `options_pro` (supplément mensuel TTC en centimes, 0 = incluse, option désactivable) et paliers `pro` (mêmes que Plus au départ, modifiables). Administration, rubrique « Offre Pro Agence : suppléments mensuels par option » (enregistrement automatique, via `admin_regler_option_pro`). La page « Pour les pros » affiche le curseur de logements et les options cochables, avec le total mensuel. « Sans durée d'engagement » figure dans la FAQ, le curseur et la page Pro (à reprendre dans les conditions générales quand le paiement sera ouvert).
+
+## Mandats : recherche et fiche · CRG · référence fiscale · reprise Signabail · appels de loyer (2026-11-29)
+
+- **Mandats** : champ de recherche (numéro, nom, e-mail, logement) ; chaque résultat ouvre la fiche `/mandats/[id]` (IBAN, espace en ligne, logements).
+- **CRG** : période par défaut = mois en cours ; une période sur plusieurs mois s'écrit en toutes lettres ; alerte quand aucun logement n'est rattaché au mandat (cause d'un compte rendu à zéro).
+- **Référence fiscale** du logement (`lots.reference_fiscale`, migration 52), saisie sur la fiche du logement.
+- **Reprise complète d'un bail signé avec Signabail** : message v2 avec bloc `reprise` (voir `docs/liaison/README.md`). Le code d'envoi reste à ajouter dans le dépôt Signabail.
+- **Appels de loyer** : menu `/appels-de-loyer` (migration 53) : choix du mois, locations cochées, envoi par e-mail (quittance du mois écoulé + appel), aperçu PDF, trace de chaque envoi. Nécessite le SMTP pour l'envoi ; l'aperçu PDF marche sans.
