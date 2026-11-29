@@ -359,3 +359,15 @@ Migration `20261127000017_offre_gratuite.sql` (décisions du dirigeant du 29 nov
   publiques (accueil, questions fréquentes, `llms.txt`, données structurées), qui la lisent à chaque visite.
   Baisser la limite ne retire aucun logement : un compte qui la dépasse garde les siens, sans pouvoir en ajouter.
   Chaque changement est tracé dans `admin_journal` (qui, quand, avant, après).
+
+## Préparation du lancement (29 novembre 2026)
+
+- **Compte** : mot de passe oublié (`/mot-de-passe-oublie`), arrivée des liens reçus par e-mail (`/auth/retour`, empreinte
+  à usage unique), changement de mot de passe, acceptation des conditions à l'inscription (date gardée avec le compte).
+- **Pages légales** : `/mentions-legales`, `/conditions`, `/confidentialite`. L'identité de l'éditeur et de l'hébergeur
+  vient de variables d'environnement (`src/contenu/editeur.ts`). Textes en projet, à faire relire par un avocat.
+- **Données personnelles** : export complet du compte en JSON depuis les paramètres (titulaire seulement).
+- **Locataire** : nom, e-mail et téléphone se corrigent depuis la fiche de la location.
+- **Sécurité** : en-têtes (politique de contenu, HSTS, anti-cadre), page introuvable et page d'erreur sans détail technique.
+- **Exploitation** : `Dockerfile` (serveur autonome), `/api/sante`, `npm run verifier:lancement`, modèles d'e-mails de
+  connexion dans `deploiement/emails/`. Marche à suivre complète : `docs/mise-en-ligne.md`.

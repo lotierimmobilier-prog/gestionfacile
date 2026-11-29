@@ -4,6 +4,7 @@ import { reglerRelancesAuto } from "@/lib/actions-locations";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, estProprietaire, peutGerer } from "@/lib/droits";
+import { contactEditeur } from "@/contenu/editeur";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Role } from "@/lib/types";
@@ -22,6 +23,7 @@ export default async function Parametres() {
     supabase.from("reglages_relances").select("automatique").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
   const relancesAuto = reglage?.automatique ?? false;
+  const contact = contactEditeur();
   const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
   const m = c.marque;
   const proprietaire = estProprietaire(c.role);
@@ -140,6 +142,14 @@ export default async function Parametres() {
       <Partie titre="Modèles de courriers">
         <p className="max-w-2xl text-[15px] text-zinc">Les lettres de relance partent avec un texte prêt à l'emploi. Vous pouvez le réécrire à votre façon.</p>
         <LienBouton href="/modeles" ton="contour" className="mt-4">Voir les modèles</LienBouton>
+      </Partie>
+
+      <Partie titre="Vos données et votre accès" id="donnees">
+        <p className="max-w-2xl text-[15px] text-zinc">Vos données vous appartiennent. Vous pouvez en télécharger une copie complète à tout moment. Pour fermer votre compte, écrivez-nous{contact ? ` à ${contact}` : ""} : nous supprimons vos données, sauf celles que la loi impose de conserver.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {proprietaire && <a href="/parametres/export" className="inline-flex min-h-12 items-center rounded-full bg-email-pale px-5 font-semibold text-email hover:bg-email hover:text-white">Télécharger mes données</a>}
+          <LienBouton href="/nouveau-mot-de-passe" ton="contour">Changer de mot de passe</LienBouton>
+        </div>
       </Partie>
 
       <Partie titre="Équipe">

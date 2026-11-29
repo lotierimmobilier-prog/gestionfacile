@@ -33,7 +33,7 @@ const TACHES = [
   { titre: "La révision annuelle", texte: "À la date prévue, le nouveau loyer est calculé avec l'indice de référence des loyers. La hausse est refusée pour un logement classé F ou G." },
   { titre: "Les charges", texte: "Les provisions versées sont comparées aux charges réelles ; le solde à réclamer ou à rendre est calculé pour vous." },
   { titre: "Le dépôt de garantie", texte: "Son montant est contrôlé à la création du bail, et l'échéance de restitution vous est rappelée au départ du locataire." },
-  { titre: "Les échéances de l'année", texte: "Attestation d'assurance du locataire, entretien de la chaudière, fin de bail : le tableau de bord vous dit quoi faire, et quand." },
+  { titre: "Les relances d'impayés", texte: "Rappel à six jours, puis à douze et à quinze, mise en demeure à trente : les lettres sont prêtes, à vos couleurs et avec vos mots." },
   { titre: "L'aide à la déclaration", texte: "Les loyers encaissés et les dépenses de l'année sont regroupés pour préparer votre déclaration de revenus fonciers." },
 ];
 

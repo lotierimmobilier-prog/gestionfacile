@@ -1,0 +1,8 @@
+<!-- Modèle d'e-mail à coller dans Supabase : Authentication, Email Templates. Le lien passe par le site, qui vérifie l'empreinte. -->
+<div style="font-family: Arial, Helvetica, sans-serif; color: #011331; max-width: 520px; margin: 0 auto; padding: 24px;">
+  <p style="font-size: 22px; font-weight: bold; margin: 0 0 16px;">Quittancio</p>
+  <h1 style="font-size: 20px; margin: 0 0 12px;">Confirmez votre adresse e-mail</h1>
+  <p style="font-size: 16px; line-height: 1.5;">Bienvenue. Pour activer votre compte, confirmez que cette adresse est bien la vôtre.</p>
+  <p style="margin: 24px 0;"><a href="{{ .SiteURL }}/auth/retour?token_hash={{ .TokenHash }}&type=signup" style="background: #0476c0; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 999px; font-weight: bold;">Activer mon compte</a></p>
+  <p style="font-size: 14px; color: #556274; line-height: 1.5;">Ce lien est valable une heure et ne sert qu'une fois. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : rien ne changera.</p>
+</div>

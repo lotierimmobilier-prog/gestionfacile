@@ -18,6 +18,7 @@ async function inscrire(page: Page, prenom: string, email: string) {
   await page.getByLabel("Nom", { exact: true }).fill("Recette");
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe").fill("phrase de passe de recette");
+  await page.getByRole("checkbox", { name: /J'accepte les conditions générales/ }).check();
   await page.getByRole("button", { name: "Créer mon compte" }).click();
   await expect(page).toHaveURL(/\/bienvenue/);
 }
@@ -788,4 +789,85 @@ test("relances automatiques : calendrier, option du compte, passage quotidien, m
   await page.getByRole("button", { name: "Noter le recommandé" }).click();
   await expect(page.getByText(/Postée en recommandé le .*, n° 1A 123 456 7890 1\./)).toBeVisible();
   await capture(page, "38-mise-en-demeure-recommande");
+});
+
+test("avant lancement : pages légales, mot de passe oublié, correction d'un locataire, export des données", async ({ page, request }) => {
+  // Pages légales ouvertes à tous, en-têtes de sécurité en place, contrôle de santé.
+  for (const [chemin, titre] of [["/mentions-legales", "Mentions légales"], ["/conditions", "Conditions générales d'utilisation"], ["/confidentialite", "Politique de confidentialité"]]) {
+    await page.goto(chemin);
+    await expect(page.getByRole("heading", { level: 1, name: titre })).toBeVisible();
+  }
+  const accueil = await request.get("/");
+  expect(accueil.headers()["x-frame-options"]).toBe("DENY");
+  expect(accueil.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(await (await request.get("/api/sante")).json()).toEqual({ etat: "ok" });
+
+  // Sans accepter les conditions, pas de compte.
+  const email = `nina-${unique}@exemple.test`;
+  await page.goto("/inscription");
+  await page.getByLabel("Prénom").fill("Nina");
+  await page.getByLabel("Nom", { exact: true }).fill("Recette");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill("phrase de passe de recette");
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByText("Pour créer un compte, acceptez les conditions générales d'utilisation.")).toBeVisible();
+  await page.getByRole("checkbox", { name: /J'accepte les conditions générales/ }).check();
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/bienvenue/);
+  await page.getByRole("checkbox", { name: /exemple/i }).uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+
+  expect((await page.goto("/page-qui-n-existe-pas"))?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Cette page n'existe pas." })).toBeVisible();
+
+  // Une faute de frappe dans l'e-mail du locataire se corrige.
+  await ajouterLogement(page, "T2 des Lilas");
+  await page.goto("/locations");
+  await page.getByLabel("Nom du locataire", { exact: true }).fill("Durant");
+  await page.getByLabel("Date d'entrée").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+  await page.getByLabel("Loyer mensuel hors charges (€)").fill("600");
+  await page.getByRole("button", { name: "Créer la location" }).click();
+  await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+  await page.getByText("Durant, sans adresse e-mail").click();
+  await page.getByLabel("Nom", { exact: true }).fill("Durand");
+  await page.getByLabel("E-mail du locataire").fill("camille.durand@exemple.test");
+  await page.getByRole("button", { name: "Enregistrer le locataire" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Durand" })).toBeVisible();
+  await expect(page.getByText("Durand, camille.durand@exemple.test")).toBeVisible();
+
+  // Export des données : le titulaire reçoit tout son compte, et rien d'autre.
+  await page.goto("/parametres");
+  const exportation = await page.request.get((await page.getByRole("link", { name: "Télécharger mes données" }).getAttribute("href"))!);
+  const donnees = await exportation.json();
+  expect(donnees.lots).toHaveLength(1);
+  expect(donnees.locataires[0]).toMatchObject({ nom: "Durand", email: "camille.durand@exemple.test" });
+
+  // Mot de passe oublié : même réponse que le compte existe ou non, puis le lien reçu ouvre le changement.
+  await page.context().clearCookies();
+  await page.goto("/connexion");
+  await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
+  await expect(page.getByRole("heading", { name: "Mot de passe oublié" })).toBeVisible();
+  await page.getByLabel("Adresse e-mail").fill("inconnu@exemple.test");
+  await page.getByRole("button", { name: "Recevoir le lien" }).click();
+  await expect(page.getByText("Si un compte existe avec cette adresse, un e-mail vient de partir.")).toBeVisible();
+  const env = Object.fromEntries((await import("node:fs")).readFileSync(".env.local", "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  const lien = await (await request.post(`${env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/generate_link`, {
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }, data: { type: "recovery", email } })).json();
+  await page.goto(`/auth/retour?token_hash=${lien.hashed_token}&type=recovery`);
+  await expect(page.getByRole("heading", { name: "Nouveau mot de passe" })).toBeVisible();
+  await page.getByLabel("Nouveau mot de passe").fill("une autre phrase de passe");
+  await page.getByLabel("Confirmez le mot de passe").fill("une phrase différente");
+  await page.getByRole("button", { name: "Enregistrer le mot de passe" }).click();
+  await expect(page.getByText("Les deux mots de passe ne sont pas identiques.")).toBeVisible();
+  await page.getByLabel("Confirmez le mot de passe").fill("une autre phrase de passe");
+  await page.getByRole("button", { name: "Enregistrer le mot de passe" }).click();
+  await expect(page).toHaveURL(/\/tableau-de-bord/);
+  // Le lien ne sert qu'une fois, et le nouveau mot de passe ouvre bien la session.
+  await page.context().clearCookies();
+  await page.goto(`/auth/retour?token_hash=${lien.hashed_token}&type=recovery`);
+  await expect(page.getByText("Ce lien n'est plus valable")).toBeVisible();
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill("une autre phrase de passe");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/tableau-de-bord/);
 });

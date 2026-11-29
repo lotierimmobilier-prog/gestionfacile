@@ -29,6 +29,10 @@ export default function Inscription() {
         <Champ libelle="Mot de passe" aide="Au moins 10 caractères. Une phrase courte est plus sûre et plus facile à retenir qu'un mot compliqué.">
           <input name="mot_de_passe" type="password" autoComplete="new-password" minLength={10} required className={classeSaisie} />
         </Champ>
+        <label className="flex items-start gap-3 text-[15px]">
+          <input type="checkbox" name="conditions" required className="mt-1 h-5 w-5 accent-(--color-email)" />
+          <span>J'accepte les <Link href="/conditions" target="_blank" className="font-semibold text-email underline-offset-4 hover:underline">conditions générales d'utilisation</Link> et j'ai lu la <Link href="/confidentialite" target="_blank" className="font-semibold text-email underline-offset-4 hover:underline">politique de confidentialité</Link>.</span>
+        </label>
       </Formulaire>
       <p className="mt-6 text-[15px] text-zinc">Déjà inscrit ? <Link href="/connexion" className="font-semibold text-email underline-offset-4 hover:underline">Se connecter</Link></p>
     </div>

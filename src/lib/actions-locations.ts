@@ -198,3 +198,17 @@ export async function reglerRelancesAuto(_: Retour, f: FormData): Promise<Retour
   revalidatePath("/", "layout");
   return { info: actif ? "Relances automatiques activées. Le premier passage aura lieu demain matin." : "Relances automatiques désactivées." };
 }
+
+/** Corrige l'identité ou les coordonnées d'un locataire. Les règles d'accès de la base décident qui le peut. */
+export async function modifierLocataire(_: Retour, f: FormData): Promise<Retour> {
+  const nom = texte(f, "nom"), email = texte(f, "email").toLowerCase();
+  if (!nom) return { erreur: "Le nom du locataire est obligatoire." };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { erreur: "Cette adresse e-mail n'est pas valide. Exemple : camille.durand@exemple.fr" };
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.from("locataires").update({ civilite: texte(f, "civilite") || null, prenom: texte(f, "prenom"), nom, email: email || null, telephone: texte(f, "telephone") || null })
+    .eq("id", texte(f, "locataire")).select("id");
+  if (error) return { erreur: lireErreur(error).message };
+  if (!data?.length) return { erreur: "Votre rôle ne permet pas cette action." };
+  revalidatePath("/", "layout");
+  return { info: "Locataire mis à jour." };
+}

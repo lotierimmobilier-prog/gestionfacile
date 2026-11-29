@@ -1,0 +1,73 @@
+# Mise en ligne de Quittancio
+
+Ce document est la marche à suivre pour ouvrir le site. Chaque étape dit qui la fait et comment la vérifier.
+Aucun secret ne s'écrit ici ni dans le dépôt, qui est public.
+
+## 1. La base de données (Supabase)
+
+1. Créer un projet Supabase en Europe (région Paris ou Francfort). Noter l'adresse du projet, la clé « anon » et la clé
+   « service_role ».
+2. Appliquer les migrations, dans l'ordre des noms de fichiers de `supabase/migrations/` :
+   `supabase link --project-ref <ref>` puis `supabase db push`.
+3. Authentication, URL Configuration : « Site URL » = `https://quittancio.fr` ; ajouter `https://quittancio.fr/**` aux
+   adresses de redirection.
+4. Authentication, Providers, Email : laisser « Confirm email » activé.
+5. Authentication, SMTP Settings : brancher la boîte d'envoi (voir étape 3).
+6. Authentication, Email Templates : coller `deploiement/emails/confirmation.html` (Confirm signup) et
+   `deploiement/emails/mot-de-passe.html` (Reset password).
+7. Désigner l'administrateur de la plateforme, une fois son compte créé sur le site, depuis l'éditeur SQL :
+   `select public.admin_designer('adresse@de-l-administrateur');`
+8. Activer les sauvegardes quotidiennes du projet (offre Pro de Supabase) avant d'accueillir de vrais comptes.
+
+## 2. Le site
+
+Le site est une image Docker (`Dockerfile`). Construction :
+
+    docker build -t quittancio \
+      --build-arg NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co \
+      --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=<clé anon> \
+      --build-arg NEXT_PUBLIC_URL_SITE=https://quittancio.fr .
+
+Variables à donner au conteneur à l'exécution (liste complète et commentée dans `.env.example`) :
+
+| Groupe | Variables |
+|---|---|
+| Base | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
+| Site | `NEXT_PUBLIC_URL_SITE`, `CLE_CHIFFREMENT` (`openssl rand -hex 32`, à ne jamais changer ensuite), `CRON_SECRET` (`openssl rand -hex 32`) |
+| E-mails | `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` (hôte `smtp.hostinger.com`, port 465 par défaut) |
+| Pages légales | `EDITEUR_RAISON_SOCIALE`, `EDITEUR_FORME_JURIDIQUE`, `EDITEUR_SIREN`, `EDITEUR_ADRESSE`, `EDITEUR_DIRECTEUR_PUBLICATION`, `EDITEUR_CONTACT`, `HEBERGEUR_NOM`, `HEBERGEUR_ADRESSE` |
+
+Contrôle : `npm run verifier:lancement` (dans le même environnement) doit répondre que tout est réglé.
+Le conteneur écoute sur le port 3000 ; un serveur frontal (nginx, Caddy ou celui de l'hébergeur) assure le HTTPS.
+Contrôle de santé : `GET /api/sante` répond `{"etat":"ok"}` quand le site et la base se parlent.
+
+## 3. Le domaine et les e-mails
+
+1. Faire pointer `quittancio.fr` (et `www`) vers le serveur ; certificat HTTPS.
+2. Créer la boîte d'envoi chez Hostinger.
+3. Régler SPF, DKIM et DMARC du domaine (hPanel, E-mails, « Authentification du domaine »). Sans eux, les quittances
+   et les liens de connexion arrivent en indésirables.
+4. Essai : s'inscrire avec une adresse Gmail et une adresse Outlook ; l'e-mail de confirmation doit arriver en boîte
+   de réception.
+
+## 4. Les tâches quotidiennes
+
+Programmer un appel par jour, le matin (planificateur de l'hébergeur ou cron du serveur) :
+
+    curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://quittancio.fr/api/cron/relances
+
+## 5. Recette avant ouverture
+
+- [ ] Inscription, e-mail de confirmation reçu, premier logement, première location.
+- [ ] Paiement saisi, quittance téléchargée, quittance reçue par e-mail.
+- [ ] Mot de passe oublié : e-mail reçu, nouveau mot de passe accepté.
+- [ ] Pages légales : plus aucune mention « à compléter ».
+- [ ] `/admin` visible par l'administrateur seulement.
+- [ ] `/api/sante` surveillé par un service d'alerte (UptimeRobot ou équivalent).
+
+## Ce que le site ne fait pas encore au lancement
+
+Paiement en ligne des offres (les offres Plus et Pro s'attribuent depuis l'administration), rapprochement bancaire,
+avis d'échéance, invitation de collaborateurs, dépôt de documents, signature électronique, état des lieux,
+répartition SCI. Les textes juridiques (conditions générales, confidentialité, lettres) et les seuils fiscaux sont à
+faire relire par un professionnel.

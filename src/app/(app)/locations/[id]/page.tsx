@@ -7,7 +7,7 @@ import { BlocDepart } from "@/components/depart";
 import { envoyerDocument } from "@/lib/actions-courriels";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, noterRecommande, revoquerAccesLocataire } from "@/lib/actions-locations";
+import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, modifierLocataire, noterRecommande, revoquerAccesLocataire } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
@@ -159,6 +159,26 @@ export default async function FicheLocation({ params, searchParams }: {
                   </Formulaire>
                 </details>
               )}
+            </Partie>
+          )}
+
+          {gerer && !location.est_demo && (
+            <Partie titre={location.locataires.length > 1 ? "Les locataires" : "Le locataire"} id="locataire">
+              {location.locataires.map((l) => (
+                <details key={l.id} className="border-b border-filet py-3 first:pt-0 last:border-0 last:pb-0">
+                  <summary className="cursor-pointer text-[15px]"><span className="font-semibold">{[l.prenom, l.nom].filter(Boolean).join(" ")}</span>
+                    <span className="text-zinc">{l.email ? `, ${l.email}` : ", sans adresse e-mail"}</span> <span className="font-semibold text-email">Modifier</span></summary>
+                  <Formulaire key={`${l.id}-${l.prenom}-${l.nom}-${l.email}-${l.telephone}`} action={modifierLocataire} envoyer="Enregistrer le locataire" className="mt-4">
+                    <input type="hidden" name="locataire" value={l.id} /><input type="hidden" name="civilite" value={l.civilite ?? ""} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Champ libelle="Prénom"><input name="prenom" defaultValue={l.prenom} className={classeSaisie} /></Champ>
+                      <Champ libelle="Nom"><input name="nom" required defaultValue={l.nom} className={classeSaisie} /></Champ>
+                      <Champ libelle="E-mail du locataire"><input name="email" type="email" defaultValue={l.email ?? ""} className={classeSaisie} /></Champ>
+                      <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={l.telephone ?? ""} className={classeSaisie} /></Champ>
+                    </div>
+                  </Formulaire>
+                </details>
+              ))}
             </Partie>
           )}
 

@@ -9,5 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${URL_SITE}/guides`, lastModified: dernier, priority: 0.7 },
     ...GUIDES.map((g) => ({ url: `${URL_SITE}/guides/${g.slug}`, lastModified: g.misAJourLe, priority: 0.8 })),
     { url: `${URL_SITE}/inscription`, priority: 0.5 },
+    ...["conditions", "confidentialite", "mentions-legales"].map((p) => ({ url: `${URL_SITE}/${p}`, priority: 0.2 })),
   ];
 }

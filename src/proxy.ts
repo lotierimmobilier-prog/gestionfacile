@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIQUES = ["/", "/connexion", "/inscription", "/guides", "/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
+const PUBLIQUES = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/mentions-legales", "/conditions", "/confidentialite", "/auth/retour", "/api/sante", "/guides", "/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
 // Pages et fichiers ouverts à tous : présentation, guides, fichiers lus par les moteurs et les assistants.
 const estPublique = (chemin: string) =>
   PUBLIQUES.includes(chemin) || chemin.startsWith("/guides/") || chemin.startsWith("/espace/") || chemin.startsWith("/api/cron/") || /^\/(opengraph-image|icon)/.test(chemin);
