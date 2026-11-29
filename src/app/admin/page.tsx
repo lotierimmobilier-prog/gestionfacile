@@ -34,6 +34,8 @@ export default async function Administration() {
   const { data: admin } = await supabase.rpc("est_admin_plateforme");
   if (!admin) notFound();
 
+  const { data: demandesLues } = await supabase.rpc("admin_demandes_offre");
+  const demandes = (demandesLues ?? []) as { organisation_id: string; nom: string; plan_code: string; offre_souhaitee: string; lots_souhaites: number; demande_le: string }[];
   const [{ data: comptes }, { data: plans }, { data: indicesLus }] = await Promise.all([
     supabase.rpc("admin_organisations"), supabase.from("plans").select("code, nom, lots_max, stockage_max_octets").order("ordre"),
     supabase.from("indices").select("code, annee, trimestre, valeur, publie_le").eq("zone", "metropole").order("annee", { ascending: false }).order("trimestre", { ascending: false }).limit(60),
@@ -61,6 +63,16 @@ export default async function Administration() {
             Vous réglez ici l'offre de chaque compte ; leurs données restent privées.
           </p>
         </div>
+
+        {demandes.length > 0 && (
+          <Carte>
+            <h2 className="flex flex-wrap items-center gap-x-3 text-xl">Demandes d'offre<Etat ton="alerte">{demandes.length} à traiter</Etat></h2>
+            <p className="mt-1 text-[15px] text-zinc">Des titulaires ont choisi une offre et un nombre de logements. Activez l'offre dans la liste des comptes : la demande disparaît alors.</p>
+            <ul className="mt-3 divide-y divide-filet text-[15px]">
+              {demandes.map((d) => <li key={d.organisation_id} className="py-2"><strong>{d.nom}</strong> : de {d.plan_code} à {d.offre_souhaitee}, {d.lots_souhaites} logement{d.lots_souhaites > 1 ? "s" : ""}, le {dateLongue(d.demande_le.slice(0, 10))}</li>)}
+            </ul>
+          </Carte>
+        )}
 
         <span id="offre-gratuite" className="block scroll-mt-24" />
         <Carte>

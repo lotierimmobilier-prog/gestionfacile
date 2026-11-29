@@ -1,11 +1,10 @@
-import { SimulateurPrix } from "@/components/accueil/simulateur-prix";
+import { ChoixFormule } from "@/components/choix-formule";
 import { Formulaire } from "@/components/formulaires";
-import { Carte, LienBouton, Message, Partie } from "@/components/ui";
-import { contactEditeur } from "@/contenu/editeur";
-import { resilierAbonnement } from "@/lib/actions-abonnement";
+import { Carte, Message, Partie } from "@/components/ui";
+import { annulerDemandeOffre, resilierAbonnement } from "@/lib/actions-abonnement";
 import { estProprietaire } from "@/lib/droits";
 import { NOM_PRODUIT } from "@/lib/produit";
-import { premierPrix, prixIllimite, type Palier } from "@/lib/tarifs";
+import { premierPrix, prixIllimite, prixPourLogements, type Palier } from "@/lib/tarifs";
 import { euros } from "@/lib/argent";
 import { joursEssaiRestants } from "@/lib/offres";
 import { contexte } from "@/lib/session";
@@ -30,8 +29,14 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
     supabase.from("fonctionnalites").select("code, libelle"),
   ]);
   const plans = (p ?? []) as unknown as PlanComplet[];
-  const { data: pal } = await supabase.from("paliers_tarifs").select("lots_max, prix_mensuel_cents").eq("plan_code", "plus").order("ordre");
+  const [{ data: pal }, { data: palPro }, { data: demande }] = await Promise.all([
+    supabase.from("paliers_tarifs").select("lots_max, prix_mensuel_cents").eq("plan_code", "plus").order("ordre"),
+    supabase.from("paliers_tarifs").select("lots_max, prix_mensuel_cents").eq("plan_code", "pro").order("ordre"),
+    supabase.from("abonnements").select("offre_souhaitee, lots_souhaites, demande_le").eq("organisation_id", c.organisation.id).maybeSingle(),
+  ]);
   const paliers = (pal ?? []) as Palier[];
+  const paliersDe = (code: string) => (code === "pro" ? ((palPro ?? []) as Palier[]) : paliers);
+  const souhait = demande as { offre_souhaitee: string | null; lots_souhaites: number | null; demande_le: string | null } | null;
   const gratuits = plans.find((x) => x.code === "gratuit")?.lots_max ?? 2;
   const ouvert = (plan: PlanComplet, code: string) => plan.plan_fonctionnalites.some((x) => x.fonctionnalite_code === code);
   // Les fonctions dans l'ordre des offres : d'abord celles de Plus, puis celles réservées au Pro.
@@ -77,9 +82,24 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
             {c.quota.maximum ? `${c.quota.utilises} logement${c.quota.utilises > 1 ? "s" : ""} utilisé${c.quota.utilises > 1 ? "s" : ""} sur ${c.quota.maximum}.` : `${c.quota.utilises} logement${c.quota.utilises > 1 ? "s" : ""}, sans limite.`}
             {joursEssai !== null && joursEssai >= 0 && ` Essai gratuit : encore ${joursEssai} jour${joursEssai > 1 ? "s" : ""}.`}
           </p>
+          {souhait?.offre_souhaitee && (
+            <div className="mt-4 rounded-2xl bg-email-pale p-4 text-[15px]">
+              <p><strong>Demande en cours :</strong> offre {plans.find((x) => x.code === souhait.offre_souhaitee)?.nom ?? souhait.offre_souhaitee}, {souhait.lots_souhaites} logement{(souhait.lots_souhaites ?? 0) > 1 ? "s" : ""}
+                {(() => { const px = prixPourLogements(paliersDe(souhait.offre_souhaitee), souhait.lots_souhaites ?? 0, souhait.offre_souhaitee === "pro" ? 0 : gratuits); return px ? `, ${euros(px)} par mois TTC` : ""; })()}. Nous l'activons sur votre compte.</p>
+              {titulaire && <form action={annulerDemandeOffre} className="mt-2"><button className="min-h-11 rounded-full px-3 font-semibold text-tampon hover:bg-tampon-pale">Annuler ma demande</button></form>}
+            </div>
+          )}
           {fonctionsActuelles.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-[15px]">{fonctionsActuelles.map((x) => <li key={x}>{x}</li>)}</ul>}
         </Carte>
       </Partie>
+
+      {!suivante && c.plan.code !== "gratuit" && titulaire && paliersDe(c.plan.code).length > 0 && (
+        <Partie titre="Adapter mon nombre de logements">
+          <Carte>
+            <ChoixFormule plan={c.plan.code} nomPlan={c.plan.nom} paliers={paliersDe(c.plan.code)} gratuits={c.plan.code === "pro" ? 0 : gratuits} initial={souhait?.offre_souhaitee === c.plan.code && souhait.lots_souhaites ? souhait.lots_souhaites : Math.max(c.quota.utilises, 5)} libelleBouton="Demander ce changement" />
+          </Carte>
+        </Partie>
+      )}
 
       {suivante ? (
         <Partie titre={`Passer à l'offre ${suivante.nom}`}>
@@ -92,8 +112,9 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
             {apports.length > 0 && (
               <div><p className="font-semibold">Ce que vous gagnez</p><ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">{apports.map((x) => <li key={x}>{x}</li>)}</ul></div>
             )}
-            <p className="text-[15px] text-zinc">Sans durée d'engagement : vous pouvez résilier à tout moment. La souscription en ligne ouvre prochainement ; en attendant, écrivez-nous et nous activons l'offre sur votre compte.</p>
-            <LienBouton href={`mailto:${contactEditeur()}?subject=${encodeURIComponent(`Passer à l'offre ${suivante.nom}`)}`}>Passer à l'offre {suivante.nom}</LienBouton>
+            {titulaire ? (
+              <ChoixFormule plan={suivante.code} nomPlan={suivante.nom} paliers={paliersDe(suivante.code)} gratuits={suivante.code === "pro" ? 0 : gratuits} initial={souhait?.offre_souhaitee === suivante.code && souhait.lots_souhaites ? souhait.lots_souhaites : Math.max(c.quota.utilises, 5)} libelleBouton={`Demander l'offre ${suivante.nom}`} />
+            ) : <p className="text-[15px] text-zinc">Seul le titulaire du compte peut choisir l'offre.</p>}
           </Carte>
         </Partie>
       ) : (
@@ -174,7 +195,6 @@ export default async function Abonnement({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
-      {paliers.length > 0 && <SimulateurPrix paliers={paliers} gratuits={gratuits} />}
       <p className="px-1 text-[15px] text-zinc">La souscription en ligne des offres Plus et Pro Agence ouvrira prochainement.</p>
 
       <Partie titre="Résilier mon abonnement">

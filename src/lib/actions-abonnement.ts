@@ -18,3 +18,25 @@ export async function resilierAbonnement(_: Retour, f: FormData): Promise<Retour
   revalidatePath("/", "layout");
   return { info: "Votre abonnement est résilié : votre compte est revenu à l'offre gratuite. Vos données sont conservées." };
 }
+
+/** Enregistre l'offre voulue et le nombre de logements souhaités (le prix se calcule avec les paliers). L'administration active ensuite l'offre. */
+export async function demanderOffre(_: Retour, f: FormData): Promise<Retour> {
+  const c = await contexte();
+  if (!estProprietaire(c.role)) return { erreur: "Seul le titulaire du compte peut choisir l'offre." };
+  const lots = Number.parseInt(String(f.get("lots") ?? ""), 10), plan = String(f.get("plan") ?? "");
+  if (!Number.isInteger(lots) || lots < 1) return { erreur: "Indiquez le nombre de logements souhaité." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("demander_offre", { p_org: c.organisation.id, p_plan: plan, p_lots: lots });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: `Votre demande est enregistrée : offre ${plan === "pro" ? "Pro Agence" : "Plus"}, ${lots} logement${lots > 1 ? "s" : ""}. Nous l'activons sur votre compte et vous prévenons.` };
+}
+
+export async function annulerDemandeOffre(f: FormData) {
+  void f;
+  const c = await contexte();
+  if (!estProprietaire(c.role)) return;
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_demande_offre", { p_org: c.organisation.id });
+  revalidatePath("/", "layout");
+}
