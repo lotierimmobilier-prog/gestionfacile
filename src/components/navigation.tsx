@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, UserRound, Users, Wallet } from "lucide-react";
+import { ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
 
 type Entree = { href: string; libelle: string; Icone: typeof LayoutDashboard };
 type Groupe = { titre: string | null; entrees: Entree[] };
@@ -17,7 +17,7 @@ const GROUPES: Groupe[] = [
   ] },
   { titre: "Argent", entrees: [
     { href: "/loyers", libelle: "Loyers", Icone: Wallet }, { href: "/appels-de-loyer", libelle: "Appels de loyer", Icone: Send }, { href: "/rapprochement", libelle: "Rapprochement", Icone: ArrowLeftRight },
-    { href: "/depenses", libelle: "Dépenses", Icone: Receipt }, { href: "/rapports", libelle: "Rapports", Icone: BarChart3 },
+    { href: "/depenses", libelle: "Dépenses", Icone: Receipt }, { href: "/rentabilite", libelle: "Rentabilité", Icone: TrendingUp }, { href: "/rapports", libelle: "Rapports", Icone: BarChart3 },
   ] },
   { titre: "Au quotidien", entrees: [
     { href: "/taches", libelle: "Tâches", Icone: ListTodo }, { href: "/travaux", libelle: "Travaux", Icone: Hammer },
