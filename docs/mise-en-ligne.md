@@ -67,7 +67,8 @@ Programmer un appel par jour, le matin (planificateur de l'hébergeur ou cron du
 
 ## Ce que le site ne fait pas encore au lancement
 
-Paiement en ligne des offres (les offres Plus et Pro s'attribuent depuis l'administration), rapprochement bancaire,
+Paiement en ligne des offres (les offres Plus et Pro s'attribuent depuis l'administration), synchronisation
+automatique avec la banque (le dépôt d'un relevé est en place),
 avis d'échéance, invitation de collaborateurs, dépôt de documents, signature électronique, état des lieux,
 répartition SCI. Les textes juridiques (conditions générales, confidentialité, lettres) et les seuils fiscaux sont à
 faire relire par un professionnel.

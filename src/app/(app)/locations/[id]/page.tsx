@@ -249,6 +249,7 @@ export default async function FicheLocation({ params, searchParams }: {
                   {x.origine === "regularisation" ? "trop-perçu de charges crédité" : MODES[x.mode as keyof typeof MODES]?.toLowerCase()}
                   {x.objet === "depot_garantie" && ", dépôt de garantie"}
                   {x.origine !== "regularisation" && x.payeur !== "locataire" && `, ${PAYEURS[x.payeur as keyof typeof PAYEURS]?.toLowerCase()}`}
+                  {x.note?.startsWith("Relevé bancaire") && <span className="block break-words text-sm font-normal text-zinc">{x.note}</span>}
                 </p>
                 {x.annule_le ? <Etat>Annulé{x.annulation_motif ? ` : ${x.annulation_motif}` : ""}</Etat> : gerer && x.origine === "encaissement" && (
                   <form action={annulerPaiement} className="flex items-center gap-2">

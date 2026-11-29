@@ -874,3 +874,64 @@ test("avant lancement : pages légales, mot de passe oublié, correction d'un lo
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/tableau-de-bord/);
 });
+
+test("rapprochement bancaire : import d'un relevé, correspondances, doublons, annulation", async ({ page }) => {
+  await inscrire(page, "Théo", `theo-${unique}@exemple.test`);
+  await page.getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Ouvrir mon espace" }).click();
+  await ajouterLogement(page, "Studio A");
+  await ajouterLogement(page, "Studio B");
+  const jour = (moins: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - moins * 86400000));
+  const fr = (iso: string) => iso.split("-").reverse().join("/");
+  const fiches: Record<string, string> = {};
+  for (const [prenom, nom, logement, loyer] of [["Camille", "Durand", "Studio A", "650"], ["Hugo", "Petit", "Studio B", "450"]] as const) {
+    await page.goto("/locations");
+    await page.getByLabel("Logement loué").selectOption((await page.locator("option", { hasText: logement }).getAttribute("value"))!);
+    await page.getByLabel("Prénom du locataire").fill(prenom);
+    await page.getByLabel("Nom du locataire", { exact: true }).fill(nom);
+    await page.getByLabel("Date d'entrée").fill(jour(20));
+    await page.getByLabel("Loyer mensuel hors charges (€)").fill(loyer);
+    await page.getByRole("button", { name: "Créer la location" }).click();
+    await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
+    fiches[nom] = page.url();
+  }
+
+  const csv = ["Compte courant;FR76 0000", "Date;Libellé;Débit;Crédit",
+    `${fr(jour(5))};VIR SEPA DURAND CAMILLE LOYER;;650,00`, `${fr(jour(4))};VIR PETIT;;300,00`,
+    `${fr(jour(3))};CHEQUE 1234;;80,00`, `${fr(jour(2))};PRLV EDF;75,40;`].join("\r\n");
+  const fichier = { name: "releve.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "latin1") };
+
+  await page.getByRole("link", { name: "Rapprochement" }).click();
+  await page.getByLabel("Fichier du relevé").setInputFiles(fichier);
+  await page.getByRole("button", { name: "Importer le relevé" }).click();
+  await expect(page.getByText("3 entrées d'argent importées. Rapprochez-les ci-dessous.")).toBeVisible();   // le prélèvement EDF est une dépense
+  await expect(page.getByText("Correspondance sûre")).toHaveCount(1);
+  await expect(page.getByText("Le nom correspond, pas le montant")).toHaveCount(1);
+  await capture(page, "39-rapprochement");
+
+  // Le même relevé une seconde fois : rien ne s'ajoute.
+  await page.getByLabel("Fichier du relevé").setInputFiles(fichier);
+  await page.getByRole("button", { name: "Importer le relevé" }).click();
+  await expect(page.getByText("Toutes les entrées de ce relevé étaient déjà importées")).toBeVisible();
+
+  // Les entrées certaines se valident d'un clic ; les autres une par une.
+  await page.getByRole("button", { name: "Rapprocher les 1 entrée certaine" }).click();
+  await expect(page.getByText("1 paiement enregistré.")).toBeVisible();
+  await expect(page).toHaveURL(/ok=lot/);
+  await page.locator("li", { hasText: "VIR PETIT" }).getByRole("button", { name: "Rapprocher", exact: true }).click();   // 300 € : le nom correspond, on confirme
+  await expect(page.getByText("Paiement enregistré.")).toBeVisible();
+  await page.locator("li", { hasText: "CHEQUE 1234" }).getByRole("button", { name: /^Ignorer/ }).click();   // le chèque sans rapport
+  await expect(page.getByText("Rien à rapprocher.")).toBeVisible();
+  await page.goto(fiches.Durand);
+  await expect(page.getByText("650,00 € le", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(/Relevé bancaire : VIR SEPA DURAND/)).toBeVisible();
+
+  // Annuler le paiement remet l'entrée à rapprocher, et le tableau de bord le rappelle.
+  await page.getByLabel(/Motif d'annulation du paiement de 650,00/).fill("erreur de rapprochement");
+  await page.getByRole("button", { name: "Annuler ce paiement" }).click();
+  await page.goto("/tableau-de-bord");
+  await expect(page.getByText("1 entrée de votre relevé à rapprocher")).toBeVisible();
+  await page.goto("/rapprochement");
+  await expect(page.getByText("VIR SEPA DURAND CAMILLE LOYER").first()).toBeVisible();
+  await expect(page.getByText("Correspondance sûre")).toHaveCount(1);
+});

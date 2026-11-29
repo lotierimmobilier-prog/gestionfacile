@@ -6,7 +6,7 @@ import { supabaseServeur } from "@/lib/supabase/serveur";
 // Les règles d'accès de la base s'appliquent : seules les données du compte de l'utilisateur sortent.
 // Les IBAN restent chiffrés et le logo n'est pas repris : l'export ne contient aucun secret en clair.
 const TABLES = ["lots", "locataires", "baux", "bail_parties", "echeances", "paiements", "depenses", "relances", "relances_recommandes", "departs",
-  "proprietaires", "mandats", "crg", "contrats_gli", "adhesions_gli", "cotisations_gli", "modeles_documents", "envois_emails", "ecritures", "ecriture_lignes"];
+  "proprietaires", "mandats", "crg", "contrats_gli", "adhesions_gli", "cotisations_gli", "modeles_documents", "envois_emails", "releves_bancaires", "releves_lignes", "ecritures", "ecriture_lignes"];
 
 const SANS_COLONNE = ["bail_parties"];
 

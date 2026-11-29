@@ -13,6 +13,8 @@ export type EtatCompte = {
   /** Échéances en retard : une tâche par location, avec le total dû. */
   /** Départs ouverts : dépôts de garantie à restituer. */
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
+  /** Entrées d'un relevé bancaire importé, pas encore rapprochées. */
+  releves?: number;
   /** Baux arrivés à leur date de révision annuelle. */
   revisions?: number;
   retards?: { bailId: string; locataire: string; logement: string; resteCents: number; echeances: number }[];
@@ -34,6 +36,10 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
       detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+  }
+  if (etat.releves) {
+    taches.push({ code: "releve_a_rapprocher", ton: "info", titre: `${etat.releves} entrée${etat.releves > 1 ? "s" : ""} de votre relevé à rapprocher`,
+      detail: "Chaque virement reçu doit être rattaché au bon locataire pour enregistrer le paiement.", action: "Rapprocher", href: "/rapprochement" });
   }
   for (const d of etat.departs ?? []) {
     taches.push({ code: `depart_${d.bailId}`, ton: d.enRetard ? "bloquant" : "alerte", etiquette: d.enRetard ? "En retard" : "Délai légal",

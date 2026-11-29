@@ -123,6 +123,11 @@ describe("liste « À faire »", () => {
     expect(t[0]).toMatchObject({ code: "depart_b1", ton: "alerte", detail: "À rendre au plus tard le 31 décembre 2026.", href: "/locations/b1#depart" });
     expect(t[1]).toMatchObject({ code: "depart_b2", ton: "bloquant", etiquette: "En retard" });
   });
+  it("des entrées de relevé non rapprochées sont rappelées", () => {
+    const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, releves: 3 });
+    expect(t.find((x) => x.code === "releve_a_rapprocher")).toMatchObject({ titre: "3 entrées de votre relevé à rapprocher", href: "/rapprochement" });
+    expect(listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, releves: 0 }).some((x) => x.code === "releve_a_rapprocher")).toBe(false);
+  });
   it("un lecteur n'a pas d'action de gestion à faire", () => {
     expect(listeAFaire({ ...base, peutGerer: false })).toEqual([]);
   });
@@ -610,5 +615,104 @@ describe("envoi des documents par e-mail", () => {
     expect(reglageSmtp({ SMTP_UTILISATEUR: "bonjour@exemple.fr" })).toBeNull();
     expect(reglageSmtp({ SMTP_UTILISATEUR: "bonjour@exemple.fr", SMTP_MOT_DE_PASSE: "x" })).toEqual({ hote: "smtp.hostinger.com", port: 465, utilisateur: "bonjour@exemple.fr", motDePasse: "x", expediteur: "bonjour@exemple.fr" });
     expect(reglageSmtp({ SMTP_UTILISATEUR: "u", SMTP_MOT_DE_PASSE: "x", SMTP_PORT: "587", SMTP_HOTE: "smtp.autre.fr", COURRIEL_EXPEDITEUR: "bonjour@exemple.fr" })).toMatchObject({ hote: "smtp.autre.fr", port: 587, expediteur: "bonjour@exemple.fr" });
+  });
+});
+
+import { ErreurReleve, decoder, lireCamt, lireCsv, lireDate, lireMontant, lireOfx, lireReleve, proposer, type CandidatBail } from "../releve";
+
+describe("lecture d'un relevé bancaire", () => {
+  it("montants à la française et à l'anglaise", () => {
+    expect(lireMontant("1 234,56")).toBe(123456);
+    expect(lireMontant("1.234,56")).toBe(123456);
+    expect(lireMontant("1,234.56")).toBe(123456);
+    expect(lireMontant("650")).toBe(65000);
+    expect(lireMontant("650,5")).toBe(65050);
+    expect(lireMontant("-12,00")).toBe(-1200);
+    expect(lireMontant("12,00-")).toBe(-1200);
+    expect(lireMontant("(12,00)")).toBe(-1200);
+    expect(lireMontant("+85,00 €")).toBe(8500);
+    expect(lireMontant("1.234")).toBe(123400);          // point de milliers, pas de décimales
+    for (const x of ["", "abc", "12,345,6x", "--5"]) expect(lireMontant(x)).toBeNull();
+  });
+  it("dates sous toutes leurs formes, et jamais une date impossible", () => {
+    expect(lireDate("05/11/2026")).toBe("2026-11-05");
+    expect(lireDate("5-11-26")).toBe("2026-11-05");
+    expect(lireDate("2026-11-05")).toBe("2026-11-05");
+    expect(lireDate("20261105")).toBe("2026-11-05");
+    expect(lireDate("2026-11-05T10:00:00")).toBe("2026-11-05");
+    expect(lireDate("31/02/2026")).toBeNull();
+    expect(lireDate("Solde")).toBeNull();
+  });
+  it("CSV de banque : séparateur point-virgule, en-tête précédé d'un titre, crédit et débit séparés", () => {
+    const csv = ["Compte courant;FR76 xxxx", "Solde au 30/11/2026;5 000,00", "", "Date;Libellé;Débit;Crédit", "03/11/2026;VIR SEPA DURAND CAMILLE LOYER NOVEMBRE;;650,00",
+      "04/11/2026;PRLV EDF;75,40;", "05/11/2026;CHEQUE 1234;;1 200,50", "Total;;75,40;1 850,50"].join("\r\n");
+    const r = lireCsv(csv);
+    expect(r.format).toBe("csv");
+    expect(r.lignes).toEqual([
+      { date: "2026-11-03", libelle: "VIR SEPA DURAND CAMILLE LOYER NOVEMBRE", montantCents: 65000 },
+      { date: "2026-11-05", libelle: "CHEQUE 1234", montantCents: 120050 },
+    ]);
+    expect(r.ignorees).toBe(1);                         // la ligne « Total »
+  });
+  it("CSV avec une seule colonne de montant signé, guillemets et virgule décimale", () => {
+    const r = lireCsv('Date opération,Libellé,Montant\n"2026-11-03","Virement ""M. PETIT"", loyer","-12,00"\n2026-11-04,Virement PETIT,"650,00"');
+    expect(r.lignes).toEqual([{ date: "2026-11-04", libelle: "Virement PETIT", montantCents: 65000 }]);
+  });
+  it("CSV sans colonne reconnaissable : message clair", () => {
+    expect(() => lireCsv("a;b\n1;2")).toThrow(/Colonnes introuvables/);
+  });
+  it("OFX : seuls les crédits sont gardés", () => {
+    const ofx = "OFXHEADER:100\n<OFX><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261103120000<TRNAMT>650.00<NAME>DURAND CAMILLE<MEMO>LOYER NOV</STMTTRN>" +
+      "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261104<TRNAMT>-75.40<NAME>EDF</STMTTRN></OFX>";
+    expect(lireOfx(ofx).lignes).toEqual([{ date: "2026-11-03", libelle: "DURAND CAMILLE LOYER NOV", montantCents: 65000 }]);
+  });
+  it("CAMT.053 : crédit avec le nom du payeur et le motif", () => {
+    const xml = `<Document xmlns="urn:iso:std:camt.053.001.02"><BkToCstmrStmt><Stmt>
+      <Ntry><Amt Ccy="EUR">650.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-03</Dt></BookgDt>
+        <NtryDtls><TxDtls><RltdPties><Dbtr><Nm>CAMILLE DURAND</Nm></Dbtr></RltdPties><RmtInf><Ustrd>LOYER NOVEMBRE &amp; CHARGES</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="EUR">75.40</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2026-11-04</Dt></BookgDt></Ntry>
+      </Stmt></BkToCstmrStmt></Document>`;
+    expect(lireCamt(xml).lignes).toEqual([{ date: "2026-11-03", libelle: "CAMILLE DURAND LOYER NOVEMBRE & CHARGES", montantCents: 65000 }]);
+  });
+  it("le format est reconnu tout seul, l'encodage Windows-1252 aussi, et les fichiers trop gros ou vides sont refusés", () => {
+    expect(lireReleve(new TextEncoder().encode("Date;Montant\n03/11/2026;10,00")).format).toBe("csv");
+    const latin = Uint8Array.from([..."Date;Libellé;Montant\n03/11/2026;Loyer ".split("").map((c) => (c === "é" ? 0xe9 : c.charCodeAt(0))), ..."éric;10,00".split("").map((c) => (c === "é" ? 0xe9 : c.charCodeAt(0)))]);
+    expect(decoder(latin)).toContain("Libellé");
+    expect(lireReleve(latin).lignes[0].libelle).toBe("Loyer éric");
+    expect(() => lireReleve(new Uint8Array(0))).toThrow(ErreurReleve);
+    expect(() => lireReleve(new Uint8Array(2_000_001))).toThrow(/2 Mo/);
+  });
+});
+
+describe("rapprochement d'une entrée d'argent avec une location", () => {
+  const baux: CandidatBail[] = [
+    { bailId: "a", designation: "T2", locataires: "Camille Durand", mensualiteCents: 65000, soldeCents: 65000 },
+    { bailId: "b", designation: "Studio", locataires: "Hugo Petit", mensualiteCents: 45000, soldeCents: 0 },
+    { bailId: "c", designation: "T3", locataires: "Léa Durand", mensualiteCents: 65000, soldeCents: 0 },
+  ];
+  const l = (libelle: string, montantCents: number) => ({ date: "2026-11-03", libelle, montantCents });
+  it("nom et montant concordent : proposition sûre", () => {
+    expect(proposer(l("VIR SEPA CAMILLE DURAND LOYER", 65000), baux)).toEqual({ bailId: "a", sur: "nom et montant" });
+  });
+  it("les accents et la casse ne gênent pas", () => {
+    expect(proposer(l("virement LEA durand", 65000), baux)).toEqual({ bailId: "c", sur: "nom et montant" });
+  });
+  it("un nom partagé par deux locataires ne suffit pas : le montant tranche, ou rien", () => {
+    expect(proposer(l("DURAND", 12345), baux)).toBeNull();
+    expect(proposer(l("DURAND", 65000), baux)).toBeNull();      // deux Durand à 650 €, le libellé ne dit pas lequel
+  });
+  it("nom seul : à confirmer", () => {
+    expect(proposer(l("PETIT HUGO", 40000), baux)).toEqual({ bailId: "b", sur: "nom" });
+  });
+  it("montant seul : proposé seulement s'il n'y a pas d'ambiguïté", () => {
+    expect(proposer(l("CHEQUE 4521", 45000), baux)).toEqual({ bailId: "b", sur: "montant" });
+    expect(proposer(l("CHEQUE 4521", 65000), baux)).toBeNull();
+  });
+  it("le montant d'un solde dû compte aussi (paiement en retard de deux mois)", () => {
+    const b = [{ bailId: "z", designation: "X", locataires: "Zoé Martin", mensualiteCents: 50000, soldeCents: 100000 }];
+    expect(proposer(l("MARTIN", 100000), b)).toEqual({ bailId: "z", sur: "nom et montant" });
+  });
+  it("les mots banals ne comptent pas comme un nom", () => {
+    expect(proposer(l("VIREMENT LOYER", 12345), [{ bailId: "x", designation: "", locataires: "Loyer Virement", mensualiteCents: 1, soldeCents: 0 }])).toBeNull();
   });
 });

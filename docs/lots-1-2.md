@@ -371,3 +371,25 @@ Migration `20261127000017_offre_gratuite.sql` (décisions du dirigeant du 29 nov
 - **Sécurité** : en-têtes (politique de contenu, HSTS, anti-cadre), page introuvable et page d'erreur sans détail technique.
 - **Exploitation** : `Dockerfile` (serveur autonome), `/api/sante`, `npm run verifier:lancement`, modèles d'e-mails de
   connexion dans `deploiement/emails/`. Marche à suivre complète : `docs/mise-en-ligne.md`.
+
+## Rapprochement bancaire par import de relevé
+
+Migration `20261127000018_rapprochement.sql`, vérifications `supabase/tests/99_rapprochement.sql` (28). Page
+`/rapprochement`, ouverte à toutes les offres, sans prestataire ni abonnement.
+
+- **Import** : le bailleur dépose le relevé téléchargé sur le site de sa banque (CSV, OFX ou CAMT.053). Le serveur le lit
+  (`src/lib/releve.ts` : séparateur et colonnes reconnus tout seuls, encodage UTF-8 ou Windows-1252, montants et dates à
+  la française ou à l'anglaise). Seules les entrées d'argent sont gardées ; le fichier n'est pas conservé. Limites :
+  2 Mo, 5 000 entrées.
+- **Doublons** : chaque entrée porte une empreinte (date, montant, libellé, rang le même jour). Un relevé déposé deux fois,
+  ou deux relevés qui se recouvrent, n'ajoutent rien ; deux virements identiques le même jour restent deux lignes.
+- **Propositions** : pour chaque entrée, la location la plus probable. « Correspondance sûre » : le nom du locataire figure
+  dans le libellé et la somme est un loyer ou le solde dû. « Le nom correspond » ou « le montant correspond » : à confirmer.
+  En cas d'homonymes ou de montants identiques, rien n'est proposé. Un bouton valide d'un clic toutes les correspondances sûres.
+- **Rapprochement** : enregistre le paiement et son écriture comme une saisie à la main, avec la ligne du relevé en note.
+  Une entrée sans rapport s'ignore et se reprend. Si le paiement est annulé, l'entrée redevient « à traiter ».
+- **Tableau de bord** : une tâche rappelle les entrées à rapprocher.
+
+Pas de synchronisation automatique avec la banque : elle suppose un prestataire agréé et un coût par compte connecté.
+À tester sur de vrais exports (chaque banque a ses colonnes) : les formats CSV vus à ce jour sont ceux de la plupart des banques
+françaises, mais seuls des fichiers de test ont été essayés.
