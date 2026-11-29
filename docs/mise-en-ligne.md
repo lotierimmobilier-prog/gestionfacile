@@ -74,6 +74,11 @@ Tant que les deux variables ci-dessous ne sont pas réglées, la fonction n'est 
    limitent souvent à 4 les lectures sans l'utilisateur présent).
 5. Essayer d'abord avec le mode « sandbox » de l'agrégateur, puis avec un vrai compte.
 
+## 4 ter. La liaison avec Signabail et Constatio (facultative)
+
+`SIGNABAIL_WEBHOOK_SECRET` et `CONSTATIO_WEBHOOK_SECRET` (32 caractères au moins, jamais dans le dépôt), mêmes valeurs côté
+expéditeurs. Marche à suivre : `docs/liaison/README.md`. Sans ces secrets, la fonction n'est pas proposée.
+
 ## 5. Recette avant ouverture
 
 - [ ] Inscription, e-mail de confirmation reçu, premier logement, première location.

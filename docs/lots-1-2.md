@@ -518,3 +518,8 @@ Réservé aux offres qui comprennent l'espace locataire (Plus et Pro).
   d'une autre location ou un document général répondent « introuvable », même avec le bon identifiant. Un lien révoqué ne donne plus rien.
 - **Retrait immédiat**, et chaque changement de partage est tracé (qui, quand, avant, après).
 - Le locataire n'est pas prévenu par e-mail quand un document est partagé : il le voit à sa prochaine visite.
+
+## Liaison Signabail et Constatio : le bail signé et l'état des lieux arrivent seuls
+
+Migration `20261127000025_liaison_documents.sql`, vérifications `supabase/tests/99_liaison_documents.sql`. Contrat et mise en
+service : `docs/liaison/README.md`. La réception est fonctionnelle et testée ; l'envoi (dépôts Signabail et Constatio) est livré à part.
