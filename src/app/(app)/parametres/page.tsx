@@ -1,12 +1,12 @@
 import { InstallerApplication } from "@/components/application-mobile";
 import { ChampsAdresse } from "@/components/champs-adresse";
+import { ChampsIdentite } from "@/components/champs-identite";
 import { Formulaire } from "@/components/formulaires";
-import { LogoAgence } from "@/components/marque";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
 import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
-import { enregistrerMarque } from "@/lib/actions-marque";
+import { enregistrerIdentite, enregistrerMarque } from "@/lib/actions-marque";
 import { LIBELLE_ROLE, ROLES_INVITABLES, estProprietaire, peutGerer } from "@/lib/droits";
 import { contactEditeur } from "@/contenu/editeur";
 import { dateLongue } from "@/lib/dates";
@@ -39,6 +39,7 @@ export default async function Parametres() {
   ]);
   const contact = contactEditeur();
   const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
+  const { data: identiteOuverte } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "identite_visuelle" });
   const m = c.marque;
   const proprietaire = estProprietaire(c.role);
   const [{ data: equipeOuverte }, { data: invitations }] = await Promise.all([
@@ -73,6 +74,20 @@ export default async function Parametres() {
         <p className="mb-4 max-w-xl text-zinc">Installez Quittancio sur l'écran d'accueil de votre téléphone : il s'ouvre en plein écran, comme une application, et vous retrouvez vos loyers en un geste.</p>
         <InstallerApplication />
       </Partie>
+      {!personnalisable && proprietaire && (
+        <Partie titre="Votre logo et votre couleur" id="identite">
+          {identiteOuverte ? (
+            <>
+              <p className="max-w-2xl pb-5 text-[15px] text-zinc">Votre couleur et votre logo habillent votre espace et vos documents PDF.</p>
+              <Formulaire action={enregistrerIdentite} envoyer="Enregistrer" className="max-w-2xl space-y-8">
+                <ChampsIdentite marque={m} />
+              </Formulaire>
+            </>
+          ) : (
+            <p className="max-w-2xl text-[15px] text-zinc">Choisir son logo et sa couleur fait partie des offres Plus et Pro Agence. <a href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</a></p>
+          )}
+        </Partie>
+      )}
       {personnalisable && proprietaire ? (
         <Partie titre="Personnalisation de l'agence">
           <p className="max-w-2xl pb-5 text-[15px] text-zinc">
@@ -80,27 +95,7 @@ export default async function Parametres() {
             elles seront reprises sur vos documents et dans les espaces de vos propriétaires et locataires.
           </p>
           <Formulaire action={enregistrerMarque} envoyer="Enregistrer la personnalisation" className="max-w-2xl space-y-8">
-            <fieldset className="space-y-4">
-              <legend className="text-xl font-bold">Identité visuelle</legend>
-              <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
-                <Champ libelle="Couleur de l'agence" aide="Elle remplace le bleu sur les boutons, les liens et les plaques. Choisissez une teinte soutenue : le texte blanc doit rester lisible dessus.">
-                  <input name="couleur" type="color" defaultValue={m?.couleur ?? "#0476c0"} className="h-12 w-24 cursor-pointer rounded-[14px] border border-filet bg-page p-1" />
-                </Champ>
-                <label className="flex items-center gap-2 pb-2.5 text-[15px]">
-                  <input type="checkbox" name="couleur_origine" defaultChecked={!m?.couleur} className="h-4 w-4 accent-email" />
-                  Garder le bleu d'origine
-                </label>
-              </div>
-              <Champ libelle="Logo" aide="Image PNG, JPEG ou WebP de 200 Ko au plus, de préférence sur fond blanc ou transparent. Il remplace le logo en haut de votre espace.">
-                <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="block w-full text-[15px] file:mr-3 file:rounded-full file:border-0 file:bg-email-pale file:px-4 file:py-2.5 file:font-semibold file:text-email" />
-              </Champ>
-              {m?.logo_base64 && (
-                <div className="flex flex-wrap items-center gap-4">
-                  <LogoAgence marque={m} nom="Logo actuel" hauteur={36} />
-                  <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" name="logo_retirer" className="h-4 w-4 accent-email" />Retirer ce logo</label>
-                </div>
-              )}
-            </fieldset>
+            <ChampsIdentite marque={m} />
 
             <fieldset className="space-y-4">
               <legend className="text-xl font-bold">Société</legend>

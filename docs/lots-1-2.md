@@ -550,3 +550,10 @@ Migration `20261127000027_equipe.sql`, vérifications `supabase/tests/99_equipe.
   avec l'adresse invitée (confirmée) : le lien ET l'adresse. Tout lien inutilisable reçoit le même message. Une offre qui ne comprend plus l'équipe
   n'accueille plus personne.
 - Une personne qui appartient à plusieurs comptes les retrouve dans un menu de l'en-tête (cookie du compte ouvert, sans droit : la base vérifie tout).
+
+## Logo et couleur pour les offres payantes
+
+Migration `20261127000028_identite_visuelle.sql`, vérifications `supabase/tests/99_identite_visuelle.sql` (11). Nouvelle fonction `identite_visuelle` (Plus et Pro) :
+couleur générale et logo. Les informations légales d'agence (raison sociale, carte professionnelle, garants, mentions) restent réservées à la Pro
+(`marque_personnalisee`) ; la base vérifie l'offre à chaque écriture, selon ce qui change. Paramètres › « Votre logo et votre couleur » (Plus) ou
+« Personnalisation de l'agence » (Pro, qui comprend le même bloc). La couleur habille l'espace et les PDF ; le logo remplace celui de l'en-tête.

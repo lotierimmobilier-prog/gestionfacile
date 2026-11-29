@@ -49,3 +49,28 @@ export async function enregistrerMarque(_: Retour, f: FormData): Promise<Retour>
   revalidatePath("/", "layout");
   return { info: "Personnalisation enregistrée." };
 }
+
+/** Couleur et logo seuls : offres Plus et Pro. Ne touche à aucune information légale (réservées à la Pro, la base le vérifie). */
+export async function enregistrerIdentite(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  const ligne: Record<string, string | null> = { organisation_id: organisation.id };
+  if (f.get("couleur_origine") === "on") ligne.couleur = null;
+  else {
+    const couleur = String(f.get("couleur") ?? "").toLowerCase();
+    if (!couleurAcceptable(couleur)) return { erreur: "Cette couleur est trop claire : le texte blanc des boutons ne se lirait pas dessus. Choisissez une teinte plus soutenue." };
+    ligne.couleur = couleur;
+  }
+  const fichier = f.get("logo");
+  if (f.get("logo_retirer") === "on") { ligne.logo_type = null; ligne.logo_base64 = null; }
+  else if (fichier instanceof File && fichier.size > 0) {
+    if (!LOGO_TYPES.includes(fichier.type)) return { erreur: "Le logo doit être une image PNG, JPEG ou WebP." };
+    if (fichier.size > LOGO_OCTETS_MAX) return { erreur: "Le logo dépasse 200 Ko. Réduisez l'image puis réessayez." };
+    ligne.logo_type = fichier.type;
+    ligne.logo_base64 = Buffer.from(await fichier.arrayBuffer()).toString("base64");
+  }
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.from("organisation_marque").upsert(ligne, { onConflict: "organisation_id" });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Logo et couleur enregistrés." };
+}
