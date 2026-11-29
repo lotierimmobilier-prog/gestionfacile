@@ -645,3 +645,9 @@ les réponses arrivent dans la boîte habituelle. L'envoi réel suppose le SMTP 
 - Quittance par colocataire : `/locations/<id>/document/<échéance>?locataire=<id>`, seulement si une répartition est réglée et l'échéance soldée (loyer et charges partagés séparément, au centime).
 - Envois automatiques : un e-mail par colocataire ayant une adresse, avec sa part si la répartition existe, le montant entier sinon (solidaire). Une ligne de trace par destinataire. Bail à un seul locataire : comportement inchangé.
 - Limite : si un destinataire reçoit son courriel et un autre échoue, l'envoi n'est pas retenté (la base voit un envoi réussi).
+
+## Alerte « un paiement est arrivé »
+
+Migration `20261127000041_alerte_paiement.sql`, vérifications `supabase/tests/99_alerte_paiement.sql` (9). Toutes les offres, active par défaut, désactivable dans Paramètres, « Alertes ».
+Le passage de nuit (`/api/cron/quotidien`, étape `paiements`) envoie au titulaire du compte UN message par nuit listant les paiements enregistrés depuis (saisie, rapprochement, banque).
+Un paiement n'est marqué annoncé qu'après l'envoi réussi ; les paiements existants avant la migration sont réputés annoncés (aucun message rétroactif).

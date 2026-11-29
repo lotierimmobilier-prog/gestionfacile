@@ -34,6 +34,16 @@ export async function reglerEnvois(_: Retour, f: FormData): Promise<Retour> {
   return { info: "Réglage enregistré. Le premier passage aura lieu cette nuit." };
 }
 
+/** Alerte « un paiement est arrivé » : ouverte à toutes les offres, active par défaut. */
+export async function reglerAlertePaiement(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("regler_alerte_paiement", { p_org: organisation.id, p_actif: f.get("paiement") === "on" });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Réglage enregistré." };
+}
+
 /** Active la réception automatique des baux de Signabail et des états des lieux de Constatio. Réservé au titulaire du compte. */
 export async function reglerLiaison(_: Retour, f: FormData): Promise<Retour> {
   const { organisation } = await contexte();

@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adresseDe } from "@/components/logements";
 import { dechiffrer } from "./chiffrement";
-import { courrielAvis, courrielQuittance, type Paiement } from "./courriel";
+import { courrielAvis, courrielPaiementsRecus, courrielQuittance, type Paiement } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
 import { aujourdhuiParis } from "./dates";
 import { preparerNotification } from "./notification-document";
@@ -122,6 +122,45 @@ export async function annoncerDocumentsPartages(service: SupabaseClient): Promis
     } catch (e) {
       bilan.echecs++;
       console.error("annonce de document", (e as Error).message);
+    }
+  }
+  return bilan;
+}
+
+export type BilanPaiements = { comptes: number; paiements: number; echecs: number; nonConfigure: boolean };
+
+/**
+ * Passage de nuit : prévient le bailleur (le titulaire du compte) des paiements enregistrés depuis le dernier passage, en un
+ * seul message par compte. Un paiement n'est marqué annoncé qu'une fois le message parti : en cas d'échec, il sera annoncé la nuit suivante.
+ */
+export async function annoncerPaiements(service: SupabaseClient): Promise<BilanPaiements> {
+  const bilan: BilanPaiements = { comptes: 0, paiements: 0, echecs: 0, nonConfigure: false };
+  const { data, error } = await service.rpc("paiements_a_annoncer");
+  if (error) throw new Error(`paiements_a_annoncer : ${error.code}`);
+  const parCompte = new Map<string, { paiement_id: string; bail_id: string; montant_cents: number; date_paiement: string; objet: string }[]>();
+  for (const l of (data ?? []) as { paiement_id: string; organisation_id: string; bail_id: string; montant_cents: number; date_paiement: string; objet: string }[]) {
+    parCompte.set(l.organisation_id, [...(parCompte.get(l.organisation_id) ?? []), l]);
+  }
+  for (const [orgId, paiements] of parCompte) {
+    try {
+      const { data: prop } = await service.from("organisation_membres").select("user_id").eq("organisation_id", orgId).eq("role", "proprietaire").limit(1).maybeSingle();
+      const a = prop ? (await service.auth.admin.getUserById(prop.user_id as string)).data.user?.email?.trim().toLowerCase() : null;
+      if (!a) continue;
+      const { data: baux } = await service.from("baux").select("id, lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom))").in("id", [...new Set(paiements.map((p) => p.bail_id))]);
+      const parBail = new Map((baux ?? []).map((b) => {
+        const lot = (b as unknown as { lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null } }).lots;
+        const loc = (b as unknown as { bail_parties: { locataires: { prenom: string; nom: string } }[] }).bail_parties.map((p) => [p.locataires.prenom, p.locataires.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
+        return [b.id as string, { locataire: loc, logement: adresseDe(lot) || lot.designation }];
+      }));
+      const m = courrielPaiementsRecus({ lignes: paiements.map((p) => ({ ...(parBail.get(p.bail_id) ?? { locataire: "Locataire", logement: "" }), montantCents: p.montant_cents, date: p.date_paiement, depot: p.objet === "depot_garantie" })) });
+      const envoi = await envoyerCourriel({ ...m, a, bailleur: "Quittancio" });
+      if (envoi.nonConfigure) { bilan.nonConfigure = true; return bilan; }
+      if (!envoi.reussi) { bilan.echecs++; continue; }
+      await service.rpc("marquer_paiements_annonces", { p_ids: paiements.map((p) => p.paiement_id) });
+      bilan.comptes++; bilan.paiements += paiements.length;
+    } catch (e) {
+      bilan.echecs++;
+      console.error("alerte de paiement", (e as Error).message);
     }
   }
   return bilan;

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { synchroniserToutes } from "@/lib/banque-synchro";
-import { annoncerDocumentsPartages, envoyerAutomatiques } from "@/lib/envois-auto";
+import { annoncerDocumentsPartages, annoncerPaiements, envoyerAutomatiques } from "@/lib/envois-auto";
 import { synchroDisponible } from "@/lib/open-banking-api";
 import { passerRelancesAutomatiques } from "@/lib/relances-auto";
 import { clientService } from "@/lib/supabase/service";
@@ -23,5 +23,6 @@ export async function POST(requete: Request) {
   const envois = await etape("envois", () => envoyerAutomatiques(service));
   const relances = await etape("relances", () => passerRelancesAutomatiques());
   const documents = await etape("documents", () => annoncerDocumentsPartages(service));
-  return Response.json({ banque, envois, relances, documents });
+  const paiements = await etape("paiements", () => annoncerPaiements(service));
+  return Response.json({ banque, envois, relances, documents, paiements });
 }

@@ -104,3 +104,15 @@ export function courrielMessageLocataire(d: { bailleur: string; objet: string; c
   const corps = d.corps.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
   return { objet: d.objet.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200), texte: `${corps}\n\n${pied(d.bailleur)}` };
 }
+
+/** Prévient le bailleur de ce qui est arrivé : une ligne par paiement, avec le reste dû sur le bail. Aucune donnée bancaire. */
+export function courrielPaiementsRecus(d: { lignes: { locataire: string; logement: string; montantCents: number; date: string; depot: boolean }[] }): Courriel {
+  const n = d.lignes.length;
+  const total = d.lignes.reduce((s, l) => s + l.montantCents, 0);
+  const detail = d.lignes.map((l) => `- ${l.locataire}, ${l.logement} : ${euros(l.montantCents)} le ${dateLongue(l.date)}${l.depot ? " (dépôt de garantie)" : ""}`).join("\n");
+  return {
+    objet: n === 1 ? `Paiement reçu : ${euros(d.lignes[0].montantCents)}, ${d.lignes[0].locataire}` : `${n} paiements reçus, ${euros(total)} au total`,
+    texte: `Bonjour,\n\n${n === 1 ? "Un paiement vient d'être enregistré" : `${n} paiements viennent d'être enregistrés`} sur votre compte ${NOM_PRODUIT} :\n\n${detail}\n\n`
+      + `Si la quittance automatique est activée, elle part au locataire dès que le loyer est soldé.\n\nVous recevez ce message parce que l'alerte de paiement est activée : vous pouvez la désactiver dans Paramètres, rubrique « Alertes ».\n\n--\n${NOM_PRODUIT}`,
+  };
+}
