@@ -5,6 +5,7 @@ import { supabaseServeur } from "./supabase/serveur";
 import { contexte } from "./session";
 import { lireErreur } from "./erreurs";
 import { deposerDocument } from "./depot-document";
+import { aujourdhuiParis } from "./dates";
 import { versCentimes } from "./saisie";
 import type { Retour } from "./actions-compte";
 
@@ -68,6 +69,24 @@ export async function enregistrerLogement(_: Retour, f: FormData): Promise<Retou
     dpe_classe: texte(f, "dpe_classe") || null, dpe_date: texte(f, "dpe_date") || null,
   }).eq("id", texte(f, "id"));
   if (error) return { erreur: lireErreur(error).message };
+  // Compte d'agence : propriétaire choisi dans la liste, ou créé ici avec son mandat, puis le logement y est rattaché.
+  let mandat = texte(f, "mandat");
+  if (texte(f, "nouveau_nom")) {
+    const taux = Number(texte(f, "nouveau_taux").replace(",", "."));
+    if (!(taux >= 0 && taux <= 30) || !texte(f, "nouveau_taux")) return { erreur: "Fiche enregistrée, mais le propriétaire n'est pas créé : indiquez ses honoraires de gestion (entre 0 et 30 %, exemple : 7)." };
+    const debut = texte(f, "nouveau_date") || aujourdhuiParis();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(debut)) return { erreur: "Fiche enregistrée, mais la date de prise d'effet du mandat n'est pas valable." };
+    const { organisation } = await contexte();
+    const { data: proprietaire, error: e1 } = await supabase.rpc("creer_proprietaire", { p_org: organisation.id, p_donnees: { civilite: "", prenom: texte(f, "nouveau_prenom"), nom: texte(f, "nouveau_nom"), email: texte(f, "nouveau_email"), adresse: "", code_postal: "", ville: "" } });
+    if (e1) return { erreur: `Fiche enregistrée, mais le propriétaire n'est pas créé : ${lireErreur(e1).message}` };
+    const { data: nouveau, error: e2 } = await supabase.rpc("creer_mandat", { p_proprietaire: proprietaire, p_date_debut: debut, p_taux: taux, p_tva: 20 });
+    if (e2) return { erreur: `Fiche enregistrée, mais le mandat n'est pas créé : ${lireErreur(e2).message}` };
+    mandat = String(nouveau);
+  }
+  if (f.has("mandat_avant") && mandat !== texte(f, "mandat_avant") && (mandat || f.has("mandat"))) {
+    const { error: e3 } = await supabase.rpc("rattacher_lot", { p_lot: texte(f, "id"), p_mandat: mandat || null });
+    if (e3) return { erreur: `Fiche enregistrée, mais le propriétaire n'a pas pu être rattaché : ${lireErreur(e3).message}` };
+  }
   revalidatePath("/", "layout");
-  return { info: "Fiche du logement enregistrée." };
+  return { info: mandat && mandat !== texte(f, "mandat_avant") ? "Fiche enregistrée, propriétaire rattaché au logement." : "Fiche du logement enregistrée." };
 }

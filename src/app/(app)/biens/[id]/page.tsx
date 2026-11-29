@@ -23,6 +23,14 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
   const lot = data as Lot | null;
   if (!lot) notFound();
   const lecture = !peutGerer(c.role) || lot.est_demo;
+  // Compte d'agence : le propriétaire (mandant) du logement se choisit parmi les mandats, ou se crée ici.
+  const pro = c.plan.edition === "pro";
+  const [{ data: mandatsLus }, { count: nbBaux }] = pro ? await Promise.all([
+    supabase.from("mandats").select("id, numero, proprietaires(civilite, prenom, nom)").eq("organisation_id", c.organisation.id).order("numero"),
+    supabase.from("baux").select("id", { count: "exact", head: true }).eq("lot_id", id).eq("est_demo", false),
+  ]) : [{ data: null }, { count: 0 }];
+  const mandats = (mandatsLus ?? []) as unknown as { id: string; numero: number; proprietaires: { civilite: string | null; prenom: string; nom: string } }[];
+  const mandatActuel = (lot as { mandat_id?: string | null }).mandat_id ?? "";
 
   return (
     <div className="space-y-8">
@@ -43,6 +51,38 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
                   {(immeublesLus ?? []).map((m) => <option key={m.id as string} value={m.id as string}>{m.nom as string}</option>)}
                 </select>
               </Champ>
+            )}
+            {pro && (
+              <div className="rounded-2xl bg-lave p-4">
+                <h3 className="font-semibold">Propriétaire du logement</h3>
+                <p className="mt-1 text-[15px] text-zinc">Le logement est géré pour le compte d'un propriétaire : ses loyers lui sont reversés dans le compte rendu de gestion. Choisissez un propriétaire existant, ou créez-le ici.</p>
+                <input type="hidden" name="mandat_avant" value={mandatActuel} />
+                <div className="mt-3">
+                  <Champ libelle="Propriétaire existant" aide={nbBaux ? "Une location est déjà en cours : le propriétaire ne se change plus depuis cette fiche." : undefined}>
+                    <select name="mandat" defaultValue={mandatActuel} disabled={Boolean(nbBaux)} className={classeSaisie}>
+                      <option value="">Aucun propriétaire pour l'instant</option>
+                      {mandats.map((m) => <option key={m.id} value={m.id}>{[m.proprietaires.civilite, m.proprietaires.prenom, m.proprietaires.nom].filter(Boolean).join(" ")} (mandat n° {m.numero})</option>)}
+                    </select>
+                  </Champ>
+                </div>
+                {!nbBaux && (
+                  <details className="mt-3">
+                    <summary className="min-h-11 cursor-pointer content-center font-semibold text-email">Le propriétaire n'est pas dans la liste ? Le créer</summary>
+                    <div className="mt-3 space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Champ libelle="Prénom"><input name="nouveau_prenom" autoComplete="off" className={classeSaisie} /></Champ>
+                        <Champ libelle="Nom ou raison sociale"><input name="nouveau_nom" autoComplete="off" className={classeSaisie} /></Champ>
+                      </div>
+                      <Champ libelle="Adresse e-mail" aide="Elle sert à lui envoyer ses comptes rendus de gestion."><input name="nouveau_email" type="email" autoComplete="off" className={classeSaisie} /></Champ>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Champ libelle="Mandat pris effet le"><input name="nouveau_date" type="date" className={classeSaisie} /></Champ>
+                        <Champ libelle="Honoraires de gestion (% HT)"><input name="nouveau_taux" inputMode="decimal" placeholder="7" className={classeSaisie} /></Champ>
+                      </div>
+                      <p className="text-[15px] text-zinc">Dès que le nom est rempli, l'enregistrement de la fiche crée le propriétaire et son mandat au registre, puis y rattache ce logement.</p>
+                    </div>
+                  </details>
+                )}
+              </div>
             )}
             <div className="grid gap-4 sm:grid-cols-3">
               <Champ libelle="Type de bien">
