@@ -3,6 +3,7 @@ import { Carte, Etat, Message, Partie } from "@/components/ui";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis } from "@/lib/dates";
 import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type Bilan, type ParametreFiscal } from "@/lib/fiscal";
+import { calculerRentabilite, pourcentLisible } from "@/lib/rentabilite";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
@@ -14,11 +15,13 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
   const demandee = Number((await searchParams).annee);
   const annee = Number.isInteger(demandee) && demandee >= courante - 5 && demandee <= courante ? demandee : courante;
   const supabase = await supabaseServeur();
-  const [{ data: k }, { data: p }, { data: exportOuvert }] = await Promise.all([
+  const [{ data: k }, { data: p }, { data: exportOuvert }, { data: prixLus }] = await Promise.all([
     supabase.rpc("bilan_annuel", { p_org: c.organisation.id, p_annee: annee }),
     supabase.from("parametres_fiscaux").select("*"),
     supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "export_comptable" }),
+    supabase.from("lots").select("id, prix_achat_cents").eq("organisation_id", c.organisation.id).not("prix_achat_cents", "is", null),
   ]);
+  const prixAchat = new Map(((prixLus ?? []) as { id: string; prix_achat_cents: number }[]).map((x) => [x.id, x.prix_achat_cents]));
   const bilan = (k ?? { annee, lots: [], depenses_sans_logement: {} }) as Bilan;
   const parametres = (p ?? []) as ParametreFiscal[];
   const foncier = calculerFoncier(bilan, parametres), meuble = calculerMeuble(bilan, parametres);
@@ -26,6 +29,8 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
   const totalLoyers = bilan.lots.reduce((s, l) => s + l.loyers_cents, 0), totalCharges = bilan.lots.reduce((s, l) => s + l.charges_cents, 0);
   const totalDepenses = bilan.lots.reduce((s, l) => s + totauxDepenses(l.depenses).total, 0) + sansLogement.reduce((s, [, v]) => s + v, 0);
   const vide = bilan.lots.length === 0 && sansLogement.length === 0;
+  const rentabilites = bilan.lots.map((l) => ({ l, r: calculerRentabilite({ prixAchatCents: prixAchat.get(l.lot_id) ?? null, loyersCents: l.loyers_cents, depensesProprietaireCents: totauxDepenses(l.depenses).proprietaire }) }));
+  const avecPrix = rentabilites.filter((x) => x.r);
 
   return (
     <div className="space-y-8">
@@ -78,6 +83,34 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
             </div>
             {sansLogement.length > 0 && (
               <p className="mt-4 text-[15px] text-zinc">Dépenses sans logement précisé : {sansLogement.map(([code, cents]) => `${libelleCategorie(code).toLowerCase()} ${euros(cents)}`).join(", ")}. Elles n'entrent pas dans les calculs ci-dessous.</p>
+            )}
+          </Partie>
+
+          <Partie titre="Rentabilité de vos biens" id="rentabilite">
+            {avecPrix.length === 0 ? (
+              <p className="max-w-2xl text-[15px] text-zinc">Indiquez le prix d'achat d'un logement sur sa fiche (Biens) pour voir sa rentabilité : les loyers de l'année rapportés à ce que le bien a coûté.</p>
+            ) : (
+              <>
+                <p className="mb-4 max-w-2xl text-[15px] text-zinc">Brute : loyers encaissés en {annee} (hors charges) ÷ prix d'achat. Nette : on retire en plus les dépenses à votre charge. Un indicateur, pas un conseil financier.</p>
+                <div className="relative overflow-x-auto">
+                  <table className="chiffres w-full min-w-[26rem] text-[15px]">
+                    <thead><tr className="border-b border-filet text-left text-sm text-zinc">
+                      <th scope="col" className="py-2 pr-4 font-medium">Logement</th><th scope="col" className="py-2 pr-4 text-right font-medium">Prix d'achat</th>
+                      <th scope="col" className="py-2 pr-4 text-right font-medium">Rentabilité brute</th><th scope="col" className="py-2 text-right font-medium">Rentabilité nette</th>
+                    </tr></thead>
+                    <tbody className="divide-y divide-filet">
+                      {avecPrix.map(({ l, r }) => (
+                        <tr key={l.lot_id}>
+                          <th scope="row" className="py-3 pr-4 text-left font-semibold">{l.designation}</th>
+                          <td className="py-3 pr-4 text-right">{euros(prixAchat.get(l.lot_id)!)}</td>
+                          <td className="py-3 pr-4 text-right font-semibold">{pourcentLisible(r!.bruteDixiemes)}</td>
+                          <td className="py-3 text-right font-semibold">{pourcentLisible(r!.netteDixiemes)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </Partie>
 

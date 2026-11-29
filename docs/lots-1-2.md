@@ -586,3 +586,8 @@ Fiche d'une location › Le bail : bloc « Bail et signature électronique ». Q
 documents de la location (liaison, voir `docs/liaison/README.md`). Le bouton « Faire le bail avec Signabail » apparaît si `SIGNABAIL_URL` (adresse https) est réglée sur le serveur ;
 un rappel invite à activer la liaison dans Paramètres. Une location qui a déjà un bail rangé affiche cela à la place. Le bouton ouvre Signabail tel quel : aucune donnée du
 locataire ne part dans l'adresse.
+
+## Rentabilité des biens
+
+Migration `20261127000032_prix_achat.sql` : prix d'achat (frais compris) et date d'achat sur la fiche du logement, facultatifs. Rapports › « Rentabilité de vos biens » : brute (loyers de l'année hors
+charges ÷ prix) et nette (moins les dépenses à la charge du propriétaire), en dixièmes de pour cent, calculées sur des entiers (`src/lib/rentabilite.ts`). Un indicateur, pas un conseil financier.

@@ -52,6 +52,12 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
               </Champ>
               <Champ libelle="Date du DPE"><input name="dpe_date" type="date" defaultValue={lot.dpe_date ?? ""} className={classeSaisie} /></Champ>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Champ libelle="Prix d'achat (€)" aide="Frais compris (notaire, agence) : ce que le bien a réellement coûté. Facultatif : il sert uniquement à calculer la rentabilité dans les rapports.">
+                <input name="prix_achat" inputMode="decimal" placeholder="185000" defaultValue={lot.prix_achat_cents ? (lot.prix_achat_cents / 100).toFixed(2).replace(".", ",") : ""} className={classeSaisie} />
+              </Champ>
+              <Champ libelle="Date d'achat"><input name="date_achat" type="date" defaultValue={lot.date_achat ?? ""} className={classeSaisie} /></Champ>
+            </div>
           </fieldset>
         </Formulaire>
         {lot.est_demo && <p className="mt-4 text-[15px] text-zinc">Ce logement est un exemple : sa fiche ne se modifie pas.</p>}

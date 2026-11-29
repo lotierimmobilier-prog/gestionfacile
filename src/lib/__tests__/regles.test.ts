@@ -1180,3 +1180,21 @@ describe("lettre de révision : IRL ou ILC", () => {
     }
   });
 });
+
+import { calculerRentabilite, pourcentLisible } from "../rentabilite";
+describe("rentabilité d'un logement", () => {
+  it("calcule la rentabilité brute et nette en dixièmes de pour cent", () => {
+    // 7 200 € de loyers sur 160 000 € : 4,5 % brut ; 1 350 € de charges : 3,66 % net, arrondi à 3,7.
+    expect(calculerRentabilite({ prixAchatCents: 16000000, loyersCents: 720000, depensesProprietaireCents: 135000 })).toEqual({ bruteDixiemes: 45, netteDixiemes: 37 });
+  });
+  it("ne devine rien sans prix d'achat, et rend une rentabilité nette négative quand les dépenses dépassent les loyers", () => {
+    expect(calculerRentabilite({ prixAchatCents: null, loyersCents: 100, depensesProprietaireCents: 0 })).toBeNull();
+    expect(calculerRentabilite({ prixAchatCents: 0, loyersCents: 100, depensesProprietaireCents: 0 })).toBeNull();
+    expect(calculerRentabilite({ prixAchatCents: 10000000, loyersCents: 200000, depensesProprietaireCents: 500000 })?.netteDixiemes).toBe(-30);
+  });
+  it("se lit à la française", () => {
+    expect(pourcentLisible(45)).toBe("4,5 %");
+    expect(pourcentLisible(-30)).toBe("−3,0 %");
+    expect(pourcentLisible(0)).toBe("0,0 %");
+  });
+});

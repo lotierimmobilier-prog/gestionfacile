@@ -15,6 +15,7 @@ export type Lot = {
   id: string; organisation_id: string; designation: string; adresse: string | null;
   code_postal: string | null; ville: string | null; statut: StatutLot; est_demo: boolean;
   type: string; meuble: boolean; surface_m2: number | null; nb_pieces: number | null; dpe_classe: string | null; dpe_date: string | null;
+  prix_achat_cents?: number | null; date_achat?: string | null;
 };
 export type Quota = { utilises: number; maximum: number | null };
 
