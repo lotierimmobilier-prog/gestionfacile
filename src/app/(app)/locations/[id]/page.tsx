@@ -4,6 +4,7 @@ import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
 import { BlocDepart } from "@/components/depart";
+import { BailSignabail } from "@/components/bail-signabail";
 import { partagerDocument } from "@/lib/actions-documents";
 import { libelleCategorie, formaterTaille } from "@/lib/depot-pdf";
 import { envoyerDocument } from "@/lib/actions-courriels";
@@ -58,6 +59,9 @@ export default async function FicheLocation({ params, searchParams }: {
   const { data: postes } = await supabase.from("relances_recommandes").select("relance_id, poste_le, numero").in("relance_id", relances.map((r) => r.id));
   const recommandes = new Map((postes ?? []).map((x) => [x.relance_id as string, x as { poste_le: string; numero: string | null }]));
   const { data: docsBail } = await supabase.from("documents").select("id, nom, categorie, taille_octets, visible_locataire").or(`bail_id.eq.${id},and(lot_id.eq.${location.lot_id},bail_id.is.null)`).order("created_at", { ascending: false }).limit(20);
+  // La liaison avec Signabail : proposée seulement si le serveur est réglé pour elle ; active seulement si le propriétaire l'a demandé.
+  const liaisonDisponible = Boolean(process.env.SIGNABAIL_WEBHOOK_SECRET);
+  const { data: liaisonSignabail } = liaisonDisponible ? await supabase.from("reglages_liaison").select("signabail_actif").eq("organisation_id", location.organisation_id).maybeSingle() : { data: null };
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
     ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
@@ -193,6 +197,7 @@ export default async function FicheLocation({ params, searchParams }: {
                 </div>
               ))}
             </dl>
+            {!location.est_demo && <BailSignabail aUnBail={(docsBail ?? []).some((x) => x.categorie === "bail")} liaisonDisponible={liaisonDisponible} liaisonActive={Boolean(liaisonSignabail?.signabail_actif)} gerer={gerer} />}
           </Partie>
         </div>
       </div>

@@ -579,3 +579,10 @@ Migration `20261127000031_revision_ilc.sql`, vérifications `supabase/tests/99_r
 des loyers F et G, propre au logement). La révision garde son indice (`revisions.indice_code`) et la lettre le cite. **Aucune valeur d'ILC n'est préremplie** : l'administration
 saisit chaque indice publié par l'Insee (Administration › Indices de révision des loyers), recopié de la publication officielle. Tant qu'il manque, l'écran le dit et ne calcule rien.
 Baux professionnels (ILAT) : toujours à venir.
+
+## Bail : connexion avec Signabail
+
+Fiche d'une location › Le bail : bloc « Bail et signature électronique ». Quittancio ne rédige pas de bail : il se fait et se signe chez Signabail, puis revient tout seul dans les
+documents de la location (liaison, voir `docs/liaison/README.md`). Le bouton « Faire le bail avec Signabail » apparaît si `SIGNABAIL_URL` (adresse https) est réglée sur le serveur ;
+un rappel invite à activer la liaison dans Paramètres. Une location qui a déjà un bail rangé affiche cela à la place. Le bouton ouvre Signabail tel quel : aucune donnée du
+locataire ne part dans l'adresse.
