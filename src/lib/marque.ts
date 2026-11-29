@@ -8,8 +8,8 @@ export type Marque = {
   adresse: string | null; code_postal: string | null; ville: string | null;
   telephone: string | null; email_contact: string | null;
   carte_pro_numero: string | null; carte_pro_delivree_par: string | null;
-  garant_nom: string | null; garant_adresse: string | null; assureur_rcp: string | null;
-  mediateur: string | null; mentions_libres: string | null;
+  garant_nom: string | null; garant_adresse: string | null; assureur_rcp: string | null; assureur_rcp_adresse: string | null;
+  mediateur: string | null; mediateur_adresse: string | null; mentions_libres: string | null;
 };
 
 export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -54,7 +54,7 @@ export function mentionsLegales(m: Partial<Marque>): string {
     phrases.push(`Carte professionnelle ${m.carte_pro_numero}${m.carte_pro_delivree_par ? ` délivrée par ${m.carte_pro_delivree_par}` : ""}`);
   }
   if (m.garant_nom) phrases.push(`Garantie financière : ${[m.garant_nom, m.garant_adresse].filter(Boolean).join(", ")}`);
-  if (m.assureur_rcp) phrases.push(`Responsabilité civile professionnelle : ${m.assureur_rcp}`);
-  if (m.mediateur) phrases.push(`Médiateur de la consommation : ${m.mediateur}`);
+  if (m.assureur_rcp) phrases.push(`Responsabilité civile professionnelle : ${[m.assureur_rcp, m.assureur_rcp_adresse].filter(Boolean).join(", ")}`);
+  if (m.mediateur) phrases.push(`Médiateur de la consommation : ${[m.mediateur, m.mediateur_adresse].filter(Boolean).join(", ")}`);
   return phrases.map((p) => `${p}.`).join(" ");
 }

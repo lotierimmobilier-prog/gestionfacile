@@ -1,6 +1,7 @@
 import { InstallerApplication } from "@/components/application-mobile";
 import { ChampsAdresse } from "@/components/champs-adresse";
 import { ChampsIdentite } from "@/components/champs-identite";
+import { ChampsNomAdresse } from "@/components/champs-nom-adresse";
 import { Formulaire } from "@/components/formulaires";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
 import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
@@ -38,6 +39,8 @@ export default async function Parametres() {
     supabase.from("reglages_alertes").select("prevenir_paiement, prevenir_retard, rapprochement_auto, revision_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
+  const { data: memorisees } = await supabase.from("suggestions_saisie").select("genre, nom, adresse").order("updated_at", { ascending: false }).limit(60);
+  const suggestionsDe = (genre: string) => ((memorisees ?? []) as { genre: string; nom: string; adresse: string }[]).filter((x) => x.genre === genre).map(({ nom, adresse }) => ({ nom, adresse }));
   const contact = contactEditeur();
   const { data: personnalisable } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "marque_personnalisee" });
   const { data: identiteOuverte } = await supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "identite_visuelle" });
@@ -118,10 +121,12 @@ export default async function Parametres() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Champ libelle="Numéro de carte professionnelle" aide="Votre carte portant la mention « Gestion immobilière »."><input name="carte_pro_numero" defaultValue={m?.carte_pro_numero ?? ""} className={classeSaisie} /></Champ>
                 <Champ libelle="Délivrée par" aide="La chambre de commerce et d'industrie qui a délivré la carte."><input name="carte_pro_delivree_par" defaultValue={m?.carte_pro_delivree_par ?? ""} className={classeSaisie} /></Champ>
-                <Champ libelle="Garant financier" aide="L'organisme qui garantit les fonds que vous détenez pour vos mandants."><input name="garant_nom" defaultValue={m?.garant_nom ?? ""} className={classeSaisie} /></Champ>
-                <Champ libelle="Adresse du garant"><input name="garant_adresse" defaultValue={m?.garant_adresse ?? ""} className={classeSaisie} /></Champ>
-                <Champ libelle="Assureur de responsabilité civile professionnelle"><input name="assureur_rcp" defaultValue={m?.assureur_rcp ?? ""} className={classeSaisie} /></Champ>
-                <Champ libelle="Médiateur de la consommation"><input name="mediateur" defaultValue={m?.mediateur ?? ""} className={classeSaisie} /></Champ>
+                <ChampsNomAdresse libelleNom="Garant financier" aideNom="L'organisme qui garantit les fonds que vous détenez pour vos mandants." libelleAdresse="Adresse du garant" nomChamp="garant_nom" adresseChamp="garant_adresse"
+                  defautNom={m?.garant_nom ?? ""} defautAdresse={m?.garant_adresse ?? ""} suggestions={suggestionsDe("garant")} />
+                <ChampsNomAdresse libelleNom="Assureur de responsabilité civile professionnelle" libelleAdresse="Adresse de l'assureur" nomChamp="assureur_rcp" adresseChamp="assureur_rcp_adresse"
+                  defautNom={m?.assureur_rcp ?? ""} defautAdresse={m?.assureur_rcp_adresse ?? ""} suggestions={suggestionsDe("assureur")} />
+                <ChampsNomAdresse libelleNom="Médiateur de la consommation" libelleAdresse="Adresse du médiateur" nomChamp="mediateur" adresseChamp="mediateur_adresse"
+                  defautNom={m?.mediateur ?? ""} defautAdresse={m?.mediateur_adresse ?? ""} suggestions={suggestionsDe("mediateur")} />
               </div>
               <Champ libelle="Mentions complémentaires" aide="Texte libre ajouté sous vos mentions légales, 2 000 caractères au plus.">
                 <textarea name="mentions_libres" rows={3} maxLength={2000} defaultValue={m?.mentions_libres ?? ""} className={`${classeSaisie} py-2`} />

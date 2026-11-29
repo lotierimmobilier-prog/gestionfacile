@@ -9,7 +9,14 @@ import type { Retour } from "./actions-compte";
 
 const CHAMPS = ["raison_sociale", "forme_juridique", "capital_social", "rcs", "tva_intracom", "adresse", "code_postal", "ville",
   "telephone", "email_contact", "carte_pro_numero", "carte_pro_delivree_par", "garant_nom", "garant_adresse",
-  "assureur_rcp", "mediateur", "mentions_libres"] as const;
+  "assureur_rcp", "assureur_rcp_adresse", "mediateur", "mediateur_adresse", "mentions_libres"] as const;
+
+// Une mention légale donne le nom ET l'adresse : chaque nom saisi exige son adresse.
+const COUPLES = [
+  { genre: "mediateur", nom: "mediateur", adresse: "mediateur_adresse", libelle: "du médiateur de la consommation" },
+  { genre: "garant", nom: "garant_nom", adresse: "garant_adresse", libelle: "du garant financier" },
+  { genre: "assureur", nom: "assureur_rcp", adresse: "assureur_rcp_adresse", libelle: "de l'assureur de responsabilité civile professionnelle" },
+] as const;
 
 export async function enregistrerMarque(_: Retour, f: FormData): Promise<Retour> {
   const { organisation } = await contexte();
@@ -30,6 +37,7 @@ export async function enregistrerMarque(_: Retour, f: FormData): Promise<Retour>
   const siret = (texte("siret") ?? "").replace(/\s/g, "");
   if (siret && !/^\d{14}$/.test(siret)) return { erreur: "Le SIRET comporte 14 chiffres." };
   ligne.siret = siret || null;
+  for (const c of COUPLES) if (ligne[c.nom] && !ligne[c.adresse]) return { erreur: `Indiquez l'adresse ${c.libelle} : la mention légale doit donner son nom et son adresse.` };
   if ((ligne.mentions_libres ?? "").length > 2000) return { erreur: "Les mentions complémentaires sont limitées à 2 000 caractères." };
 
   const fichier = f.get("logo");
@@ -46,6 +54,12 @@ export async function enregistrerMarque(_: Retour, f: FormData): Promise<Retour>
   const supabase = await supabaseServeur();
   const { error } = await supabase.from("organisation_marque").upsert(ligne, { onConflict: "organisation_id" });
   if (error) return { erreur: lireErreur(error).message };
+  // Mémoire des saisies : ces noms et adresses se proposent la prochaine fois, d'un compte à l'autre, pour cette personne seulement.
+  const retenues = COUPLES.filter((c) => ligne[c.nom] && ligne[c.adresse]).map((c) => ({ genre: c.genre, nom: ligne[c.nom]!, adresse: ligne[c.adresse]!, updated_at: new Date().toISOString() }));
+  if (retenues.length) {
+    const { error: e2 } = await supabase.from("suggestions_saisie").upsert(retenues, { onConflict: "user_id,genre,nom" });
+    if (e2) console.error("suggestions_saisie", e2.code);
+  }
   revalidatePath("/", "layout");
   return { info: "Personnalisation enregistrée." };
 }
