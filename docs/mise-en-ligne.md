@@ -50,6 +50,17 @@ Contrôle de santé : `GET /api/sante` répond `{"etat":"ok"}` quand le site et 
 4. Essai : s'inscrire avec une adresse Gmail et une adresse Outlook ; l'e-mail de confirmation doit arriver en boîte
    de réception.
 
+## 3 bis. Clés Stripe et DocuSeal (emplacements prêts, services pas encore branchés)
+
+Les variables ci-dessous se règlent chez l'hébergeur (Hostinger, Node.js, variables d'environnement) ; jamais dans le dépôt, qui est public. La page
+Administration (« Services externes ») montre si chacune est réglée, sans jamais afficher la valeur. Les fonctions qui s'en servent (paiement des
+offres, signature des documents) restent à construire : tant que les clés manquent, rien n'est proposé.
+
+| Service | Variables | Où les trouver |
+|---|---|---|
+| Stripe | `STRIPE_CLE_SECRETE`, `STRIPE_WEBHOOK_SECRET` ; facultatives : `NEXT_PUBLIC_STRIPE_CLE_PUBLIQUE`, `STRIPE_PRIX_PLUS`, `STRIPE_PRIX_PRO` | Tableau de bord Stripe, Développeurs, Clés API ; webhook vers `/api/stripe/webhook` |
+| DocuSeal | `DOCUSEAL_CLE_API`, `DOCUSEAL_WEBHOOK_SECRET` ; facultative : `DOCUSEAL_URL` (défaut `https://api.docuseal.eu`) | DocuSeal, Paramètres, API ; webhook vers `/api/docuseal/webhook` |
+
 ## 4. Les tâches quotidiennes
 
 Programmer UN SEUL appel par jour, le matin (planificateur de l'hébergeur ou cron du serveur). Il lit les banques, envoie les

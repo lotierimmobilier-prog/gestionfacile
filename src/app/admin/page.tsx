@@ -4,6 +4,7 @@ import { Formulaire } from "@/components/formulaires";
 import { LogoProduit } from "@/components/marque";
 import { Carte, Etat } from "@/components/ui";
 import { changerLotsGratuits, changerOffre, changerStockage, enregistrerIndice } from "@/lib/actions-admin";
+import { etatIntegrations } from "@/lib/integrations";
 import { dateLongue } from "@/lib/dates";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Plan, StatutAbonnement, TypeOrganisation } from "@/lib/types";
@@ -69,6 +70,28 @@ export default async function Administration() {
               <input name="lots" type="number" min={1} max={50} step={1} required defaultValue={lotsGratuits} className={`mt-1 block w-28 ${champ}`} />
             </label>
           </Formulaire>
+        </Carte>
+
+        <Carte>
+          <h2 className="text-xl">Services externes (clés API)</h2>
+          <p className="mt-1 text-[15px] text-zinc">Les clés se règlent chez l'hébergeur, en variables d'environnement : elles ne s'écrivent jamais ici ni dans le code. Cette liste montre seulement si chacune est présente.</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {etatIntegrations().map((i) => (
+              <div key={i.code} className="rounded-2xl border border-filet p-4">
+                <p className="flex flex-wrap items-center gap-2 font-semibold">{i.nom}<Etat ton={i.actif ? "ok" : "neutre"}>{i.actif ? "Prêt" : "À régler"}</Etat></p>
+                <p className="mt-1 text-sm text-zinc">{i.role}</p>
+                <ul className="mt-3 space-y-2 text-sm">
+                  {i.variables.map((v) => (
+                    <li key={v.cle}>
+                      <code className="font-semibold">{v.cle}</code>{" "}
+                      <span className={v.regle ? "text-acquit" : "text-zinc"}>{v.regle ? "réglée" : v.obligatoire ? "manquante" : "facultative"}</span>
+                      <br /><span className="text-zinc">{v.aide}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </Carte>
 
         <Carte>
