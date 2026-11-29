@@ -18,7 +18,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Les prélèvements sociaux changent-ils selon le régime ?", reponse: "La fiche officielle indique 17,2 % de prélèvements sociaux sur les revenus locatifs, sans distinguer les deux régimes. Elle ne détaille pas leur base de calcul." },
       { question: "Un déficit foncier est-il toujours conservé ?", reponse: "Non. La déduction sur le revenu global est remise en cause si le bien cesse d'être loué dans les 3 ans qui suivent l'année de la déduction, sauf cas prévus par la fiche (licenciement, invalidité, décès, expropriation)." },
     ],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Qu'est-ce que le micro-foncier et à quelles conditions s'applique-t-il ?",
         paragraphes: [
@@ -211,7 +211,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Dans quels cas utilise-t-on la 2044 spéciale ?", reponse: "La fiche cite notamment l'immeuble à régime spécial, l'amortissement de logements neufs, les dispositifs Scellier, la nue-propriété et certaines parts de SCPI à l'amortissement." },
       { question: "Quand déclare-t-on les revenus fonciers de 2026 ?", reponse: "La campagne de déclaration des revenus de 2026 débutera en avril 2027. Aucune date limite n'est encore affichée sur les fiches que nous avons lues." },
     ],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Quel formulaire faut-il utiliser pour déclarer ses revenus fonciers ?",
         paragraphes: [
@@ -284,7 +284,7 @@ export const ARTICLES_3: Article[] = [
       { question: "Que se passe-t-il en cas de retard de paiement ?", reponse: "La fiche sur la taxe foncière prévoit une majoration de 10 % en cas de retard. Un sursis de paiement peut être demandé en cas de réclamation." },
       { question: "Combien de temps peut-on réclamer des charges impayées ?", reponse: "Le propriétaire peut réclamer un impayé de charges ou de loyers pendant 3 ans. Le même délai vaut pour le locataire qui veut récupérer un trop-versé." },
     ],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Qui doit payer la taxe foncière quand le logement est loué ?",
         paragraphes: [

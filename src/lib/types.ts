@@ -27,6 +27,8 @@ export type Bail = {
   loyer_cents: number; charges_cents: number; mode_charges: "provision" | "forfait"; jour_echeance: number;
   depot_garantie_cents: number; statut: "actif" | "termine"; est_demo: boolean;
   revision_clause: boolean; irl_trimestre: number | null; prochaine_revision: string | null;
+  /** Aide au logement (CAF ou MSA) : dernier montant connu, repris comme prévision pour le mois suivant. */
+  aide_organisme?: "caf" | "msa" | null; aide_cents?: number; aide_maj_le?: string | null;
 };
 export type EcheanceEtat = {
   id: string; bail_id: string; lot_id: string; periode_debut: string; periode_fin: string; date_echeance: string;

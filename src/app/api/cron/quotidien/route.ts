@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { synchroniserToutes } from "@/lib/banque-synchro";
 import { annoncerRetards, rapprocherAutomatiquement, reviserAutomatiquement } from "@/lib/automatisations";
+import { envoyerGroupes } from "@/lib/envoi-groupe";
 import { annoncerDocumentsPartages, annoncerPaiements, envoyerAutomatiques } from "@/lib/envois-auto";
 import { synchroDisponible } from "@/lib/open-banking-api";
 import { passerRelancesAutomatiques } from "@/lib/relances-auto";
@@ -23,10 +24,11 @@ export async function POST(requete: Request) {
   const banque = synchroDisponible() ? await etape("banque", () => synchroniserToutes(service)) : null;
   const rapprochement = await etape("rapprochement", () => rapprocherAutomatiquement(service));
   const revisions = await etape("revisions", () => reviserAutomatiquement(service));
+  const groupes = await etape("groupes", () => envoyerGroupes(service));
   const envois = await etape("envois", () => envoyerAutomatiques(service));
   const relances = await etape("relances", () => passerRelancesAutomatiques());
   const documents = await etape("documents", () => annoncerDocumentsPartages(service));
   const paiements = await etape("paiements", () => annoncerPaiements(service));
   const retards = await etape("retards", () => annoncerRetards(service));
-  return Response.json({ banque, rapprochement, revisions, envois, relances, documents, paiements, retards });
+  return Response.json({ banque, rapprochement, revisions, groupes, envois, relances, documents, paiements, retards });
 }

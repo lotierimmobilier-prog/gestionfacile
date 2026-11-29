@@ -241,3 +241,15 @@ export async function supprimerLocation(_: Retour, f: FormData): Promise<Retour>
   revalidatePath("/", "layout");
   redirect("/locations");
 }
+
+/** Aide au logement du bail : organisme et montant mensuel prévisionnel. Zéro l'efface. Le versement de la CAF enregistré met ce montant à jour tout seul. */
+export async function reglerAideLogement(_: Retour, f: FormData): Promise<Retour> {
+  const brut = texte(f, "montant");
+  const cents = brut ? versCentimes(brut) : 0;
+  if (cents === null) return { erreur: "Indiquez le montant de l'aide en euros. Exemple : 250" };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("regler_aide_logement", { p_bail: texte(f, "bail"), p_organisme: texte(f, "organisme") || null, p_cents: cents });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath(`/locations/${texte(f, "bail")}`);
+  return { info: cents > 0 ? "Aide enregistrée : elle figurera sur l'appel de loyer." : "Aide retirée." };
+}

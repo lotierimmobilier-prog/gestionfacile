@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIQUES = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/mentions-legales", "/conditions", "/confidentialite", "/rgpd", "/auth/retour", "/api/sante", "/guides", "/blog", "/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
+const PUBLIQUES = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/mentions-legales", "/conditions", "/confidentialite", "/rgpd", "/auth/retour", "/api/sante", "/guides", "/blog", "/pour-les-pros", "/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"];
 // Pages et fichiers ouverts à tous : présentation, guides, fichiers lus par les moteurs et les assistants.
 const estPublique = (chemin: string) =>
   PUBLIQUES.includes(chemin) || chemin.startsWith("/guides/") || chemin.startsWith("/blog/") || chemin.startsWith("/espace/") || chemin.startsWith("/proprietaire/") || chemin.startsWith("/invitation/") || chemin.startsWith("/api/cron/") || chemin.startsWith("/api/liaison/") || /^\/(opengraph-image|icon)/.test(chemin);

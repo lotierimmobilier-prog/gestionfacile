@@ -37,7 +37,7 @@ export default async function Parametres() {
   const [{ data: paiementActuel }, { data: alerteActuelle }, { data: envoisActuels }] = await Promise.all([
     supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_alertes").select("prevenir_paiement, prevenir_retard, rapprochement_auto, revision_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
-    supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
+    supabase.from("reglages_envois").select("avis_echeance, avis_jours, quittance_auto, groupe_25").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
   const { data: memorisees } = await supabase.from("suggestions_saisie").select("genre, nom, adresse").order("updated_at", { ascending: false }).limit(60);
   const suggestionsDe = (genre: string) => ((memorisees ?? []) as { genre: string; nom: string; adresse: string }[]).filter((x) => x.genre === genre).map(({ nom, adresse }) => ({ nom, adresse }));
@@ -216,6 +216,10 @@ export default async function Parametres() {
               <Etat ton={envoisActuels?.avis_echeance ? "ok" : "neutre"}>{envoisActuels?.avis_echeance ? `Avis d'échéance ${envoisActuels.avis_jours} jours avant` : "Avis d'échéance : désactivé"}</Etat>
               <Etat ton={envoisActuels?.quittance_auto ? "ok" : "neutre"}>{envoisActuels?.quittance_auto ? "Quittance automatique" : "Quittance automatique : désactivée"}</Etat>
             </p>
+            <label className="flex items-start gap-3 rounded-xl bg-lave p-4">
+              <input type="checkbox" name="groupe" defaultChecked={envoisActuels?.groupe_25 ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Le 25 de chaque mois : un seul PDF, la quittance et l'appel de loyer</span><br /><span className="text-[15px] text-zinc">Chaque locataire reçoit la quittance du mois qui s'achève et l'appel de loyer du mois suivant, avec l'aide au logement (CAF ou MSA) prévisionnelle. Quand cette option est cochée, l'avis d'échéance et la quittance séparés ci-dessous ne partent plus.</span></span>
+            </label>
             <label className="flex items-start gap-3">
               <input type="checkbox" name="avis" defaultChecked={envoisActuels?.avis_echeance ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" />
               <span><span className="font-semibold">Envoyer l'avis d'échéance avant la date du loyer</span><br /><span className="text-[15px] text-zinc">Le montant à payer, la date limite et le compte où virer (voir plus haut).</span></span>

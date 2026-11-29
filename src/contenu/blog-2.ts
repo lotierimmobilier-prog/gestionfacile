@@ -10,7 +10,7 @@ export const ARTICLES_2: Article[] = [
     resume: "Le bail mobilité est un bail meublé de 1 à 10 mois, réservé aux locataires en situation temporaire (études, formation, stage, mission). Il n'est pas renouvelable, interdit le dépôt de garantie, ne se révise pas en cours de bail, et le locataire peut partir avec un préavis d'un mois.",
     categorie: "Contrats",
     motsCles: ["bail mobilité", "bail mobilité durée", "bail mobilité dépôt de garantie", "bail mobilité préavis", "bail mobilité renouvellement", "location meublée courte durée", "bail mobilité loyer", "bail mobilité modèle"],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Qui peut signer un bail mobilité ?",
         paragraphes: [
@@ -76,7 +76,7 @@ export const ARTICLES_2: Article[] = [
     resume: "Un logement meublé loué à un étudiant peut l'être pour 9 mois au lieu d'un an. Ce bail ne se renouvelle pas : il prend fin à son terme sans congé. Le dépôt de garantie est plafonné à 2 mois de loyer hors charges et l'étudiant peut partir avec un mois de préavis.",
     categorie: "Contrats",
     motsCles: ["bail étudiant 9 mois", "bail meublé étudiant", "location étudiant durée bail", "bail 9 mois reconduction", "préavis locataire étudiant", "dépôt de garantie meublé étudiant", "bail meublé 9 mois"],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Quelle est la durée d'un bail meublé pour un étudiant ?",
         paragraphes: [
@@ -139,7 +139,7 @@ export const ARTICLES_2: Article[] = [
     resume: "En colocation, le bail est soit commun à tous les colocataires, soit individuel. Avec une clause de solidarité, chacun doit la totalité du loyer. Un colocataire qui part, et sa caution, restent engagés 6 mois après la fin de son préavis, sauf remplaçant arrivé pendant celui-ci.",
     categorie: "Contrats",
     motsCles: ["colocation bail unique", "bail individuel colocation", "clause de solidarité colocation", "colocataire qui part solidarité 6 mois", "dépôt de garantie colocation", "charges forfaitaires colocation", "assurance colocation propriétaire"],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Bail unique ou baux individuels : que choisir ?",
         paragraphes: ["Deux formules existent :"],
@@ -198,7 +198,7 @@ export const ARTICLES_2: Article[] = [
     resume: "Un bail vide dure 3 ans minimum, avec un dépôt d'un mois de loyer maximum. Un bail meublé dure 1 an (9 mois pour un étudiant), avec un dépôt de 2 mois maximum. Le bailleur donne congé avec 6 mois de préavis en vide, 3 mois en meublé.",
     categorie: "Contrats",
     motsCles: ["location vide ou meublée", "bail meublé ou vide différences", "durée bail meublé", "préavis location meublée", "dépôt de garantie meublé 2 mois", "mobilier obligatoire location meublée", "louer meublé ou vide"],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Quelle est la différence de durée du bail ?",
         paragraphes: [
@@ -322,7 +322,7 @@ export const ARTICLES_2: Article[] = [
     resume: "Un logement meublé doit comporter au minimum 11 catégories d'éléments fixées par le décret du 31 juillet 2015 : literie, occultation des chambres, plaques de cuisson, four ou micro-ondes, réfrigérateur, vaisselle, ustensiles, table et sièges, étagères, luminaires, matériel d'entretien. Sinon, le juge peut requalifier le bail.",
     categorie: "Contrats",
     motsCles: ["liste mobilier logement meublé", "décret 31 juillet 2015 meublé", "équipements obligatoires location meublée", "inventaire mobilier bail meublé", "requalification bail meublé", "état des lieux meublé", "logement meublé définition"],
-    statut: "brouillon",
+    statut: "publie",
     sections: [
       { titre: "Qu'est-ce qu'un logement meublé aux yeux de la loi ?",
         paragraphes: [

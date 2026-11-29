@@ -9,7 +9,7 @@ export const ARTICLES_1: Article[] = [
     description: "Les dates à partir desquelles un logement classé G, F ou E ne peut plus être loué, le lien avec la décence, le recours du locataire et les démarches.",
     resume: "Depuis le 1er janvier 2025, un logement classé G au DPE ne peut plus être loué en métropole. L'interdiction vise les logements F le 1er janvier 2028, puis E le 1er janvier 2034. Un logement qui ne respecte pas le seuil de son époque n'est pas décent.",
     categorie: "Réglementation",
-    statut: "brouillon",
+    statut: "publie",
     motsCles: ["interdiction de louer DPE", "calendrier interdiction location DPE G F E", "passoire thermique location", "logement décent DPE", "louer un logement classé G", "loi Climat et résilience location"],
     sections: [
       { titre: "Quelles sont les dates d'interdiction de louer selon le DPE ?",
@@ -186,7 +186,7 @@ export const ARTICLES_1: Article[] = [
     description: "DPE, plomb, électricité, gaz, risques, bruit, amiante : les diagnostics à annexer au bail selon le logement, et leur durée de validité.",
     resume: "Le bailleur regroupe dans un dossier de diagnostic technique le DPE, le plomb, l'électricité, le gaz, l'état des risques et le bruit, selon le logement. Ce dossier est annexé au bail. L'amiante en fait partie mais n'est pas annexé : le bailleur le tient à disposition du locataire.",
     categorie: "Réglementation",
-    statut: "brouillon",
+    statut: "publie",
     motsCles: ["diagnostics obligatoires location", "dossier de diagnostic technique", "DDT bail", "diagnostic électricité location validité", "constat de risque d'exposition au plomb location", "état des risques location"],
     sections: [
       { titre: "Quels diagnostics fournir pour louer un appartement ou une maison ?",
@@ -246,7 +246,7 @@ export const ARTICLES_1: Article[] = [
     description: "Surface, loyer, charges, DPE, encadrement des loyers, honoraires d'agence plafonnés : les mentions obligatoires d'une annonce de location de logement.",
     resume: "Une annonce de location indique la surface habitable, le loyer mensuel, les charges, le dépôt de garantie, la commune et le DPE avec les émissions de gaz à effet de serre. Une agence y ajoute le montant TTC de ses honoraires à la charge du locataire. L'encadrement des loyers impose des mentions de plus.",
     categorie: "Réglementation",
-    statut: "brouillon",
+    statut: "publie",
     motsCles: ["mentions obligatoires annonce location", "annonce de location DPE", "honoraires d'agence location plafond", "annonce location encadrement des loyers", "logement à consommation énergétique excessive", "annonce de location bailleur particulier"],
     sections: [
       { titre: "Quelles mentions doit contenir toute annonce de location ?",
@@ -304,7 +304,7 @@ export const ARTICLES_1: Article[] = [
     description: "La liste limitative des justificatifs qu'un bailleur peut exiger d'un candidat locataire et de sa caution (décret de 2015), et ce que dit la CNIL.",
     resume: "Un bailleur ne peut demander que les pièces de la liste fixée par le décret du 5 novembre 2015 : identité, un seul justificatif de domicile, activité professionnelle et ressources. Toute autre pièce est interdite. L'amende peut atteindre 3 000 €, ou 15 000 € pour une société.",
     categorie: "Réglementation",
-    statut: "brouillon",
+    statut: "publie",
     motsCles: ["pièces dossier locataire", "documents interdits dossier de location", "décret 2015-1437", "justificatifs candidat location", "dossier locataire CNIL RGPD", "pièces demandées à la caution"],
     sections: [
       { titre: "Quelles pièces le bailleur peut-il demander au candidat ?",
@@ -356,7 +356,7 @@ export const ARTICLES_1: Article[] = [
     description: "L'indice de référence des loyers est publié chaque trimestre par l'Insee : où le trouver, quel trimestre retenir, le calendrier et les erreurs à éviter.",
     resume: "L'Insee publie l'indice de référence des loyers chaque trimestre, autour de la mi-janvier, la mi-avril, la mi-juillet et la mi-octobre. Service-Public l'affiche pour la métropole, la Corse et les DOM. Le trimestre à utiliser est celui du bail ; à défaut, le dernier indice publié à la signature.",
     categorie: "Réglementation",
-    statut: "brouillon",
+    statut: "publie",
     motsCles: ["IRL indice de référence des loyers", "où trouver l'IRL", "calendrier publication IRL", "IRL trimestre de référence", "IRL Insee publication", "indice IRL dernier trimestre"],
     sections: [
       { titre: "Où trouver l'indice de référence des loyers ?",

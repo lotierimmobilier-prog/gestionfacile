@@ -148,3 +148,12 @@ export function courrielRevision(d: { bailleur: string; logement: string }): Cou
 export function courrielDecompte(d: { bailleur: string; logement: string }): Courriel {
   return { objet: "Décompte de sortie et dépôt de garantie", texte: `Bonjour,\n\nVous trouverez ci-joint le décompte de sortie du logement situé ${d.logement}, avec le détail du dépôt de garantie.\n\n${pied(d.bailleur)}` };
 }
+
+/** Au locataire : la quittance du mois et l'appel de loyer du mois suivant, dans un seul PDF. */
+export function courrielQuittanceEtAppel(d: { bailleur: string; logement: string; moisQuittance: string | null; moisAppel: string; aPayer: string; avecAide: boolean }): Courriel {
+  const q = d.moisQuittance ? `votre quittance de ${d.moisQuittance} et ` : "";
+  return {
+    objet: d.moisQuittance ? `Votre quittance de ${d.moisQuittance} et l'appel de loyer de ${d.moisAppel}` : `Votre appel de loyer de ${d.moisAppel}`,
+    texte: `Bonjour,\n\nVous trouverez ci-joint, dans un seul document, ${q}l'appel de loyer de ${d.moisAppel} pour le logement situé ${d.logement}.\n\nMontant prévisionnel à payer : ${d.aPayer}${d.avecAide ? " (après déduction de l'aide au logement prévisionnelle)" : ""}.\n\n${pied(d.bailleur)}`,
+  };
+}

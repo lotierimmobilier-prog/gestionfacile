@@ -1352,3 +1352,26 @@ describe("colocation : montants par locataire", () => {
     expect(montantsParLocataire(80000, 0, [{ id: "a", quote_part_bp: 10000 }])).toBeNull();
   });
 });
+
+describe("appel de loyer avec l'aide au logement", () => {
+  const base = { bailleur: { nom: "Jérôme Bouba", adresse: "1 rue X, 34500 Béziers" }, periodeDebut: "2026-12-01", periodeFin: "2026-12-31", dateEcheance: "2026-12-01",
+    loyerCents: 65000, chargesCents: 5000, arrieresCents: 0, paiement: null, reference: "Loyer décembre", faitLe: "2026-11-25" };
+  it("retire l'aide prévisionnelle du montant à payer", async () => {
+    const { composerAppelLoyer } = await import("../appel-loyer");
+    const a = composerAppelLoyer({ ...base, aide: { organisme: "caf", cents: 25000 } });
+    expect(a.aPayerCents).toBe(45000);
+    expect(a.lignes.at(-1)).toEqual(["Montant prévisionnel à payer par vous", expect.stringContaining("450,00")]);
+    expect(a.paragraphes.join(" ")).toContain("régularisé le mois suivant");
+  });
+  it("ne laisse pas l'aide dépasser le loyer appelé, et ajoute les arriérés", async () => {
+    const { composerAppelLoyer } = await import("../appel-loyer");
+    expect(composerAppelLoyer({ ...base, aide: { organisme: "msa", cents: 90000 } }).aPayerCents).toBe(0);
+    expect(composerAppelLoyer({ ...base, aide: null, arrieresCents: 10000 }).aPayerCents).toBe(80000);
+  });
+  it("sans aide, le document ne parle pas d'aide", async () => {
+    const { composerAppelLoyer } = await import("../appel-loyer");
+    const a = composerAppelLoyer({ ...base, aide: null });
+    expect(a.aPayerCents).toBe(70000);
+    expect(JSON.stringify(a)).not.toContain("Aide au logement");
+  });
+});

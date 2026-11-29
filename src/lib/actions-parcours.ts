@@ -30,8 +30,10 @@ export async function reglerEnvois(_: Retour, f: FormData): Promise<Retour> {
   const supabase = await supabaseServeur();
   const { error } = await supabase.rpc("regler_envois", { p_org: organisation.id, p_avis: f.get("avis") === "on", p_jours: jours, p_quittance: f.get("quittance") === "on" });
   if (error) return { erreur: lireErreur(error).message };
+  const g = await supabase.rpc("regler_envoi_groupe", { p_org: organisation.id, p_actif: f.get("groupe") === "on" });
+  if (g.error) return { erreur: lireErreur(g.error).message };
   revalidatePath("/", "layout");
-  return { info: "Réglage enregistré. Le premier passage aura lieu cette nuit." };
+  return { info: f.get("groupe") === "on" ? "Réglage enregistré. Le premier envoi groupé aura lieu le 25." : "Réglage enregistré. Le premier passage aura lieu cette nuit." };
 }
 
 /** Alertes et automatismes de nuit. Rapprochement et révision automatiques sont désactivés tant qu'on ne les coche pas. */

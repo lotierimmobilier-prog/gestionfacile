@@ -678,3 +678,10 @@ La marge est constatée au compte 7062 (créé au premier besoin) et passe des f
 
 Choisie parmi cinq aperçus (accueil, 29 novembre 2026). Ouverture : titre à police variable dont le mot-clé s'allège sous le curseur (`TitreVivant`), suivi des loyers qui vit (`LoyersEnDirect`), bouton à reflet. Puis trois chapitres avec un téléphone qui change d'écran (`Chapitres`), puis une grille de tuiles aux mouvements discrets (`TuileLumineuse`, animations CSS dans `globals.css`).
 Toutes les animations sont coupées avec « réduire les animations » ; les noms et montants sont des exemples marqués comme tels ; aucun chiffre ni avis inventé. Aucun code d'Originkit repris (licence) : seulement des idées de mouvement réécrites.
+
+## Envoi groupé du 25, aide au logement, page « Pour les pros », blog
+
+- **Envoi groupé** (migration 46, `src/lib/envoi-groupe.ts`, `src/lib/appel-loyer.ts`) : le 25 de chaque mois (et jusqu'à la fin du mois si un passage a manqué), un seul PDF par locataire : quittance (ou reçu) du mois qui s'achève, puis appel de loyer du mois suivant avec l'aide CAF/MSA prévisionnelle déduite (dernier montant connu, mis à jour par chaque versement de la CAF enregistré). Option des offres Plus et Pro dans Paramètres ; remplace l'avis et la quittance séparés. Colocation : chacun reçoit sa part.
+- **Page « Pour les pros »** (`/pour-les-pros`) : les options de l'offre Pro Agence ; l'accueil est recentré sur les particuliers.
+- **Blog** : 13 articles publiés (sources officielles lues le 29/11/2026), 7 gardés en brouillon (sources contradictoires ou lues en résumé : meublés de tourisme, bail commercial, LMNP, SCI, assurance PNO, GLI/caution, encadrement des loyers). Les dates de publication sont celles du jour de rédaction : on n'antidate pas.
+- **Compte d'agence** : le bailleur des documents est le propriétaire du logement (mandant) ; le bloc « Le bailleur sur vos quittances » n'apparaît plus.

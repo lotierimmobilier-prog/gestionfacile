@@ -28,6 +28,7 @@ export async function GET() {
 ## Pages
 
 - [Présentation](${URL_SITE}/) : ce que fait l'outil, pour qui, offres, questions fréquentes.
+- [Pour les pros](${URL_SITE}/pour-les-pros) : l'offre Pro Agence : mandats, comptes rendus de gestion, espace propriétaire, banque, garantie des loyers impayés, marque et mentions légales.
 - [Guides](${URL_SITE}/guides) : règles du bail d'habitation, avec leurs sources officielles.
 ${GUIDES.map((g) => `- [${g.titre}](${URL_SITE}/guides/${g.slug}) : ${g.description}`).join("\n")}
 ${ARTICLES.length ? `- [Blog](${URL_SITE}/blog) : réglementation, contrats, fiscalité et gestion d'une location, avec sources officielles.\n${ARTICLES.map((a) => `- [${a.titre}](${URL_SITE}/blog/${a.slug}) : ${a.description}`).join("\n")}\n` : ""}- [Créer un compte](${URL_SITE}/inscription)

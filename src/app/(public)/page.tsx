@@ -48,15 +48,14 @@ const ET_AUSSI = [
 ];
 
 const publics = (n: number) => [
-  { titre: "Particuliers", texte: `Jusqu'à ${n} logement${n > 1 ? "s" : ""} : tout est gratuit, sans limite de durée. Au-delà, l'offre Plus prend le relais.` },
+  { titre: "Particuliers", texte: `Vous louez un ou plusieurs logements : tout est gratuit jusqu'à ${n} logement${n > 1 ? "s" : ""}, sans limite de durée. Au-delà, l'offre Plus prend le relais.` },
   { titre: "SCI et indivisions", texte: "Un compte au nom de la société ou de l'indivision, avec ses logements, ses locataires et ses documents." },
-  { titre: "Agences", texte: "Logements sans limite, mandats, comptes rendus de gestion, espace en ligne pour chaque propriétaire, avec votre logo et vos mentions légales." },
+  { titre: "Vous gérez pour d'autres ?", texte: "Mandats, comptes rendus de gestion, espace en ligne pour chaque propriétaire : les agences ont une page dédiée.", lien: { href: "/pour-les-pros", texte: "Voir « Pour les pros »" } },
 ];
 
 const offres = (n: number) => [
   { nom: "Gratuit", pour: "Particuliers et SCI", logements: `Jusqu'à ${n} logement${n > 1 ? "s" : ""}`, prix: "0 € à vie", accent: true },
   { nom: "Plus", pour: "Particuliers et SCI", logements: "Sans limite", prix: "Tarif à venir", accent: false },
-  { nom: "Pro Agence", pour: "Agences", logements: "Sans limite", prix: "Tarif à venir", accent: false },
 ];
 
 export default async function Accueil() {
@@ -80,7 +79,7 @@ export default async function Accueil() {
           style={{ backgroundImage: "linear-gradient(var(--color-filet) 1px, transparent 1px), linear-gradient(90deg, var(--color-filet) 1px, transparent 1px)", backgroundSize: "44px 44px", maskImage: "radial-gradient(70% 80% at 72% 30%, #000 5%, transparent 75%)", WebkitMaskImage: "radial-gradient(70% 80% at 72% 30%, #000 5%, transparent 75%)" }} />
         <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
           <div>
-            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-email-fonce">Logiciel de gestion locative</p>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-email-fonce">Logiciel de gestion locative pour les propriétaires</p>
             <div className="mt-3"><TitreVivant debut="Vos loyers se suivent" mot="tout seuls." /></div>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc sm:text-xl">
               {NOM_PRODUIT} prépare les avis d'échéance, les quittances, la révision du loyer et les charges. Vous relisez, vous validez.
@@ -104,6 +103,21 @@ export default async function Accueil() {
         <h2 id="t-auto" className={h2}>Tout ce qu'un bailleur n'a plus à faire</h2>
         <p className="mt-3 max-w-2xl text-lg text-zinc">Du premier loyer à la reprise du logement, chaque tâche répétitive a son automatisme. Vous gardez la main : rien ne part sans que vous l'ayez choisi.</p>
         <div className="mt-8 grid gap-3 md:grid-cols-6">
+          <TuileLumineuse className="md:col-span-4">
+            <h3 className="text-lg font-semibold">Le 25 : la quittance et l'appel de loyer, dans un seul PDF</h3>
+            <p className="mt-1 text-[15px] text-zinc">Chaque mois, votre locataire reçoit la quittance du mois qui s'achève et l'appel de loyer du mois suivant. S'il touche l'aide au logement (CAF ou MSA), son montant prévisionnel est déduit : il sait exactement ce qu'il aura à payer. Le dernier montant versé est gardé pour le mois d'après.</p>
+            <dl className="mt-4 grid max-w-md grid-cols-[1fr_auto] gap-y-1.5 text-[15px]">
+              <dt>Total de l'échéance</dt><dd className="chiffres text-right">700,00 €</dd>
+              <dt>Aide CAF prévisionnelle</dt><dd className="chiffres text-right">− 250,00 €</dd>
+              <dt className="border-t border-encre pt-1.5 font-semibold">À payer par le locataire</dt><dd className="chiffres border-t border-encre pt-1.5 text-right font-semibold">450,00 €</dd>
+            </dl>
+            <p className="mt-2 text-[12px] font-medium uppercase tracking-[0.08em] text-zinc">Exemple · offres Plus et Pro</p>
+          </TuileLumineuse>
+          <TuileLumineuse className="md:col-span-2">
+            <h3 className="text-lg font-semibold">Banque</h3>
+            <p className="mt-1 text-[15px] text-zinc">Importez vos relevés, ou connectez votre banque avec une offre payante : chaque virement est rapproché du bon loyer.</p>
+            <p className="mt-4 flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" className="pouls h-3 w-3 rounded-full bg-acquit" />Lecture chaque nuit</p>
+          </TuileLumineuse>
           <TuileLumineuse className="md:col-span-3">
             <h3 className="text-lg font-semibold">Révision du loyer</h3>
             <p className="mt-1 text-[15px] text-zinc">Calculée avec l'indice officiel (IRL, ILC pour un local commercial) et refusée pour un logement classé F ou G. Avec les offres Plus et Pro, appliquée toute seule, lettre au locataire comprise.</p>
@@ -127,20 +141,9 @@ export default async function Accueil() {
             </ol>
           </TuileLumineuse>
           <TuileLumineuse className="md:col-span-2">
-            <h3 className="text-lg font-semibold">Banque</h3>
-            <p className="mt-1 text-[15px] text-zinc">Importez vos relevés, ou connectez votre banque avec une offre payante : chaque virement est rapproché du bon loyer.</p>
-            <p className="mt-4 flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" className="pouls h-3 w-3 rounded-full bg-acquit" />Lecture chaque nuit</p>
-          </TuileLumineuse>
-          <TuileLumineuse className="md:col-span-3">
             <h3 className="text-lg font-semibold">Alertes</h3>
             <p className="mt-1 text-[15px] text-zinc">« Votre locataire a payé », « un loyer est en retard » : un e-mail par nuit, sans ouvrir l'application.</p>
             <p className="mt-4 rounded-xl bg-lave px-4 py-3 text-[14px]">Paiement reçu <span className="text-zinc">· exemple</span></p>
-          </TuileLumineuse>
-          <TuileLumineuse className="md:col-span-3">
-            <h3 className="text-lg font-semibold">Garantie des loyers impayés, pour les agences</h3>
-            <p className="mt-1 text-[15px] text-zinc">Le propriétaire est facturé avec votre marge, l'assureur est payé au taux du contrat sur un bordereau qui n'affiche jamais la marge.</p>
-            <div aria-hidden="true" className="mt-4 flex h-3 overflow-hidden rounded-full bg-filet"><i className="block h-full w-[72%] bg-email" /><i className="block h-full w-[28%] bg-[color-mix(in_srgb,var(--color-email)_45%,white)]" /></div>
-            <p className="mt-2 flex justify-between text-[12px] text-zinc"><span>Cotisation à l'assureur</span><span>Votre marge</span></p>
           </TuileLumineuse>
         </div>
       </section>
@@ -222,12 +225,12 @@ export default async function Accueil() {
       </section>
 
       <section id="pour-qui" className={section} aria-labelledby="t-qui">
-        <h2 id="t-qui" className={h2}>Du premier logement au portefeuille d'une agence</h2>
+        <h2 id="t-qui" className={h2}>Du premier logement à votre patrimoine</h2>
         <dl className="mt-8 grid gap-8 sm:grid-cols-3 sm:gap-10">
           {PUBLICS.map((p) => (
             <div key={p.titre} className="border-t border-filet pt-4">
               <dt className="text-xl font-semibold">{p.titre}</dt>
-              <dd className="mt-2 text-zinc">{p.texte}</dd>
+              <dd className="mt-2 text-zinc">{p.texte}{"lien" in p && p.lien && <> <Link href={p.lien.href} className="font-semibold text-email underline-offset-4 hover:underline">{p.lien.texte}</Link></>}</dd>
             </div>
           ))}
         </dl>
@@ -238,7 +241,7 @@ export default async function Accueil() {
 
       <section id="offres" className={section} aria-labelledby="t-offres">
         <h2 id="t-offres" className={h2}>Les offres</h2>
-        <dl className="mt-8 grid gap-8 sm:grid-cols-3 sm:gap-10">
+        <dl className="mt-8 grid gap-8 sm:grid-cols-2 sm:gap-10">
           {OFFRES.map((o) => (
             <div key={o.nom} className={`pt-4 ${o.accent ? "border-t-2 border-email" : "border-t border-filet"}`}>
               <dt className="text-2xl font-bold">{o.nom}</dt>
@@ -248,7 +251,7 @@ export default async function Accueil() {
             </div>
           ))}
         </dl>
-        <p className="mt-8 text-[16px] text-zinc">Aucune carte bancaire n'est demandée à l'ouverture du compte.</p>
+        <p className="mt-8 text-[16px] text-zinc">Aucune carte bancaire n'est demandée à l'ouverture du compte. Vous êtes une agence ? Découvrez l'offre <Link href="/pour-les-pros" className="font-semibold text-email underline-offset-4 hover:underline">Pro Agence</Link>.</p>
       </section>
 
       <section id="questions" className={section} aria-labelledby="t-questions">
