@@ -1,4 +1,5 @@
 import { faq } from "@/contenu/faq";
+import { ARTICLES } from "@/contenu/blog";
 import { GUIDES } from "@/contenu/guides";
 import { lotsGratuits } from "@/lib/offre-gratuite";
 import { EDITEUR, NOM_PRODUIT, URL_SITE, description } from "@/lib/produit";
@@ -29,7 +30,7 @@ export async function GET() {
 - [Présentation](${URL_SITE}/) : ce que fait l'outil, pour qui, offres, questions fréquentes.
 - [Guides](${URL_SITE}/guides) : règles du bail d'habitation, avec leurs sources officielles.
 ${GUIDES.map((g) => `- [${g.titre}](${URL_SITE}/guides/${g.slug}) : ${g.description}`).join("\n")}
-- [Créer un compte](${URL_SITE}/inscription)
+${ARTICLES.length ? `- [Blog](${URL_SITE}/blog) : réglementation, contrats, fiscalité et gestion d'une location, avec sources officielles.\n${ARTICLES.map((a) => `- [${a.titre}](${URL_SITE}/blog/${a.slug}) : ${a.description}`).join("\n")}\n` : ""}- [Créer un compte](${URL_SITE}/inscription)
 
 ## Questions fréquentes
 
@@ -38,6 +39,10 @@ ${faq(n).map((q) => `### ${q.question}\n\n${q.reponse}`).join("\n\n")}
 ## Guides : l'essentiel
 
 ${GUIDES.map((g) => `### ${g.titre}\n\n${g.resume}\n\nSources : ${g.sources.map((s) => s.url).join(", ")}`).join("\n\n")}
-`;
+${ARTICLES.length ? `
+## Blog : l'essentiel
+
+${ARTICLES.map((a) => `### ${a.titre}\n\n${a.resume}\n\nSources : ${a.sources.map((s) => s.url).join(", ")}`).join("\n\n")}
+` : ""}`;
   return new Response(texte, { headers: { "content-type": "text/markdown; charset=utf-8" } });
 }

@@ -1,4 +1,5 @@
 import { faq } from "@/contenu/faq";
+import type { Article } from "@/contenu/blog-types";
 import type { Guide } from "@/contenu/guides";
 import { NOM_PRODUIT, URL_SITE, description } from "@/lib/produit";
 
@@ -35,4 +36,15 @@ export const donneesGuide = (g: Guide) => ({
 export const donneesFil = (etapes: { nom: string; chemin: string }[]) => ({
   "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: etapes.map((e, i) => ({ "@type": "ListItem", position: i + 1, name: e.nom, item: `${URL_SITE}${e.chemin}` })),
+});
+
+/** Article de blog : Article schema (mots-clés, sources citées) ; la foire aux questions est déclarée à part (FAQPage). */
+export const donneesArticle = (a: Article) => ({
+  "@context": "https://schema.org", "@type": "Article", headline: a.titre, description: a.description, inLanguage: "fr-FR", keywords: a.motsCles.join(", "),
+  articleSection: a.categorie, datePublished: a.publieLe, dateModified: a.misAJourLe, mainEntityOfPage: `${URL_SITE}/blog/${a.slug}`,
+  author: editeur, publisher: editeur, citation: a.sources.map((s) => s.url),
+});
+export const donneesFaqArticle = (a: Article) => ({
+  "@context": "https://schema.org", "@type": "FAQPage",
+  mainEntity: a.faq.map((q) => ({ "@type": "Question", name: q.question, acceptedAnswer: { "@type": "Answer", text: q.reponse } })),
 });
