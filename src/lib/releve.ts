@@ -183,23 +183,60 @@ export function lireReleve(octets: Uint8Array): ResultatLecture {
 }
 
 // --- Rapprochement ---------------------------------------------------------------------------------
-export type CandidatBail = { bailId: string; designation: string; locataires: string; mensualiteCents: number; soldeCents: number };
-export type Proposition = { bailId: string; sur: "nom et montant" | "nom" | "montant" } | null;
+export type OrganismeAide = "caf" | "msa";
+export type CandidatBail = {
+  bailId: string; designation: string; locataires: string; mensualiteCents: number; soldeCents: number;
+  /** Aide au logement prévue (CAF ou MSA) : sert à reconnaître ce que le locataire paie lui-même (échéance − aide) et le virement de l'organisme. */
+  aideCents?: number; aideOrganisme?: OrganismeAide | null;
+  /** Ce qui reste dû sur chaque échéance de loyer échue ou en cours (un virement de solde ou de reliquat). */
+  restesCents?: number[];
+};
+export type Proposition = { bailId: string; sur: "nom et montant" | "nom" | "montant" | "aide" } | null;
 
 const MOTS_BANALS = new Set(["mme", "mlle", "mr", "m", "monsieur", "madame", "loyer", "virement", "vir", "sepa", "inst", "de", "du", "la", "le", "et", "ou", "avec", "pour", "sur", "par"]);
 const mots = (t: string) => sansAccent(t).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_BANALS.has(m));
 
 /**
+ * Qui verse, d'après le libellé du virement : « CAF », « MSA » ou « PRESTATIONS FAMILIALES » désignent un organisme d'aide au logement.
+ * Un mot entier seulement (« CAFE » n'est pas la CAF). Aucun nom d'organisme : null, c'est le locataire (ou un tiers) qui paie.
+ */
+export function organismeDuLibelle(libelle: string): OrganismeAide | null {
+  const t = ` ${sansAccent(libelle).replace(/\bm\.s\.a\b/g, "msa").replace(/\bc\.a\.f\b/g, "caf").replace(/[^a-z0-9]+/g, " ")} `;
+  if (t.includes(" msa ") || t.includes(" mutualite sociale agricole ")) return "msa";
+  if (t.includes(" caf ") || t.includes(" prestations familiales ") || t.includes(" prestation familiale ") || t.includes(" allocations familiales ")) return "caf";
+  return null;
+}
+
+/** Les sommes qu'un locataire peut virer pour une location : échéance, solde, échéance − aide prévue, ce qui reste dû d'une échéance (avec ou sans l'aide). */
+export function montantsAttendus(c: CandidatBail): number[] {
+  const m = new Set<number>([c.mensualiteCents]);
+  if (c.soldeCents > 0) m.add(c.soldeCents);
+  const aide = c.aideCents ?? 0;
+  if (aide > 0 && aide < c.mensualiteCents) m.add(c.mensualiteCents - aide);
+  for (const reste of c.restesCents ?? []) {
+    if (reste > 0) m.add(reste);
+    if (aide > 0 && aide < reste) m.add(reste - aide);
+  }
+  return [...m];
+}
+
+/**
  * Cherche à quelle location correspond une entrée d'argent.
- * « nom et montant » : le nom du locataire figure dans le libellé et la somme est un loyer ou le solde dû : sûr.
+ * « nom et montant » : le nom du locataire figure dans le libellé et la somme est attendue du locataire (voir montantsAttendus) : sûr.
+ * « aide » : le libellé nomme la CAF ou la MSA et la somme est l'aide prévue d'une seule location : proposé, à confirmer.
  * « nom » ou « montant » seul : proposé, mais à confirmer ; un montant n'est proposé que s'il désigne une seule location.
  */
 export function proposer(ligne: LigneReleve, candidats: CandidatBail[]): Proposition {
+  const organisme = organismeDuLibelle(ligne.libelle);
+  if (organisme) {
+    const aides = candidats.filter((c) => (c.aideCents ?? 0) > 0 && c.aideCents === ligne.montantCents && (!c.aideOrganisme || c.aideOrganisme === organisme));
+    if (aides.length === 1) return { bailId: aides[0].bailId, sur: "aide" };
+  }
   const libelle = new Set(mots(ligne.libelle));
   const note = candidats.map((c) => {
     // Plus le libellé reprend de mots du nom, plus la proposition est sûre : « Camille Durand » l'emporte sur « Léa Durand ».
     const nomScore = new Set(mots(c.locataires).filter((m) => libelle.has(m))).size;
-    const montantTrouve = ligne.montantCents === c.mensualiteCents || (c.soldeCents > 0 && ligne.montantCents === c.soldeCents);
+    const montantTrouve = montantsAttendus(c).includes(ligne.montantCents);
     return { c, nomScore, montantTrouve };
   });
   const unique = <T extends { nomScore: number }>(liste: T[]) => {
