@@ -87,10 +87,10 @@ Tant que les deux variables ci-dessous ne sont pas réglées, la fonction n'est 
    accounts for restricted API usage in production ») : une application de production nouvellement créée est « inactive » ; le bouton
    « Activer en reliant des comptes » du panneau de contrôle la passe en mode **restreint**, gratuit, où seuls les comptes reliés sont lisibles.
    Elle ne peut pas servir au public tant qu'un contrat n'est pas signé. Les clients de Quittancio ne pourront relier leur banque qu'après ce contrat.
-8. **Ouverture au public** : tant que la restriction d'Enable Banking n'est pas levée, seule l'administration de la plateforme peut relier une banque
-   (page « Rapprochement »). Une fois le contrat signé et la restriction levée, régler `ENABLE_BANKING_OUVERT=oui` pour l'ouvrir à tous les clients.
-7. La page d'accueil n'annonce la connexion directe à la banque que si ces deux variables sont réglées sur le serveur ; et `ENABLE_BANKING_OUVERT=oui` sont réglées ; sinon elle écrit
-   « arrive bientôt ».
+7. **Ouverture au public** : tant que la restriction d'Enable Banking n'est pas levée, seule l'administration de la plateforme peut relier une
+   banque (page « Rapprochement »). Une fois le contrat signé et la restriction levée, régler `ENABLE_BANKING_OUVERT=oui` pour l'ouvrir à tous les clients.
+8. La page d'accueil n'annonce la connexion directe à la banque que si les deux variables d'identifiants ET `ENABLE_BANKING_OUVERT=oui` sont réglées ;
+   sinon elle écrit « arrive bientôt ».
 
 ## 4 ter. La liaison avec Signabail et Constatio (facultative)
 
