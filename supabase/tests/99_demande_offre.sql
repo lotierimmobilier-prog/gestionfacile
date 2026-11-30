@@ -21,3 +21,14 @@ select public.annuler_demande_offre(t.id('org_alice'));
 select t.vaut('la demande s''annule', $$select count(*) from public.abonnements where organisation_id = t.id('org_alice') and offre_souhaitee is not null$$, '0');
 select t.role('service_role');
 select t.vaut('une seule clé étrangère abonnements → plans (sinon plans(*) devient ambigu et l''espace boucle)', $$select count(*) from pg_constraint where conrelid = 'public.abonnements'::regclass and confrelid = 'public.plans'::regclass$$, '1');
+
+-- Le type du compte suit l'offre.
+select t.role('service_role');
+update public.abonnements set plan_code = 'pro' where organisation_id = t.id('org_alice');
+select t.vaut('une offre Pro Agence fait un compte Agence', $$select type::text from public.organisations where id = t.id('org_alice')$$, 'agence');
+select t.vaut('avec ses comptes de gérance', $$select count(*) from public.comptes where organisation_id = t.id('org_alice') and numero in ('404', '5121', '7061')$$, '3');
+update public.abonnements set plan_code = 'gratuit' where organisation_id = t.id('org_alice');
+select t.vaut('revenu à une offre gratuite, le compte redevient Particulier', $$select type::text from public.organisations where id = t.id('org_alice')$$, 'particulier');
+select t.vaut('sans rien supprimer', $$select count(*) from public.comptes where organisation_id = t.id('org_alice') and numero = '404'$$, '1');
+update public.abonnements set plan_code = 'pro' where organisation_id = t.id('org_alice');
+select t.vaut('repasser en Pro ne recrée pas les comptes en double', $$select count(*) from public.comptes where organisation_id = t.id('org_alice') and numero = '404'$$, '1');
