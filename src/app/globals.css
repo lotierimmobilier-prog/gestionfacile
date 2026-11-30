@@ -1,41 +1,43 @@
 @import "tailwindcss";
-@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/newsreader";
 
-/* Charte « Signature », tirée du logo Quittancio.
-   - Une seule famille, l'Outfit : ronde et géométrique comme les lettres du logo.
-   - Deux couleurs du logo : le marine (texte) et le bleu (actions). Le bouton
-     principal reprend leur dégradé.
-   - Formes généreusement arrondies : boutons en pilule, cartes blanches posées
-     sur un fond bleu très pâle.
-   - Le trait de signature du logo souligne les titres d'ouverture, et lui seul.
-   Vert, rouge et ambre ne servent qu'aux états. */
+/* Charte « Sauge » (novembre 2026).
+   - Deux familles : le Newsreader (à empattements) pour les titres, le DM Sans pour le reste. Les chiffres du DM Sans sont tabulaires.
+   - Couleurs : un vert forêt (texte), une sauge (actions et liens), un fond vert très pâle, une pointe d'abricot pour le bouton principal.
+   - Cartes blanches posées sur le fond sauge, formes arrondies.
+   Vert « payé », rouge et ambre ne servent qu'aux états : le vert forêt et le vert « payé » restent assez éloignés pour ne pas se confondre.
+   Les NOMS des couleurs (email, encre, lave…) restent ceux de l'ancienne charte : seules leurs valeurs changent, pour ne toucher aucun écran. */
 @theme {
   --color-page: #ffffff;
-  --color-lave: #f3f8fc;
-  --color-zinc-pale: #eef3f8;
-  --color-filet: #e3eaf2;
-  --color-zinc: #556274;
-  --color-encre: #011331;
-  --color-email: #0476c0;
-  --color-email-fonce: #035b95;
-  --color-email-pale: #e6f1f9;
+  --color-lave: #edf1e8;
+  --color-zinc-pale: #e6ece1;
+  --color-filet: #d5dfcf;
+  --color-zinc: #566a5d;
+  --color-encre: #1d3a2b;
+  --color-email: #3e6b50;
+  --color-email-fonce: #2f5640;
+  --color-email-pale: #e1ebdc;
+  --color-abricot: #f2a65a;
+  --color-abricot-fonce: #d98a38;
   --color-tampon: #b3261e;
   --color-tampon-pale: #fbeceb;
   --color-acquit: #17804f;
   --color-acquit-pale: #e6f4ec;
   --color-ambre: #8a5300;
   --color-ambre-pale: #fcf2df;
-  --font-sans: "Outfit Variable", system-ui, sans-serif;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-titre: "Newsreader Variable", Georgia, serif;
   --radius-carte: 14px;
 }
 
 :root {
-  /* Départ du dégradé des boutons : le marine du logo ; la couleur d'une agence le remplace. */
-  --degrade-debut: #011331;
+  /* Départ du dégradé des boutons : le vert forêt ; la couleur d'une agence le remplace. */
+  --degrade-debut: #1d3a2b;
 }
 
 body {
-  background: var(--color-page);
+  background: var(--color-lave);
   color: var(--color-encre);
   font-family: var(--font-sans);
   font-size: 17px;
@@ -43,9 +45,10 @@ body {
 }
 
 h1, h2, .etroit {
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  font-family: var(--font-titre);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
 }
 
 .chiffres { font-variant-numeric: tabular-nums; }

@@ -16,7 +16,7 @@ export default function Erreur({ reset }: { error: Error & { digest?: string }; 
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-start justify-center gap-5 px-6">
       <svg viewBox="0 0 120 120" aria-hidden="true" className="h-24 w-24">
-        <rect x="22" y="14" width="70" height="92" rx="6" fill="#f3f8fc" stroke="#0476c0" strokeWidth="3" />
+        <rect x="22" y="14" width="70" height="92" rx="6" fill="#edf1e8" stroke="#3e6b50" strokeWidth="3" />
         <path d="M36 38h42M36 52h42M36 66h24" stroke="#9fc3e0" strokeWidth="4" strokeLinecap="round" />
         <g transform="rotate(-14 84 86)"><rect x="52" y="72" width="62" height="28" rx="5" fill="none" stroke="#c0392b" strokeWidth="3" /><text x="83" y="92" textAnchor="middle" fontSize="16" fontWeight="800" fill="#c0392b" fontFamily="sans-serif">OUPS</text></g>
       </svg>
