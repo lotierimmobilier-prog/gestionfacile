@@ -14,7 +14,7 @@ export default async function FicheDuMandat({ params }: { params: Promise<{ id: 
   const c = await contexte();
   if (c.plan.edition !== "pro" || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await supabaseServeur();
-  const { data: m } = await supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, proprietaires(id, civilite, prenom, nom, email, iban_fin)")
+  const { data: m } = await supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, base_honoraires, depot_garantie_detenteur, proprietaires(id, civilite, prenom, nom, email, iban_fin)")
     .eq("organisation_id", c.organisation.id).eq("id", id).maybeSingle();
   if (!m) notFound();
   const x = m as unknown as Mandat;

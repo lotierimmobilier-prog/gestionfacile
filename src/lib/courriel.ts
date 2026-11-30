@@ -96,6 +96,14 @@ export function courrielEspaceProprietaire(d: { agence: string; lien: string }):
   };
 }
 
+/** Le compte rendu de gestion remis au propriétaire mandant, en pièce jointe. Le message est court : tout est dans le PDF. */
+export function courrielCrg(d: { agence: string; periode: string; numeroMandat: number; espaceActif: boolean }): Courriel {
+  return {
+    objet: `Votre compte rendu de gestion, ${d.periode}`,
+    texte: `Bonjour,\n\nVous trouverez ci-joint le compte rendu de gestion ${dePeriode(d.periode)}, pour votre mandat n° ${d.numeroMandat}.${d.espaceActif ? "\n\nVous le retrouvez aussi dans votre espace propriétaire, avec le lien personnel que nous vous avons transmis." : ""}\n\n${pied(d.agence)}`,
+  };
+}
+
 /**
  * Un message libre du bailleur à son locataire. Le texte est celui du bailleur, nettoyé : pas de caractère de contrôle, pas de ligne vide en excès.
  * Le pied dit de qui vient le message et que répondre l'adresse au bailleur.

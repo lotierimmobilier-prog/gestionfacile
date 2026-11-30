@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
 import { nomProprietaire, type LotCourt, type Mandat } from "@/components/mandats/fiche-mandat";
+import { ChoixOptionsMandat } from "@/components/mandats/options-mandat";
 import { Bouton, Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { creerMandat } from "@/lib/actions-pro";
-import { taux } from "@/lib/crg";
+import { libelleBase, taux } from "@/lib/crg";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
@@ -28,7 +29,7 @@ export default async function Mandats({ searchParams }: { searchParams: Promise<
   if (c.plan.edition !== "pro") notFound();
   const supabase = await supabaseServeur();
   const [{ data: m }, { data: l }] = await Promise.all([
-    supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, proprietaires(id, civilite, prenom, nom, email, iban_fin)").eq("organisation_id", c.organisation.id).order("numero"),
+    supabase.from("mandats").select("id, numero, date_debut, taux_honoraires, base_honoraires, depot_garantie_detenteur, proprietaires(id, civilite, prenom, nom, email, iban_fin)").eq("organisation_id", c.organisation.id).order("numero"),
     supabase.from("lots").select("id, designation, mandat_id, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
   ]);
   const mandats = (m ?? []) as unknown as Mandat[];
@@ -67,7 +68,7 @@ export default async function Mandats({ searchParams }: { searchParams: Promise<
                         <div>
                           <p className="flex flex-wrap items-center gap-3 text-lg font-semibold">{nomProprietaire(x.proprietaires)}<Etat ton="marque">Mandat n° {x.numero}</Etat></p>
                           <p className="mt-1 text-[15px] text-zinc">
-                            Depuis le {dateLongue(x.date_debut)} · {taux(x.taux_honoraires)} % HT · {siens.length ? `${siens.length} logement${siens.length > 1 ? "s" : ""}` : "aucun logement rattaché"}
+                            Depuis le {dateLongue(x.date_debut)} · {taux(x.taux_honoraires)} % HT, {libelleBase(x.base_honoraires)} · {siens.length ? `${siens.length} logement${siens.length > 1 ? "s" : ""}` : "aucun logement rattaché"}
                           </p>
                         </div>
                         <span className="font-semibold text-email">Ouvrir la fiche →</span>
@@ -91,10 +92,11 @@ export default async function Mandats({ searchParams }: { searchParams: Promise<
             <Champ libelle="Adresse e-mail du propriétaire" aide="Elle servira à lui envoyer ses comptes rendus de gestion."><input name="email" type="email" className={classeSaisie} /></Champ>
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ libelle="Prise d'effet du mandat"><input name="date_debut" type="date" required defaultValue={aujourdhuiParis()} className={classeSaisie} /></Champ>
-              <Champ libelle="Honoraires de gestion (% HT)" aide="Pourcentage hors taxes des loyers et charges encaissés. Les dépôts de garantie n'entrent pas dans le calcul. La TVA à 20 % s'ajoute.">
+              <Champ libelle="Honoraires de gestion (% HT)" aide="Pourcentage hors taxes, appliqué à la base choisie ci-dessous. La TVA à 20 % s'ajoute.">
                 <input name="taux" inputMode="decimal" required placeholder="7" className={classeSaisie} />
               </Champ>
             </div>
+            <ChoixOptionsMandat />
           </Formulaire>
         </Partie>
       )}
