@@ -3,7 +3,7 @@ import { ChampsAdresse } from "@/components/champs-adresse";
 import { ChampsIdentite } from "@/components/champs-identite";
 import { ChampsNomAdresse } from "@/components/champs-nom-adresse";
 import { Formulaire } from "@/components/formulaires";
-import { reglerRelancesAuto } from "@/lib/actions-locations";
+import { reglerDelaisRelances, reglerRelancesAuto } from "@/lib/actions-locations";
 import { delierLiaison, demanderCodeLiaison, enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
@@ -23,11 +23,12 @@ export default async function Parametres() {
   const c = await contexte();
   const supabase = await supabaseServeur();
   const { data: membres } = await supabase.from("organisation_membres").select("user_id, role").eq("organisation_id", c.organisation.id);
-  const [{ data: niveaux }, { data: relancesAutoOuvertes }, { data: reglage }] = await Promise.all([
-    supabase.from("relances_niveaux").select("niveau, jours, libelle, recommande").order("niveau"),
+  const [{ data: niveauxLus }, { data: relancesAutoOuvertes }, { data: reglage }] = await Promise.all([
+    supabase.rpc("relances_delais_du_compte", { p_org: c.organisation.id }),
     supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "envois_automatiques" }),
     supabase.from("reglages_relances").select("automatique").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
+  const niveaux = niveauxLus as { niveau: number; jours: number; jours_defaut: number; libelle: string; recommande: boolean; personnalise: boolean }[] | null;
   const relancesAuto = reglage?.automatique ?? false;
   const liaisonDispo = Boolean(process.env.SIGNABAIL_WEBHOOK_SECRET || process.env.CONSTATIO_WEBHOOK_SECRET);
   const [{ data: liaisonActuelle }, { data: liaisonRecue }, { data: etatLiaison }] = liaisonDispo ? await Promise.all([
@@ -286,6 +287,25 @@ export default async function Parametres() {
           ))}
         </ol>
         <p className="mt-3 max-w-2xl text-sm text-zinc">Les jours se comptent depuis la date d'échéance du plus ancien loyer impayé. Chaque relance s'arrête dès que le locataire a payé.</p>
+        {peutGerer(c.role) && (
+          <Formulaire auto key={(niveaux ?? []).map((n) => n.jours).join("-")} action={reglerDelaisRelances} envoyer="Enregistrer les délais" className="mt-5 max-w-2xl border-t border-filet pt-5">
+            <input type="hidden" name="org" value={c.organisation.id} />
+            <p className="text-[15px] text-zinc">Ces délais sont une pratique de gestion, pas une règle de loi : avancez-les ou reculez-les selon votre façon de faire. Ils vont en augmentant, de 1 à 90 jours. Ils ne changent pas les relances déjà faites.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(niveaux ?? []).map((n) => (
+                <Champ key={n.niveau} libelle={`${n.libelle}, au jour`} aide={n.personnalise ? `Par défaut : J+${n.jours_defaut}` : undefined}>
+                  <input name={`jours_${n.niveau}`} type="number" inputMode="numeric" min={1} max={90} required defaultValue={n.jours} className={classeSaisie} />
+                </Champ>
+              ))}
+            </div>
+            {(niveaux ?? []).some((n) => n.personnalise) && (
+              <label className="flex items-start gap-3 text-[15px]">
+                <input type="checkbox" name="retablir" value="oui" className="mt-1 h-5 w-5 accent-(--color-email)" />
+                <span>Rétablir les délais par défaut (J+{(niveaux ?? []).map((n) => n.jours_defaut).join(", J+")})</span>
+              </label>
+            )}
+          </Formulaire>
+        )}
         {relancesAutoOuvertes && peutGerer(c.role) ? (
           <Formulaire auto key={String(relancesAuto)} action={reglerRelancesAuto} envoyer="Enregistrer" className="mt-5 max-w-2xl border-t border-filet pt-5">
             <input type="hidden" name="org" value={c.organisation.id} />

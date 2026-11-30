@@ -222,6 +222,23 @@ export async function reglerRelancesAuto(_: Retour, f: FormData): Promise<Retour
   return { info: actif ? "Relances automatiques activées. Le premier passage aura lieu demain matin." : "Relances automatiques désactivées." };
 }
 
+/** Délais des quatre lettres de relance, propres au compte. Champ « retablir » : retour aux délais par défaut. */
+export async function reglerDelaisRelances(_: Retour, f: FormData): Promise<Retour> {
+  const supabase = await supabaseServeur();
+  if (f.get("retablir") === "oui") {
+    const { error } = await supabase.rpc("regler_delais_relances", { p_org: texte(f, "org"), p_delais: null });
+    if (error) return { erreur: lireErreur(error).message };
+    revalidatePath("/", "layout");
+    return { info: "Délais par défaut rétablis." };
+  }
+  const delais = [1, 2, 3, 4].map((n) => { const v = texte(f, `jours_${n}`); return /^\d{1,3}$/.test(v) ? Number(v) : NaN; });
+  if (delais.some((d) => Number.isNaN(d))) return { erreur: "Indiquez, pour chaque lettre, un nombre de jours entier. Exemple : 3" };
+  const { error } = await supabase.rpc("regler_delais_relances", { p_org: texte(f, "org"), p_delais: delais });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Délais enregistrés. Ils valent pour les prochaines relances ; celles déjà faites ne changent pas." };
+}
+
 /** Corrige l'identité ou les coordonnées d'un locataire. Les règles d'accès de la base décident qui le peut. */
 export async function modifierLocataire(_: Retour, f: FormData): Promise<Retour> {
   const nom = texte(f, "nom"), email = texte(f, "email").toLowerCase();
