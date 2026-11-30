@@ -719,3 +719,16 @@ Migration 51 : table `options_pro` (supplément mensuel TTC en centimes, 0 = inc
 - **Libellés** : « Quittance du 1er au 15 novembre 2026 » (jamais « de du ») dans la liste « Document à envoyer », sur la fiche et sur l'espace du locataire (`libelleDocument`, `dePeriode` dans `src/lib/dates.ts`).
 - **Messages** : les montants cités par les messages d'erreur de la base sont à la française (« 450,00 € », fonction `private.euros_fr`). Un loyer, des charges, un dépôt, un paiement, une aide ou une dépense négatifs répondent « doit être un montant positif » (`messageMontant` dans `src/lib/saisie.ts`).
 - **Vérifications** : `supabase/tests/99_corrections_lot_a.sql` et `src/lib/__tests__/corrections-lot-a.test.ts`.
+
+## Corrections de la campagne de tests du 30/11/2026 (lot B)
+
+Migration `20261127000064_depenses_tous_reparties.sql` (lecture seule, aucune table ni colonne), vérifications dans `supabase/tests/99_depenses_tous.sql` (19) et `src/lib/__tests__/corrections-b.test.ts`.
+
+| Point | Règle |
+|---|---|
+| Intérêts d'emprunt comptés une fois | Cash-flow (Rentabilité) : pour un logement qui a un crédit, les dépenses « Intérêts d'emprunt » ne sont pas retirées une seconde fois (la mensualité les contient) ; le total ignoré est indiqué sous le tableau. Rapports et PDF, ligne 250 de la 2044 : intérêts du tableau d'amortissement de l'année + assurance de l'emprunteur, sauf si des intérêts réels ont été saisis pour ce logement (ils priment, jamais additionnés) ; la source est écrite dans le libellé de la ligne. |
+| Dépense « Tous » | Répartie à la lecture, la ligne saisie n'est jamais réécrite. Logements concernés : en gestion (vacant ou loué), hors exemples, déjà achetés à la date de la dépense. Clé : prorata du prix d'achat si tous l'ont, sinon de la surface si tous l'ont, sinon parts égales. Centimes entiers : parts arrondies vers le bas, reste au premier logement (désignation puis identifiant). Sans logement concerné, la dépense reste « sans logement précisé ». Fonctions : `public.bilan_annuel_complet` (Rapports, PDF, 2044, rentabilité) et `public.depenses_reparties` (cash-flow mensuel) ; `bilan_annuel` est inchangée et sert de repli tant que la migration n'est pas appliquée. |
+| Rentabilité brute | Quand le logement n'a pas été loué toute l'année : « sur X mois de location » (ou « moins d'un mois ») à côté du chiffre réel, et rentabilité brute annualisée = douze loyers du bail (hors charges) ÷ prix d'achat. |
+| Pluriel de la ligne 222 | « 1 local », « 2 locaux ». |
+| Logements vendus ou sortis de gestion | Retirés du menu de saisie des dépenses et du filtre de la Rentabilité (le logement ouvert par son adresse reste affichable) ; leur historique reste dans les Rapports, le PDF et les dépenses déjà saisies. |
+| Page Offre | Le sélecteur de l'offre Plus commence au nombre de logements qui suit la limite de l'offre gratuite (`plans.lots_max`, lue en base) : 3 aujourd'hui. |

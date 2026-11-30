@@ -48,3 +48,9 @@ export function restantDuAu(lignes: LigneAmortissement[], mois: string, capitalC
 export function totauxCredit(lignes: LigneAmortissement[]) {
   return lignes.reduce((t, l) => ({ interetsCents: t.interetsCents + l.interetsCents, assuranceCents: t.assuranceCents + l.assuranceCents, totalCents: t.totalCents + l.totalCents }), { interetsCents: 0, assuranceCents: 0, totalCents: 0 });
 }
+
+/** Ce que le crédit coûte dans l'année civile : intérêts et assurance de l'emprunteur, d'après le tableau d'amortissement (0 si le crédit ne court pas cette année-là). */
+export function creditDeLAnnee(c: Credit, annee: number): { interetsCents: number; assuranceCents: number } {
+  return amortissement(c).filter((l) => l.mois.startsWith(`${annee}-`))
+    .reduce((t, l) => ({ interetsCents: t.interetsCents + l.interetsCents, assuranceCents: t.assuranceCents + l.assuranceCents }), { interetsCents: 0, assuranceCents: 0 });
+}

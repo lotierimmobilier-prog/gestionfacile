@@ -11,6 +11,9 @@ export function prixPourLogements(paliers: Palier[], n: number, gratuits: number
   return paliers.find((p) => p.lots_max === null)?.prix_mensuel_cents ?? null;
 }
 
+/** Le plus petit nombre de logements qu'une offre payante peut vendre : celui qui suit la limite de l'offre gratuite (lue en base). Sous cette limite, le logement est gratuit. */
+export const logementsMinimumPayant = (gratuits: number) => Math.max(1, gratuits + 1);
+
 /** Le prix « logements illimités » et le premier prix payant. */
 export const prixIllimite = (paliers: Palier[]) => paliers.find((p) => p.lots_max === null)?.prix_mensuel_cents ?? null;
 export const premierPrix = (paliers: Palier[]) => [...paliers].sort((a, b) => a.prix_mensuel_cents - b.prix_mensuel_cents)[0]?.prix_mensuel_cents ?? null;

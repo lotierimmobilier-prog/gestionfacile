@@ -3,7 +3,11 @@
 // Seuils et abattements viennent de la table `parametres_fiscaux`, datés par année de revenus.
 import { libelleCategorie } from "./depenses";
 
-export type BilanLot = { lot_id: string; designation: string; meuble: boolean; loyers_cents: number; charges_cents: number; depenses: Record<string, number> };
+export type BilanLot = {
+  lot_id: string; designation: string; meuble: boolean; loyers_cents: number; charges_cents: number; depenses: Record<string, number>;
+  /** Part des dépenses saisies pour « Tous » qui a été répartie sur ce logement (déjà comprise dans `depenses`). */
+  reparties_cents?: number;
+};
 export type Bilan = { annee: number; lots: BilanLot[]; depenses_sans_logement: Record<string, number> };
 export type ParametreFiscal = { code: string; a_partir_de: number; valeur: number; reference: string };
 
@@ -25,6 +29,31 @@ const LIGNES_2044: Record<string, [string, string]> = {
 };
 export const RECUPERABLES = ["entretien_recuperable", "consommations_communes", "teom", "autre_recuperable"];
 
+/** Intérêts et assurance du crédit d'un logement pour l'année du bilan, d'après son tableau d'amortissement, par identifiant de logement. */
+export type CreditsAnnee = Record<string, { interetsCents: number; assuranceCents: number }>;
+
+/**
+ * Les dépenses d'un logement pour la déclaration, avec les intérêts d'emprunt tels qu'ils seront déclarés (ligne 250) :
+ *  - intérêts réels saisis par l'utilisateur : ils sont gardés, rien n'est ajouté (jamais les deux) ;
+ *  - sinon, si le logement a un crédit qui court dans l'année : intérêts du tableau d'amortissement + assurance de l'emprunteur ;
+ *  - sinon, rien. `source` dit d'où vient le chiffre retenu.
+ */
+export function depensesDeclarees(l: BilanLot, credits: CreditsAnnee): { depenses: Record<string, number>; source: "saisie" | "amortissement" | null } {
+  const saisis = l.depenses.interets_emprunt ?? 0, k = credits[l.lot_id];
+  if (saisis > 0) return { depenses: l.depenses, source: "saisie" };
+  const calcule = k ? k.interetsCents + k.assuranceCents : 0;
+  if (calcule > 0) return { depenses: { ...l.depenses, interets_emprunt: calcule }, source: "amortissement" };
+  return { depenses: l.depenses, source: null };
+}
+
+function libelleInterets(sources: Set<string>) {
+  const base = LIGNES_2044.interets_emprunt[1];
+  if (sources.has("amortissement") && sources.has("saisie")) return `${base} (tableau d'amortissement, assurance de l'emprunteur comprise, ou intérêts que vous avez saisis, selon le logement)`;
+  if (sources.has("amortissement")) return `${base} (d'après votre tableau d'amortissement, assurance de l'emprunteur comprise)`;
+  if (sources.has("saisie")) return `${base} (d'après les intérêts que vous avez saisis en dépenses)`;
+  return base;
+}
+
 const additionner = (liste: Record<string, number>[]) =>
   liste.reduce<Record<string, number>>((s, d) => { for (const [k, v] of Object.entries(d)) s[k] = (s[k] ?? 0) + v; return s; }, {});
 
@@ -38,20 +67,22 @@ export type Foncier = {
 };
 
 /** Location nue : micro-foncier (abattement forfaitaire) comparé au régime réel (charges réelles). */
-export function calculerFoncier(bilan: Bilan, parametres: ParametreFiscal[]): Foncier | null {
+export function calculerFoncier(bilan: Bilan, parametres: ParametreFiscal[], credits: CreditsAnnee = {}): Foncier | null {
   const lots = bilan.lots.filter((l) => !l.meuble);
   if (lots.length === 0) return null;
   const recettes = lots.reduce((s, l) => s + l.loyers_cents, 0);
   const plafond = parametre(parametres, "micro_foncier_plafond_cents", bilan.annee) ?? 0;
   const abattement = parametre(parametres, "micro_foncier_abattement_pct", bilan.annee) ?? 0;
   const forfait = parametre(parametres, "frais_gestion_forfait_cents", bilan.annee) ?? 0;
-  const depenses = additionner(lots.map((l) => l.depenses));
+  const declarees = lots.map((l) => depensesDeclarees(l, credits));
+  const depenses = additionner(declarees.map((d) => d.depenses));
+  const sourcesInterets = new Set(declarees.filter((d) => (d.depenses.interets_emprunt ?? 0) > 0).map((d) => d.source ?? "saisie"));
   const lignes: LigneDeclaration[] = [];
   for (const [categorie, [ligne, libelle]] of Object.entries(LIGNES_2044)) {
-    if (depenses[categorie]) lignes.push({ ligne, libelle, cents: depenses[categorie] });
+    if (depenses[categorie]) lignes.push({ ligne, libelle: categorie === "interets_emprunt" ? libelleInterets(sourcesInterets) : libelle, cents: depenses[categorie] });
   }
   const loues = lots.filter((l) => l.loyers_cents > 0).length;
-  if (forfait && loues) lignes.push({ ligne: "222", libelle: `Autres frais de gestion (forfait par local, ${loues} local${loues > 1 ? "aux" : ""})`, cents: forfait * loues });
+  if (forfait && loues) lignes.push({ ligne: "222", libelle: `Autres frais de gestion (forfait par local, ${loues} ${loues > 1 ? "locaux" : "local"})`, cents: forfait * loues });
   lignes.sort((a, b) => a.ligne.localeCompare(b.ligne));
   const charges = lignes.reduce((s, l) => s + l.cents, 0);
   const microImposable = Math.round(recettes * (100 - abattement) / 100);
@@ -67,13 +98,13 @@ export function calculerFoncier(bilan: Bilan, parametres: ParametreFiscal[]): Fo
 export type Meuble = { recettesCents: number; nbLocaux: number; micro: { possible: boolean; plafondCents: number; abattementPct: number; imposableCents: number }; chargesCents: number };
 
 /** Location meublée : les recettes comprennent les charges reçues. Le régime réel demande une comptabilité (amortissements). */
-export function calculerMeuble(bilan: Bilan, parametres: ParametreFiscal[]): Meuble | null {
+export function calculerMeuble(bilan: Bilan, parametres: ParametreFiscal[], credits: CreditsAnnee = {}): Meuble | null {
   const lots = bilan.lots.filter((l) => l.meuble);
   if (lots.length === 0) return null;
   const recettes = lots.reduce((s, l) => s + l.loyers_cents + l.charges_cents, 0);
   const plafond = parametre(parametres, "micro_bic_plafond_cents", bilan.annee) ?? 0;
   const abattement = parametre(parametres, "micro_bic_abattement_pct", bilan.annee) ?? 0;
-  const charges = Object.entries(additionner(lots.map((l) => l.depenses))).filter(([k]) => k !== "non_deductible").reduce((s, [, v]) => s + v, 0);
+  const charges = Object.entries(additionner(lots.map((l) => depensesDeclarees(l, credits).depenses))).filter(([k]) => k !== "non_deductible").reduce((s, [, v]) => s + v, 0);
   return { recettesCents: recettes, nbLocaux: lots.length, chargesCents: charges,
     micro: { possible: recettes <= plafond, plafondCents: plafond, abattementPct: abattement, imposableCents: Math.round(recettes * (100 - abattement) / 100) } };
 }

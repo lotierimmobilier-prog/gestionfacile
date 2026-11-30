@@ -1,7 +1,9 @@
 import { adresseDe } from "@/components/logements";
+import { lireBilan } from "@/lib/bilan";
+import { creditsDeLAnnee } from "@/lib/credits-annee";
 import { aujourdhuiParis } from "@/lib/dates";
 import { reponsePdf } from "@/lib/documents";
-import type { Bilan, ParametreFiscal } from "@/lib/fiscal";
+import type { ParametreFiscal } from "@/lib/fiscal";
 import { composerRecapitulatif, recapitulatifEnPdf } from "@/lib/recapitulatif";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -13,14 +15,15 @@ export async function GET(requete: Request) {
   if (!Number.isInteger(annee) || annee < courante - 5 || annee > courante) return new Response("Année invalide.", { status: 400 });
   const c = await contexte();
   const supabase = await supabaseServeur();
-  const [{ data: k, error }, { data: p }, { data: org }] = await Promise.all([
-    supabase.rpc("bilan_annuel", { p_org: c.organisation.id, p_annee: annee }),
+  const [{ bilan: lu, erreur }, { data: p }, { data: org }, credits] = await Promise.all([
+    lireBilan(supabase, c.organisation.id, annee),
     supabase.from("parametres_fiscaux").select("*"),
     supabase.from("organisations").select("nom, adresse, code_postal, ville").eq("id", c.organisation.id).maybeSingle(),
+    creditsDeLAnnee(supabase, c.organisation.id, annee),
   ]);
-  if (error) return new Response("Récapitulatif indisponible pour ce compte.", { status: 404 });
-  const bilan = (k ?? { annee, lots: [], depenses_sans_logement: {} }) as Bilan;
+  if (erreur) return new Response("Récapitulatif indisponible pour ce compte.", { status: 404 });
+  const bilan = lu ?? { annee, lots: [], depenses_sans_logement: {} };
   const bailleur = { nom: c.marque?.raison_sociale || org?.nom || c.organisation.nom, adresse: adresseDe(c.marque?.adresse ? c.marque : (org ?? { adresse: null, code_postal: null, ville: null })) };
-  const pdf = await recapitulatifEnPdf(composerRecapitulatif(bilan, (p ?? []) as ParametreFiscal[], bailleur), c.marque, aujourdhuiParis());
+  const pdf = await recapitulatifEnPdf(composerRecapitulatif(bilan, (p ?? []) as ParametreFiscal[], bailleur, credits), c.marque, aujourdhuiParis());
   return reponsePdf(pdf, `recapitulatif-${annee}.pdf`);
 }
