@@ -49,7 +49,7 @@ export default async function Biens() {
           </div>
         ) : (
           <Registre lots={lots} action={!gerer ? undefined : (lot) => !lot.est_demo && (
-            <form action={changerStatut} className="flex basis-full items-center gap-2 sm:basis-auto">
+            <form key={`${lot.id}-${lot.statut}`} action={changerStatut} className="flex basis-full items-center gap-2 sm:basis-auto">
               <input type="hidden" name="id" value={lot.id} />
               <label className="sr-only" htmlFor={`statut-${lot.id}`}>Statut</label>
               <select id={`statut-${lot.id}`} name="statut" defaultValue={lot.statut} className="min-h-10 rounded-full border border-filet bg-page px-3 text-sm">

@@ -13,6 +13,8 @@ export type EtatCompte = {
   /** Échéances en retard : une tâche par location, avec le total dû. */
   /** Départs ouverts : dépôts de garantie à restituer. */
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
+  /** Préavis reçus et en cours (déjà triés par date de fin) : l'état des lieux de sortie est à fixer. */
+  preavis?: { bailId: string; locataire: string; fin: string; jours: number; titre: string }[];
   /** Documents de Signabail ou Constatio refusés ces derniers jours (espace plein, fichier trop lourd…). */
   documentsRefuses?: number;
   /** Le bailleur n'a pas d'adresse : ses quittances partiraient sans l'identifier. */
@@ -69,6 +71,12 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
   if (etat.releves) {
     taches.push({ code: "releve_a_rapprocher", ton: "info", titre: `${etat.releves} entrée${etat.releves > 1 ? "s" : ""} de votre relevé à rapprocher`,
       detail: "Chaque virement reçu doit être rattaché au bon locataire pour enregistrer le paiement.", action: "Rapprocher", href: "/rapprochement" });
+  }
+  for (const pr of etat.preavis ?? []) {
+    taches.push({ code: `preavis_${pr.bailId}`, ton: pr.jours <= 7 ? "alerte" : "info", etiquette: pr.jours <= 7 ? "Bientôt" : undefined,
+      titre: pr.titre,
+      detail: pr.jours === 0 ? "Le préavis se termine aujourd'hui." : `Le préavis se termine dans ${pr.jours} jour${pr.jours > 1 ? "s" : ""} : le locataire peut quitter le logement d'ici là.`,
+      action: "Voir le préavis", href: `/locations/${pr.bailId}#preavis` });
   }
   for (const d of etat.departs ?? []) {
     taches.push({ code: `depart_${d.bailId}`, ton: d.enRetard ? "bloquant" : "alerte", etiquette: d.enRetard ? "En retard" : "Délai légal",
