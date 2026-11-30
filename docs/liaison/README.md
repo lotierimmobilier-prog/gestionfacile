@@ -82,3 +82,22 @@ Autres : 400 forme invalide, 401 signature, 413 trop gros, 503 liaison non régl
 3. Chaque bailleur utilise la même adresse e-mail partout, puis active la liaison dans ses paramètres.
 
 Tant que les secrets ne sont pas réglés, tout est inerte.
+
+
+## Liaison authentifiée (migration 60) : relier avant de transférer
+
+Plus aucune correspondance par adresse e-mail : un compte n'est accepté que s'il a été **relié** par son titulaire.
+
+1. Quittancio › Paramètres › « Signabail et Constatio » › « Relier mon compte Signabail » (ou Constatio) : un **code à usage unique** s'affiche (`K3M9Z-BXD4T`, 15 minutes, haché en base, un seul code valable à la fois).
+2. Le titulaire saisit ce code dans Signabail ou Constatio (« Relier à Quittancio »). Le service appelle `POST /api/liaison/relier`, message signé comme les autres (`X-Partenaire-Signature`) :
+
+```json
+{ "id": "liaison-<uuid>", "source": "signabail | constatio", "type": "liaison.demande", "cree_le": "2026-11-30T08:00:00Z",
+  "code": "K3M9Z-BXD4T", "compte": { "id": "<identifiant du compte chez la source>", "email": "<adresse vérifiée>" } }
+```
+
+Réponses : `200 { "statut": "ok", "compte": "<nom du compte Quittancio>" }` (relié), `200 { "statut": "refuse" }` (code inconnu, expiré ou déjà utilisé), `200 { "statut": "conflit" }`
+(ce compte est déjà relié à un autre compte Quittancio), `401` signature, `429` trop d'essais (8 refus par compte et par 10 minutes), `503` non réglé.
+
+3. Ensuite, les messages de `POST /api/liaison/documents` portent `compte.id` = l'identifiant du compte relié ; sans liaison, la réponse est `inconnu`.
+4. Le titulaire peut **délier** à tout moment dans Quittancio : les messages suivants reçoivent `inconnu`. Les documents déjà reçus restent.

@@ -4,7 +4,7 @@ import { ChampsIdentite } from "@/components/champs-identite";
 import { ChampsNomAdresse } from "@/components/champs-nom-adresse";
 import { Formulaire } from "@/components/formulaires";
 import { reglerRelancesAuto } from "@/lib/actions-locations";
-import { enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
+import { delierLiaison, demanderCodeLiaison, enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
 import { enregistrerIdentite, enregistrerMarque, enregistrerSignatureTampon } from "@/lib/actions-marque";
@@ -30,10 +30,12 @@ export default async function Parametres() {
   ]);
   const relancesAuto = reglage?.automatique ?? false;
   const liaisonDispo = Boolean(process.env.SIGNABAIL_WEBHOOK_SECRET || process.env.CONSTATIO_WEBHOOK_SECRET);
-  const [{ data: liaisonActuelle }, { data: liaisonRecue }] = liaisonDispo ? await Promise.all([
+  const [{ data: liaisonActuelle }, { data: liaisonRecue }, { data: etatLiaison }] = liaisonDispo ? await Promise.all([
     supabase.from("reglages_liaison").select("signabail_actif, constatio_actif, partage_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("liaison_documents").select("id, source, type, nom, statut, motif, created_at").eq("organisation_id", c.organisation.id).order("created_at", { ascending: false }).limit(6),
-  ]) : [{ data: null }, { data: null }];
+    supabase.rpc("etat_liaison", { p_org: c.organisation.id }),
+  ]) : [{ data: null }, { data: null }, { data: null }];
+  const relie = ((etatLiaison ?? []) as { signabail_relie: boolean; constatio_relie: boolean }[])[0] ?? { signabail_relie: false, constatio_relie: false };
   const [{ data: paiementActuel }, { data: alerteActuelle }, { data: envoisActuels }] = await Promise.all([
     supabase.from("coordonnees_paiement_visibles").select("titulaire, iban_fin, banque").eq("organisation_id", c.organisation.id).maybeSingle(),
     supabase.from("reglages_alertes").select("prevenir_paiement, prevenir_retard, rapprochement_auto, revision_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
@@ -177,7 +179,22 @@ export default async function Parametres() {
 
       {liaisonDispo && (
         <Partie titre="Signabail et Constatio" id="liaison">
-          <p className="max-w-2xl text-[15px] text-zinc">Votre bail signé avec Signabail et votre état des lieux fait avec Constatio arrivent tout seuls dans « Documents », rangés dans la bonne location. Pour que Quittancio reconnaisse votre compte, utilisez la même adresse e-mail dans les trois services : <strong className="text-encre">{c.email}</strong>.</p>
+          <p className="max-w-2xl text-[15px] text-zinc">Votre bail signé avec Signabail et votre état des lieux fait avec Constatio arrivent tout seuls dans « Documents », rangés dans la bonne location. Pour votre sécurité, rien n'est transféré avant que vous ayez <strong className="text-encre">relié vos comptes</strong> : Quittancio vous donne un code à usage unique, que vous saisissez dans Signabail ou dans Constatio.</p>
+          {proprietaire && (
+            <ul className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-2">
+              {([["signabail", "Signabail", relie.signabail_relie], ["constatio", "Constatio", relie.constatio_relie]] as const).map(([source, nom, estRelie]) => (
+                <li key={source} className="rounded-2xl border border-filet p-4">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">{nom}{estRelie ? <Etat ton="ok">Relié</Etat> : <Etat>Non relié</Etat>}</p>
+                  {estRelie ? (
+                    <form action={delierLiaison} className="mt-2"><input type="hidden" name="source" value={source} />
+                      <button className="min-h-11 rounded-full px-3 font-semibold text-tampon hover:bg-tampon-pale">Délier mon compte {nom}</button></form>
+                  ) : (
+                    <Formulaire action={demanderCodeLiaison} envoyer={`Relier mon compte ${nom}`} className="mt-2"><input type="hidden" name="source" value={source} /></Formulaire>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           {proprietaire ? (
             <Formulaire auto action={reglerLiaison} envoyer="Enregistrer" className="mt-4 max-w-2xl">
               <label className="flex items-start gap-3"><input type="checkbox" name="signabail" defaultChecked={liaisonActuelle?.signabail_actif ?? false} className="mt-1 h-5 w-5 accent-(--color-email)" /><span><span className="font-semibold">Recevoir mes baux signés avec Signabail</span></span></label>

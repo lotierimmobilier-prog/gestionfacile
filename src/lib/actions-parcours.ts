@@ -79,3 +79,23 @@ export async function enregistrerBailleur(_: Retour, f: FormData): Promise<Retou
   revalidatePath("/", "layout");
   return { info: "Enregistré. Vos prochaines quittances et courriers portent ces informations." };
 }
+
+/** Demande un code de liaison à usage unique (15 minutes) pour relier SON compte à Signabail ou à Constatio. Réservé au titulaire. Le code s'affiche une seule fois. */
+export async function demanderCodeLiaison(_: Retour, f: FormData): Promise<Retour> {
+  const { organisation } = await contexte();
+  const source = String(f.get("source") ?? "");
+  if (source !== "signabail" && source !== "constatio") return { erreur: "Service inconnu." };
+  const supabase = await supabaseServeur();
+  const { data, error } = await supabase.rpc("creer_code_liaison", { p_org: organisation.id, p_source: source });
+  if (error) return { erreur: lireErreur(error).message };
+  return { info: `Votre code : ${data}. Il est valable 15 minutes et ne sert qu'une fois. Saisissez-le dans les paramètres de ${source === "signabail" ? "Signabail" : "Constatio"}, rubrique « Relier à Quittancio ».` };
+}
+
+/** Délie le compte : la réception de cette source est coupée, les documents déjà reçus restent. */
+export async function delierLiaison(f: FormData) {
+  const { organisation } = await contexte();
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("delier_liaison", { p_org: organisation.id, p_source: String(f.get("source") ?? "") });
+  if (error) console.error("délier la liaison", error.code);
+  revalidatePath("/", "layout");
+}

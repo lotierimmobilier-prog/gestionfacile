@@ -12,9 +12,11 @@ insert into t.ids select 'org_alice', public.creer_organisation('Alice Test', 'p
 select t.role('service_role');
 update public.abonnements set plan_code = 'plus' where organisation_id = t.id('org_alice');
 select t.connecter(t.id('alice'));
+select set_config('t.code', public.creer_code_liaison(t.id('org_alice'), 'signabail'), false);
 select public.regler_liaison(t.id('org_alice'), true, false, false);
 insert into public.lots (organisation_id, designation, adresse, code_postal, ville) values (t.id('org_alice'), 'Vide', '8 impasse du Pont', '69003', 'Lyon');
 select t.role('service_role');
+select (public.relier_compte_liaison('signabail', current_setting('t.code'), 'ws-1')) ->> 'statut';
 
 -- Un logement inconnu : créé avec sa référence fiscale, puis la location et ses locataires.
 select t.recoit('r1', '12 rue des Lilas', 'Durand');

@@ -98,3 +98,19 @@ export const empreinteSha256 = (octets: Uint8Array) => createHash("sha256").upda
 /** Les mots du message à l'utilisateur, pour le journal des documents reçus. */
 export const LIBELLE_SOURCE: Record<Source, string> = { signabail: "Signabail", constatio: "Constatio" };
 export const LIBELLE_TYPE: Record<TypeMessage, string> = { "bail.signe": "Bail signé", "edl.termine": "État des lieux" };
+
+export type DemandeLiaison = { id: string; source: Source; code: string; compte: { id: string; email: string } };
+
+/** Lit la demande de liaison d'une source : le code saisi par le titulaire et l'identifiant de son compte chez la source. */
+export function lireDemandeLiaison(json: unknown): { ok: true; demande: DemandeLiaison } | { ok: false; motif: string } {
+  const m = (json ?? {}) as Record<string, unknown>;
+  if (m.source !== "signabail" && m.source !== "constatio") return { ok: false, motif: "source" };
+  if (m.type !== "liaison.demande") return { ok: false, motif: "type" };
+  const id = texte(m.id, 200);
+  if (!id) return { ok: false, motif: "id" };
+  const code = texte(m.code, 40).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 10) return { ok: false, motif: "code" };
+  const compte = (m.compte ?? {}) as Record<string, unknown>, cid = texte(compte.id, 200), email = texte(compte.email, 254).toLowerCase();
+  if (!cid) return { ok: false, motif: "compte" };
+  return { ok: true, demande: { id, source: m.source, code, compte: { id: cid, email } } };
+}

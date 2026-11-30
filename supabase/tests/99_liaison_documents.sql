@@ -29,8 +29,15 @@ select t.refuse('un autre compte ne règle pas la liaison d''Alice', $$select pu
 select t.connecter(t.id('denis'));
 select t.refuse('le lecteur non plus', $$select public.regler_liaison(t.id('org_alice'), true, true, true)$$, '42501');
 select t.connecter(t.id('alice'));
-select public.regler_liaison(t.id('org_alice'), true, false, false);
+-- Relier : le titulaire demande un code, la source le présente avec l'identifiant de son compte.
+select set_config('t.code', public.creer_code_liaison(t.id('org_alice'), 'signabail'), false);
 select t.role('service_role');
+select t.vaut('un mauvais code ne relie rien', $$select (public.relier_compte_liaison('signabail', 'ZZZZZ-ZZZZZ', 'ws-1')) ->> 'statut'$$, 'refuse');
+select t.vaut('le code d''une autre source ne sert pas', $$select (public.relier_compte_liaison('constatio', current_setting('t.code'), 'ws-1')) ->> 'statut'$$, 'refuse');
+select t.vaut('le bon code relie le compte', $$select (public.relier_compte_liaison('signabail', current_setting('t.code'), 'ws-1')) ->> 'statut'$$, 'ok');
+select t.vaut('un code ne sert qu''une fois', $$select (public.relier_compte_liaison('signabail', current_setting('t.code'), 'ws-2')) ->> 'statut'$$, 'refuse');
+select t.vaut('le compte est relié et la réception activée', $$select o.signabail_compte_id || '/' || r.signabail_actif from public.organisations o join public.reglages_liaison r on r.organisation_id = o.id where o.id = t.id('org_alice')$$, 'ws-1/true');
+select t.vaut('le code est stocké haché', $$select count(*) from public.liaison_codes where code_hash = current_setting('t.code')$$, '0');
 
 -- Un bail signé : retrouvé par l'adresse du titulaire, rattaché au logement puis à la location par le nom du locataire.
 select t.vaut('le bail arrive, rattaché à la location', $$select (t.recoit('m1', 'signabail', 'bail.signe', 'alice@exemple.test', 'ws-1', '12, Rue des LILAS', '69003', 'Durand'))::jsonb ->> 'rattache_a'$$, 'location');
@@ -59,8 +66,9 @@ delete from public.lots where designation = 'Lilas bis';
 select t.role('service_role');
 select t.vaut('Constatio désactivé : rien n''est reçu', $$select (t.recoit('e0', 'constatio', 'edl.termine', 'alice@exemple.test', 'org-c-1', '5 avenue Foch', '75008', 'Martin'))::jsonb ->> 'statut'$$, 'inconnu');
 select t.connecter(t.id('alice'));
-select public.regler_liaison(t.id('org_alice'), true, true, false);
+select set_config('t.code', public.creer_code_liaison(t.id('org_alice'), 'constatio'), false);
 select t.role('service_role');
+select t.vaut('Constatio relié avec son code', $$select (public.relier_compte_liaison('constatio', current_setting('t.code'), 'org-c-1')) ->> 'statut'$$, 'ok');
 select t.vaut('l''état des lieux arrive, rattaché à la location', $$select (t.recoit('e1', 'constatio', 'edl.termine', 'alice@exemple.test', 'org-c-1', '5 avenue Foch', '75008', 'Martin'))::jsonb ->> 'rattache_a'$$, 'location');
 select t.vaut('rangé comme état des lieux', $$select categorie from public.documents where nom = 'Document e1.pdf'$$, 'etat_des_lieux');
 select t.vaut('le compte Constatio est relié', $$select constatio_organisation_id from public.organisations where id = t.id('org_alice')$$, 'org-c-1');
@@ -97,3 +105,25 @@ select t.connecter(t.id('bruno'));
 select t.vaut('un autre compte ne voit ni journal ni réglages', $$select (select count(*) from public.liaison_documents) + (select count(*) from public.reglages_liaison)$$, '0');
 select t.connecter(t.id('denis'));
 select t.vaut('le lecteur consulte le journal', $$select count(*) > 5 from public.liaison_documents$$, 'true');
+
+-- Liaison authentifiée : droits, conflit, expiration, déliaison.
+select t.connecter(t.id('bruno'));
+select t.refuse('un autre compte ne demande pas de code pour Alice', $$select public.creer_code_liaison(t.id('org_alice'), 'signabail')$$, '42501');
+select t.connecter(t.id('denis'));
+select t.refuse('le lecteur non plus', $$select public.creer_code_liaison(t.id('org_alice'), 'signabail')$$, '42501');
+select t.connecter(t.id('bruno'));
+select t.vaut('le code a le format attendu', $$select public.creer_code_liaison(t.id('org_bruno'), 'signabail') ~ '^[2-9B-Z]{5}-[2-9B-Z]{5}$'$$, 'true');
+select set_config('t.code_b', public.creer_code_liaison(t.id('org_bruno'), 'signabail'), false);
+select t.role('service_role');
+select t.vaut('un compte de la source déjà relié à un autre compte : conflit', $$select (public.relier_compte_liaison('signabail', current_setting('t.code_b'), 'ws-1')) ->> 'statut'$$, 'conflit');
+insert into public.liaison_codes (organisation_id, source, code_hash, expire_le)
+  values (t.id('org_bruno'), 'signabail', encode(sha256(convert_to('ABCDEFGHJK', 'UTF8')), 'hex'), now() - interval '1 minute');
+select t.vaut('un code expiré est refusé', $$select (public.relier_compte_liaison('signabail', 'ABCDE-FGHJK', 'ws-bruno')) ->> 'statut'$$, 'refuse');
+select t.connecter(t.id('alice'));
+select public.delier_liaison(t.id('org_alice'), 'signabail');
+select t.role('service_role');
+select t.vaut('après déliaison, les messages ne sont plus reçus', $$select (t.recoit('z1', 'signabail', 'bail.signe', 'alice@exemple.test', 'ws-1', '12 rue des Lilas', '69003', 'Durand'))::jsonb ->> 'statut'$$, 'inconnu');
+select t.vaut('le compte de la source est oublié', $$select (signabail_compte_id is null)::text from public.organisations where id = t.id('org_alice')$$, 'true');
+select t.vaut('les documents déjà reçus restent', $$select (count(*) > 0)::text from public.documents$$, 'true');
+select t.connecter(t.id('bruno'));
+select t.refuse('un autre compte ne délie pas Alice', $$select public.delier_liaison(t.id('org_alice'), 'constatio')$$, '42501');
