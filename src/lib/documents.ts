@@ -2,7 +2,8 @@ import "server-only";
 import { adresseDe } from "@/components/logements";
 import { bailleurDuLot } from "./bailleur";
 import { aujourdhuiParis } from "./dates";
-import { montantsParLocataire } from "./colocation";
+import { montantsParLocataire, partsDuBail, repartirMontant } from "./colocation";
+import { lirePartsAide } from "./part-aide";
 import { lireLocation, nomLocataires } from "./locations";
 import { composerQuittance } from "./quittance";
 import type { Habillage } from "./logo-pdf";
@@ -45,10 +46,14 @@ export async function pdfQuittance(bailId: string, echeanceId: string, locataire
     locataire = [p.prenom, p.nom].filter(Boolean).join(" ") || "Locataire";
     loyerCents = part.loyerCents; chargesCents = part.chargesCents; payeCents = part.loyerCents + part.chargesCents;
   }
+  // Qui a payé : la part versée par la CAF ou la MSA figure sur la quittance, séparée de celle du locataire (répartie entre colocataires si la répartition est réglée).
+  const aide = (await lirePartsAide(k.supabase, [bailId])).get(echeanceId) ?? null;
+  const repartition = partsDuBail(k.location.locataires);
+  const aideCents = aide && locataireId && repartition ? (repartirMontant(aide.aideCents, repartition).get(locataireId) ?? 0) : (aide?.aideCents ?? 0);
   const q = composerQuittance({
     bailleur: k.bailleur, locataire, logement: k.logement, periodeDebut: e.periode_debut, periodeFin: e.periode_fin,
     loyerCents, chargesCents, payeCents, statut: e.statut,
-    modeCharges: k.location.mode_charges, faitLe: aujourdhuiParis(),
+    modeCharges: k.location.mode_charges, faitLe: aujourdhuiParis(), aideCents, aideOrganisme: aide?.organisme ?? k.location.aide_organisme,
   });
   const nomFichier = locataireId ? q.nomFichier.replace(".pdf", `-${locataire.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`) : q.nomFichier;
   return { ...k, echeance: e, nomFichier, pdf: await quittanceEnPdf(q, k.bailleur, locataire, k.logement, k.c.marque) };

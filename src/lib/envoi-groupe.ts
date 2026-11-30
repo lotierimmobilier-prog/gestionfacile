@@ -8,8 +8,9 @@ import { montantsParLocataire, partsDuBail, repartirMontant } from "./colocation
 import { euros } from "./argent";
 import { courrielQuittanceEtAppel } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
-import { aujourdhuiParis, moisAnnee } from "./dates";
+import { aujourdhuiParis, moisAnnee, periodeLisible } from "./dates";
 import { lireOrg, type Org } from "./envois-auto";
+import { lirePartsAide } from "./part-aide";
 import { composerQuittance } from "./quittance";
 import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
 
@@ -32,9 +33,11 @@ export type Trace = { bailId: string; organisationId: string; echeanceId: string
 
 /** Un bail : la quittance du mois qui s'achève (s'il a été payé) et l'appel de loyer du mois suivant, un PDF par locataire, envoyés par e-mail. */
 export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: LigneGroupe, bilan: BilanGroupes, tracer: (t: Trace) => Promise<void>, apercu?: { pdf?: Uint8Array }): Promise<void> {
-    const [{ data: b }, { data: ech }] = await Promise.all([
+    const [{ data: b }, { data: ech }, { data: solde }, parts] = await Promise.all([
       client.from("baux").select("mode_charges, lot_id, aide_organisme, aide_cents, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
       client.from("echeances_etat").select("id, periode_debut, periode_fin, date_echeance, loyer_cents, charges_cents, paye_cents, statut, reste_cents, en_retard").eq("bail_id", l.bail_id).eq("nature", "loyer"),
+      client.from("baux_soldes").select("solde_cents").eq("bail_id", l.bail_id).maybeSingle(),
+      lirePartsAide(client, [l.bail_id]),
     ]);
     const bail = b as unknown as { mode_charges: "provision" | "forfait"; lot_id: string; aide_organisme: "caf" | "msa" | null; aide_cents: number; lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null }; bail_parties: { quote_part_bp: number | null; locataires: { id: string; prenom: string; nom: string; email: string | null } }[] };
     const echeances = (ech ?? []) as Echeance[];
@@ -52,10 +55,18 @@ export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: Lig
     const repartition = partsDuBail(locataires);
     const partsAppel = montantsParLocataire(suivante.loyer_cents, suivante.charges_cents, locataires);
     const partsQuittance = courante ? montantsParLocataire(courante.loyer_cents, courante.charges_cents, locataires) : null;
+    // Trop-perçu conservé : ce qui dépasse tous les loyers déjà appelés (il s'impute tout seul sur les échéances à venir).
+    const avance = Math.max(0, -Number((solde as { solde_cents: number } | null)?.solde_cents ?? 0));
+    const aideQuittance = courante ? parts.get(courante.id) ?? null : null;
+    const dejaAppel = suivante.paye_cents, dejaAideAppel = parts.get(suivante.id)?.aideCents ?? 0;
     const aideBail = bail.aide_organisme && bail.aide_cents > 0 ? { organisme: bail.aide_organisme, cents: bail.aide_cents } : null;
     const aides = aideBail && repartition ? repartirMontant(aideBail.cents, repartition) : null;
     const reliquats = repartition ? repartirMontant(arrieres, repartition) : null;
     const payes = courante && repartition ? repartirMontant(courante.paye_cents, repartition) : null;
+    const aidesQuittance = aideQuittance && repartition ? repartirMontant(aideQuittance.aideCents, repartition) : null;
+    const dejas = repartition ? repartirMontant(dejaAppel, repartition) : null;
+    const dejasAide = repartition ? repartirMontant(Math.min(dejaAideAppel, dejaAppel), repartition) : null;
+    const avances = repartition ? repartirMontant(avance, repartition) : null;
 
     for (const dest of apercu ? locataires.slice(0, 1) : destinataires) {
       const a = (dest.email ?? "").trim().toLowerCase();
@@ -68,9 +79,10 @@ export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: Lig
         const loyer = pq ? pq.loyerCents : courante.loyer_cents, charges = pq ? pq.chargesCents : courante.charges_cents;
         const paye = pq ? (courante.statut === "paye" ? loyer + charges : (payes?.get(dest.id) ?? 0)) : courante.paye_cents;
         if (paye > 0) {
-          const q = composerQuittance({ bailleur, locataire: nom, logement, periodeDebut: courante.periode_debut, periodeFin: courante.periode_fin, loyerCents: loyer, chargesCents: charges, payeCents: paye, statut: courante.statut, modeCharges: bail.mode_charges, faitLe: aujourdhuiParis() });
+          const q = composerQuittance({ bailleur, locataire: nom, logement, periodeDebut: courante.periode_debut, periodeFin: courante.periode_fin, loyerCents: loyer, chargesCents: charges, payeCents: paye, statut: courante.statut, modeCharges: bail.mode_charges, faitLe: aujourdhuiParis(),
+            aideCents: aidesQuittance ? (aidesQuittance.get(dest.id) ?? 0) : (aideQuittance?.aideCents ?? 0), aideOrganisme: aideQuittance?.organisme ?? bail.aide_organisme });
           pdfs.push(await quittanceEnPdf(q, bailleur, nom, logement, org.marque));
-          moisQuittance = moisAnnee(courante.periode_debut);
+          moisQuittance = periodeLisible(courante.periode_debut, courante.periode_fin);
         }
       }
       // 2. L'appel de loyer du mois suivant, avec l'aide au logement prévisionnelle.
@@ -79,7 +91,8 @@ export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: Lig
         bailleur, periodeDebut: suivante.periode_debut, periodeFin: suivante.periode_fin, dateEcheance: suivante.date_echeance,
         loyerCents: pa ? pa.loyerCents : suivante.loyer_cents, chargesCents: pa ? pa.chargesCents : suivante.charges_cents, modeCharges: bail.mode_charges,
         aide: aideBail ? { organisme: aideBail.organisme, cents: aides ? (aides.get(dest.id) ?? 0) : aideBail.cents } : null,
-        arrieresCents: reliquats ? (reliquats.get(dest.id) ?? 0) : arrieres, paiement: org.paiement, reference: `Loyer ${moisAnnee(suivante.periode_debut)} ${nom}`, faitLe: aujourdhuiParis(),
+        arrieresCents: reliquats ? (reliquats.get(dest.id) ?? 0) : arrieres,
+        dejaRegleCents: dejas ? (dejas.get(dest.id) ?? 0) : dejaAppel, dejaAideCents: dejasAide ? (dejasAide.get(dest.id) ?? 0) : dejaAideAppel, avanceCents: avances ? (avances.get(dest.id) ?? 0) : avance, paiement: org.paiement, reference: `Loyer ${moisAnnee(suivante.periode_debut)} ${nom}`, faitLe: aujourdhuiParis(),
       });
       pdfs.push(await documentEnPdf(appel, bailleur, nom, logement, org.marque));
       const pdf = await fusionner(pdfs);

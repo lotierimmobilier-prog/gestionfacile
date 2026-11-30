@@ -5,6 +5,7 @@ import { euros } from "@/lib/argent";
 import { aujourdhuiParis, moisAnnee } from "@/lib/dates";
 import { lireLocations, lireLoyers, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
+import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { EcheanceEtat } from "@/lib/types";
 
 export const metadata = { title: "Loyers" };
@@ -25,7 +26,10 @@ export default async function Loyers({ searchParams }: { searchParams: Promise<{
   }
   const lignes = locations.filter((l) => parBail.has(l.id));
   const appele = echeances.reduce((s, e) => s + e.total_cents, 0);
-  const recu = echeances.reduce((s, e) => s + e.paye_cents, 0);
+  // « Reçus » = tout ce qui a été encaissé dans l'année (hors dépôt de garantie), même au-delà des loyers appelés : le trop-perçu est une avance, pas un oubli.
+  const { data: encaisses } = await (await supabaseServeur()).from("paiements").select("montant_cents").eq("organisation_id", c.organisation.id).eq("objet", "loyer").eq("origine", "encaissement")
+    .is("annule_le", null).gte("date_paiement", `${annee}-01-01`).lte("date_paiement", `${annee}-12-31`);
+  const recu = (encaisses ?? []).reduce((s, p) => s + (p.montant_cents as number), 0);
   const retard = echeances.filter((e) => e.en_retard).reduce((s, e) => s + e.reste_cents, 0);
 
   return (

@@ -8,7 +8,8 @@ import { courrielAvis, courrielPaiementsRecus, courrielQuittance, type Paiement 
 import { envoyerCourriel } from "./courriel-envoi";
 import { aujourdhuiParis } from "./dates";
 import { preparerNotification } from "./notification-document";
-import { montantsParLocataire } from "./colocation";
+import { montantsParLocataire, partsDuBail, repartirMontant } from "./colocation";
+import { lirePartsAide } from "./part-aide";
 import { composerQuittance } from "./quittance";
 import { quittanceEnPdf } from "./quittance-pdf";
 
@@ -70,6 +71,10 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
       const nomEnsemble = locataires.map((x) => [x.prenom, x.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
       const parts = montantsParLocataire(e!.loyer_cents, e!.charges_cents, locataires);
       const modeCharges = (b as unknown as { mode_charges: "provision" | "forfait" }).mode_charges;
+      // La part de la quittance versée par la CAF ou la MSA (seulement pour une quittance : l'avis n'en a pas besoin).
+      const aide = l.nature === "avis" ? null : (await lirePartsAide(service, [l.bail_id])).get(l.echeance_id) ?? null;
+      const repartition = partsDuBail(locataires);
+      const aides = aide && repartition ? repartirMontant(aide.aideCents, repartition) : null;
 
       for (const dest of destinataires) {
         const a = dest.email!.trim().toLowerCase();
@@ -87,7 +92,8 @@ export async function envoyerAutomatiques(service: SupabaseClient): Promise<Bila
         } else {
           const payeCents = part ? loyerCents + chargesCents : e!.paye_cents;
           const q = composerQuittance({ bailleur, locataire: nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, loyerCents, chargesCents,
-            payeCents, statut: e!.statut, modeCharges, faitLe: aujourdhuiParis() });
+            payeCents, statut: e!.statut, modeCharges, faitLe: aujourdhuiParis(),
+            aideCents: aides ? (aides.get(dest.id) ?? 0) : (aide?.aideCents ?? 0), aideOrganisme: aide?.organisme ?? null });
           const pdf = await quittanceEnPdf(q, bailleur, nom, logement, org.marque);
           const m = courrielQuittance({ bailleur: bailleur.nom, logement, periodeDebut: e!.periode_debut, periodeFin: e!.periode_fin, quittance: true });
           objet = m.objet;

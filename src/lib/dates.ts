@@ -25,6 +25,12 @@ export function periodeLisible(debut: string, fin: string): string {
   return `du ${jourLisible(jourDebut)} au ${jourLisible(jourFin)} ${moisAnnee(debut)}`;
 }
 
+/** « de novembre 2026 », « d'octobre 2026 », ou la période telle quelle si elle est partielle (« du 1er au 15 novembre 2026 »). */
+export const dePeriode = (periode: string) => (periode.startsWith("du ") ? periode : /^[aoAO]/.test(periode) ? `d'${periode}` : `de ${periode}`);
+
+/** Libellé d'un document pour une période : « Quittance de novembre 2026 », « Quittance du 1er au 15 novembre 2026 » (jamais « de du »). */
+export const libelleDocument = (document: string, debut: string, fin: string) => `${document} ${dePeriode(periodeLisible(debut, fin))}`;
+
 /** Date du jour à Paris, au format « AAAA-MM-JJ ». */
 export const aujourdhuiParis = (maintenant = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(maintenant);

@@ -1,8 +1,9 @@
 // Quittance ou reçu : le document remis au locataire pour une échéance.
 // Règle (loi du 6 juillet 1989, art. 21) : la quittance porte le détail des sommes versées en
 // distinguant le loyer et les charges ; en cas de paiement partiel, le bailleur délivre un reçu.
+// Quand une partie de la somme est versée par l'organisme d'aide au logement (CAF ou MSA), elle est distinguée de celle du locataire.
 import { euros } from "./argent";
-import { dateLongue, periodeLisible } from "./dates";
+import { dateLongue, dePeriode, periodeLisible } from "./dates";
 
 export type DonneesQuittance = {
   bailleur: { nom: string; adresse: string };
@@ -10,12 +11,13 @@ export type DonneesQuittance = {
   periodeDebut: string; periodeFin: string;
   loyerCents: number; chargesCents: number; payeCents: number;
   statut: string; modeCharges?: "provision" | "forfait"; faitLe: string;
+  /** Part de la somme reçue qui a été versée par l'organisme d'aide au logement (CAF ou MSA), en centimes ; le reste vient du locataire. */
+  aideCents?: number; aideOrganisme?: "caf" | "msa" | null;
 };
 
 export type Quittance = { titre: string; texte: string; lignes: [string, string][]; mention: string; nomFichier: string };
 
-/** « de novembre 2026 », « d'octobre 2026 », ou la période telle quelle si le mois est partiel. */
-const dePeriode = (periode: string) => (periode.startsWith("du ") ? periode : /^[aoAO]/.test(periode) ? `d'${periode}` : `de ${periode}`);
+const ORGANISME = { caf: "la CAF", msa: "la MSA" } as const;
 
 export function composerQuittance(d: DonneesQuittance): Quittance {
   if (d.payeCents <= 0) throw new Error("Aucune somme reçue pour cette échéance : pas de document à délivrer.");
@@ -26,21 +28,32 @@ export function composerQuittance(d: DonneesQuittance): Quittance {
   detail.push(["Total", euros(total)]);
   const mois = d.periodeDebut.slice(0, 7);
 
+  // La part de l'aide ne dépasse jamais la somme reçue ; sans aide, le texte reste celui d'origine.
+  const recu = d.statut === "paye" ? total : d.payeCents;
+  const aide = Math.min(Math.max(0, d.aideCents ?? 0), recu);
+  const organisme = ORGANISME[d.aideOrganisme ?? "caf"];
+  const partLocataire = recu - aide;
+  const ventilation: [string, string][] = aide > 0
+    ? [["Versé par le locataire", euros(partLocataire)], [`Versé par ${organisme} (aide au logement)`, euros(aide)]] : [];
+  const dont = aide > 0
+    ? `, dont ${partLocataire > 0 ? `${euros(partLocataire)} versés par ${d.locataire} et ` : ""}${euros(aide)} versés par ${organisme} au titre de l'aide au logement` : "";
+  const de = aide > 0 ? `${d.locataire} et de ${organisme}` : d.locataire;
+
   if (d.statut === "paye") {
     return {
       titre: "Quittance de loyer",
-      texte: `${d.bailleur.nom}, bailleur du logement situé ${d.logement}, déclare avoir reçu de ${d.locataire} la somme de ${euros(total)} `
-        + `au titre du loyer et des charges pour la période ${dePeriode(periode)}, et lui en donne quittance, sous réserve de tous ses droits.`,
-      lignes: detail,
+      texte: `${d.bailleur.nom}, bailleur du logement situé ${d.logement}, déclare avoir reçu de ${de} la somme de ${euros(total)} `
+        + `au titre du loyer et des charges pour la période ${dePeriode(periode)}${dont}, et ${aide > 0 ? `en donne quittance à ${d.locataire}` : "lui en donne quittance"}, sous réserve de tous ses droits.`,
+      lignes: [...detail, ...ventilation],
       mention: `Fait le ${dateLongue(d.faitLe)}.`,
       nomFichier: `quittance-${mois}.pdf`,
     };
   }
   return {
     titre: "Reçu de paiement",
-    texte: `${d.bailleur.nom}, bailleur du logement situé ${d.logement}, déclare avoir reçu de ${d.locataire} la somme de ${euros(d.payeCents)} `
-      + `à valoir sur le loyer et les charges de la période ${dePeriode(periode)}. Ce reçu ne vaut pas quittance : il reste ${euros(total - d.payeCents)} à régler.`,
-    lignes: [...detail, ["Somme reçue", euros(d.payeCents)], ["Reste dû", euros(total - d.payeCents)]],
+    texte: `${d.bailleur.nom}, bailleur du logement situé ${d.logement}, déclare avoir reçu de ${de} la somme de ${euros(d.payeCents)} `
+      + `à valoir sur le loyer et les charges de la période ${dePeriode(periode)}${dont}. Ce reçu ne vaut pas quittance : il reste ${euros(total - d.payeCents)} à régler.`,
+    lignes: [...detail, ["Somme reçue", euros(d.payeCents)], ...ventilation, ["Reste dû", euros(total - d.payeCents)]],
     mention: `Fait le ${dateLongue(d.faitLe)}.`,
     nomFichier: `recu-${mois}.pdf`,
   };

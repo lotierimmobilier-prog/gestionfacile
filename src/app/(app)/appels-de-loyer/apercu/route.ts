@@ -11,8 +11,10 @@ export async function GET(requete: Request) {
   const url = new URL(requete.url), bail = url.searchParams.get("bail") ?? "", mois = moisValide(url.searchParams.get("mois") ?? undefined);
   if (!mois || !/^[0-9a-f-]{36}$/i.test(bail)) return new Response("Demande invalide.", { status: 400 });
   const supabase = await supabaseServeur();
-  const { data } = await supabase.from("echeances").select("id, periode_debut").eq("bail_id", bail).eq("nature", "loyer").in("periode_debut", [mois, decalerMois(mois, -1)]);
-  const suivante = (data ?? []).find((e) => e.periode_debut === mois), courante = (data ?? []).find((e) => e.periode_debut === decalerMois(mois, -1));
+  const { data } = await supabase.from("echeances").select("id, periode_debut").eq("bail_id", bail).eq("nature", "loyer").gte("periode_debut", decalerMois(mois, -1)).lte("periode_debut", mois);
+  // Le mois écoulé : l'échéance qui y commence, même si c'est une période au prorata (entrée le 29, sortie le 15…).
+  const suivante = (data ?? []).find((e) => e.periode_debut === mois);
+  const courante = (data ?? []).filter((e) => (e.periode_debut as string).slice(0, 7) === decalerMois(mois, -1).slice(0, 7)).sort((a, b) => (b.periode_debut as string).localeCompare(a.periode_debut as string))[0];
   if (!suivante) return new Response("Le loyer de ce mois n'est pas encore appelé pour cette location.", { status: 404 });
   const { org, organisationId } = await organisationPourAppels(supabase);
   const apercu: { pdf?: Uint8Array } = {}, bilan: BilanGroupes = { envoyes: 0, echecs: 0, nonConfigure: false };

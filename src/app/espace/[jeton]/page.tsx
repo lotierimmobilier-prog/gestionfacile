@@ -9,7 +9,7 @@ import { euros } from "@/lib/argent";
 import { dechiffrer } from "@/lib/chiffrement";
 import { formaterIban } from "@/lib/courriel";
 import { formaterTaille, libelleCategorie } from "@/lib/depot-pdf";
-import { dateLongue, periodeLisible } from "@/lib/dates";
+import { dateLongue, dePeriode, periodeLisible } from "@/lib/dates";
 import { declinaisons, couleurAcceptable } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -100,7 +100,7 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
                 {x.paye_cents > 0 && x.nature === "loyer" && (
                   <a href={`/espace/${jeton}/quittance/${x.id}`} target="_blank" rel="noopener"
                     className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">
-                    {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> de {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
+                    {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> {dePeriode(periodeLisible(x.periode_debut, x.periode_fin))} (PDF)</span>
                   </a>
                 )}
               </li>

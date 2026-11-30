@@ -6,3 +6,12 @@ export function versCentimes(texte: string): number | null {
   // Calcul sur les chiffres, pas sur un nombre à virgule : aucun arrondi binaire.
   return Number(euros) * 100 + Number(decimales.padEnd(2, "0"));
 }
+
+/** Vrai si la saisie est un montant lisible mais négatif (« -50 », « −50,5 € »). */
+export function estMontantNegatif(texte: string): boolean {
+  const t = texte.trim();
+  return /^[-\u2212\u2013]/.test(t) && versCentimes(t.slice(1)) !== null;
+}
+
+/** Le message d'un montant refusé : « doit être un montant positif » si la valeur est un nombre négatif, sinon le message de lecture donné. */
+export const messageMontant = (saisie: string, positif: string, illisible: string) => (estMontantNegatif(saisie) ? positif : illisible);

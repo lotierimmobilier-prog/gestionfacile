@@ -6,7 +6,7 @@ import { contexte } from "./session";
 import { lireErreur } from "./erreurs";
 import { deposerDocument } from "./depot-document";
 import { aujourdhuiParis } from "./dates";
-import { versCentimes } from "./saisie";
+import { messageMontant, versCentimes } from "./saisie";
 import type { Retour } from "./actions-compte";
 
 const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
@@ -15,7 +15,7 @@ export async function enregistrerDepense(_: Retour, f: FormData): Promise<Retour
   const { organisation } = await contexte();
   const montant = versCentimes(texte(f, "montant"));
   if (!texte(f, "libelle")) return { erreur: "Décrivez la dépense en quelques mots." };
-  if (montant === null || montant <= 0) return { erreur: "Indiquez le montant payé. Exemple : 180 ou 180,50." };
+  if (montant === null || montant <= 0) return { erreur: messageMontant(texte(f, "montant"), "La dépense doit être un montant positif.", "Indiquez le montant payé. Exemple : 180 ou 180,50.") };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date"))) return { erreur: "Indiquez la date du paiement." };
   const supabase = await supabaseServeur();
   const { data: depenseId, error } = await supabase.rpc("enregistrer_depense", {

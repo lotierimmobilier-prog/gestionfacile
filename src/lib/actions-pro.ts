@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServeur } from "./supabase/serveur";
 import { contexte } from "./session";
 import { lireErreur } from "./erreurs";
-import { versCentimes } from "./saisie";
+import { messageMontant, versCentimes } from "./saisie";
 import { aujourdhuiParis } from "./dates";
 import type { Retour } from "./actions-compte";
 
@@ -55,7 +55,7 @@ export async function annulerCrg(f: FormData) {
 
 export async function encaisserDepot(_: Retour, f: FormData): Promise<Retour> {
   const montant = versCentimes(texte(f, "montant"));
-  if (montant === null || montant <= 0) return { erreur: "Indiquez le montant du dépôt reçu." };
+  if (montant === null || montant <= 0) return { erreur: messageMontant(texte(f, "montant"), "Le dépôt de garantie doit être un montant positif.", "Indiquez le montant du dépôt reçu.") };
   const supabase = await supabaseServeur();
   const { error } = await supabase.rpc("enregistrer_depot_garantie", {
     p_bail: texte(f, "bail"), p_montant_cents: montant, p_date: texte(f, "date") || aujourdhuiParis(), p_mode: texte(f, "mode") || "virement" });

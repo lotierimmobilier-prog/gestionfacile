@@ -19,7 +19,7 @@ import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } fro
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
-import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
+import { aujourdhuiParis, dateLongue, dePeriode, libelleDocument, periodeLisible } from "@/lib/dates";
 import { ChampFichier } from "@/components/champ-fichier";
 import { PHOTO_MAX_OCTETS } from "@/lib/photo-pdf";
 import { libelleModeReception, MODES_RECEPTION_PREAVIS } from "@/lib/reprise";
@@ -76,9 +76,12 @@ export default async function FicheLocation({ params, searchParams }: {
     supabase.from("revisions").select("id, date_revision, demandee_le").eq("bail_id", id).is("annulee_le", null).order("created_at", { ascending: false }).limit(3),
     supabase.from("departs").select("id").eq("bail_id", id).maybeSingle(),
   ]);
+  const { data: soldeLu } = await supabase.from("baux_soldes").select("solde_cents").eq("bail_id", id).maybeSingle();
+  // Trop-perçu : ce que le locataire a versé au-delà de tous les loyers appelés. Il est conservé et s'impute tout seul sur les prochaines échéances.
+  const avance = Math.max(0, -Number((soldeLu as { solde_cents: number } | null)?.solde_cents ?? 0));
   const { data: preavis } = await supabase.from("preavis_recus").select("recu_le, mode, reduit, fin_preavis, document_id").eq("bail_id", id).maybeSingle();
   const documentsEnvoyables = [
-    ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: `${x.statut === "paye" ? "Quittance" : "Reçu"}, ${periodeLisible(x.periode_debut, x.periode_fin)}` })),
+    ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: libelleDocument(x.statut === "paye" ? "Quittance" : "Reçu", x.periode_debut, x.periode_fin) })),
     ...(revisionsFaites ?? []).map((r) => ({ valeur: `revision:${r.id}`, libelle: `Lettre de révision du loyer, ${dateLongue(r.demandee_le as string)}` })),
     ...(departBail ? [{ valeur: `decompte:${departBail.id}`, libelle: "Décompte de sortie" }] : []),
     ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
@@ -106,6 +109,7 @@ export default async function FicheLocation({ params, searchParams }: {
         </h1>
         <p className="mt-2 text-lg text-zinc">
           {du > 100 ? <span className="font-semibold text-tampon">{euros(du)} à recevoir.</span> : "Les loyers sont à jour."}
+          {avance > 0 && <span className="chiffres font-semibold text-email"> Avance de {euros(avance)} : elle sera déduite des prochains loyers.</span>}
         </p>
       </header>
 
@@ -156,7 +160,7 @@ export default async function FicheLocation({ params, searchParams }: {
         <Partie titre="Aide au logement (CAF ou MSA)" id="aide">
           <Formulaire auto action={reglerAideLogement} envoyer="Enregistrer" className="max-w-2xl">
             <input type="hidden" name="bail" value={id} />
-            <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez un paiement reçu de la CAF, il est mis à jour tout seul pour le mois suivant.</p>
+            <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez le versement mensuel de la CAF (case cochée), il est mis à jour tout seul pour le mois suivant ; un versement de rattrapage ne le change pas.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ libelle="Organisme">
                 <select name="organisme" defaultValue={location.aide_organisme ?? "caf"} className={classeSaisie}><option value="caf">CAF</option><option value="msa">MSA</option></select>
@@ -186,7 +190,7 @@ export default async function FicheLocation({ params, searchParams }: {
                   {x.paye_cents > 0 && x.nature === "loyer" && (
                     <a href={`/locations/${id}/document/${x.id}`} target="_blank" rel="noopener"
                       className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">
-                      {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> de {periodeLisible(x.periode_debut, x.periode_fin)} (PDF)</span>
+                      {x.statut === "paye" ? "Quittance" : "Reçu"}<span className="sr-only"> {dePeriode(periodeLisible(x.periode_debut, x.periode_fin))} (PDF)</span>
                     </a>
                   )}
                   {x.paye_cents > 0 && x.nature === "loyer" && x.statut === "paye" && partsDuBail(location.locataires) && location.locataires.map((p) => (
@@ -217,6 +221,10 @@ export default async function FicheLocation({ params, searchParams }: {
                   <Champ libelle="Payé par">
                     <select name="payeur" className={classeSaisie}>{Object.entries(PAYEURS).map(([v, lib]) => <option key={v} value={v}>{lib}</option>)}</select>
                   </Champ>
+                  <label className="flex items-start gap-3 sm:col-span-2">
+                    <input type="checkbox" name="aide_mensuelle" defaultChecked className="mt-1 h-5 w-5 accent-email" />
+                    <span className="text-[15px]"><span className="font-semibold">Versement mensuel de l'aide</span><br /><span className="text-zinc">Ne concerne que la CAF. Cochée, la somme devient l'aide prévue sur les prochains appels de loyer. Décochez-la pour un versement de rattrapage (un reliquat, un mois en retard) : il règle le loyer sans changer la prévision.</span></span>
+                  </label>
                 </div>
               </Formulaire>
             </Partie>

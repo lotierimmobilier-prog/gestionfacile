@@ -21,7 +21,7 @@ export async function lancerAppels(_: Retour, f: FormData): Promise<Retour> {
   if (!mois) return { erreur: "Le mois choisi n'est pas valable." };
   if (baux.length === 0) return { erreur: "Cochez au moins une location." };
   const supabase = await supabaseServeur();
-  const { data: ech, error } = await supabase.from("echeances").select("id, bail_id, periode_debut").in("bail_id", baux).eq("nature", "loyer").in("periode_debut", [mois, decalerMois(mois, -1)]);
+  const { data: ech, error } = await supabase.from("echeances").select("id, bail_id, periode_debut").in("bail_id", baux).eq("nature", "loyer").gte("periode_debut", decalerMois(mois, -1)).lte("periode_debut", mois);
   if (error) return { erreur: "Les loyers n'ont pas pu être lus. Réessayez dans un instant." };
   const { data: deja } = await supabase.from("envois_emails").select("bail_id, reference_id").in("bail_id", baux).eq("nature", "groupe").eq("statut", "envoye");
   const dejaEnvoyes = new Set((deja ?? []).map((x) => `${x.bail_id}:${x.reference_id}`));
@@ -35,7 +35,8 @@ export async function lancerAppels(_: Retour, f: FormData): Promise<Retour> {
     const suivante = (ech ?? []).find((e) => e.bail_id === bail && e.periode_debut === mois);
     if (!suivante) { passes++; continue; }
     if (dejaEnvoyes.has(`${bail}:${suivante.id}`)) { passes++; continue; }
-    const courante = (ech ?? []).find((e) => e.bail_id === bail && e.periode_debut === decalerMois(mois, -1));
+    // Le mois écoulé : l'échéance qui y commence, même si c'est une période au prorata (entrée le 29, sortie le 15…).
+    const courante = (ech ?? []).filter((e) => e.bail_id === bail && (e.periode_debut as string).slice(0, 7) === decalerMois(mois, -1).slice(0, 7)).sort((a, b) => (b.periode_debut as string).localeCompare(a.periode_debut as string))[0];
     const l: LigneGroupe = { bail_id: bail, organisation_id: organisationId, echeance_courante: (courante?.id as string) ?? null, echeance_suivante: suivante.id as string };
     try { await envoyerBailGroupe(supabase, org, l, bilan, tracer); } catch (e) { bilan.echecs++; console.error("appels de loyer", e instanceof Error ? e.message : e); }
     if (bilan.nonConfigure) break;

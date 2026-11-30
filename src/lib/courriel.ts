@@ -1,6 +1,6 @@
 // Texte des e-mails qui accompagnent un document. Le message est court : tout est dans la pièce jointe.
 import { euros } from "./argent";
-import { dateLongue, periodeLisible } from "./dates";
+import { dateLongue, dePeriode, periodeLisible } from "./dates";
 import { NOM_PRODUIT } from "./produit";
 
 export type Courriel = { objet: string; texte: string };
@@ -151,9 +151,10 @@ export function courrielDecompte(d: { bailleur: string; logement: string }): Cou
 
 /** Au locataire : la quittance du mois et l'appel de loyer du mois suivant, dans un seul PDF. */
 export function courrielQuittanceEtAppel(d: { bailleur: string; logement: string; moisQuittance: string | null; moisAppel: string; aPayer: string; avecAide: boolean }): Courriel {
-  const q = d.moisQuittance ? `votre quittance de ${d.moisQuittance} et ` : "";
+  // « moisQuittance » est la période lisible : « novembre 2026 » ou, au prorata, « du 29 au 30 novembre 2026 ».
+  const q = d.moisQuittance ? `votre quittance ${dePeriode(d.moisQuittance)} et ` : "";
   return {
-    objet: d.moisQuittance ? `Votre quittance de ${d.moisQuittance} et l'appel de loyer de ${d.moisAppel}` : `Votre appel de loyer de ${d.moisAppel}`,
+    objet: d.moisQuittance ? `Votre quittance ${dePeriode(d.moisQuittance)} et l'appel de loyer de ${d.moisAppel}` : `Votre appel de loyer de ${d.moisAppel}`,
     texte: `Bonjour,\n\nVous trouverez ci-joint, dans un seul document, ${q}l'appel de loyer de ${d.moisAppel} pour le logement situé ${d.logement}.\n\nMontant prévisionnel à payer : ${d.aPayer}${d.avecAide ? " (après déduction de l'aide au logement prévisionnelle)" : ""}.\n\n${pied(d.bailleur)}`,
   };
 }

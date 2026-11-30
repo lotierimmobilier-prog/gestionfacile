@@ -10,7 +10,7 @@ import { envoyerCourriel } from "./courriel-envoi";
 import { lireErreur } from "./erreurs";
 import { lireLocation } from "./locations";
 import { deposerDocument } from "./depot-document";
-import { versCentimes } from "./saisie";
+import { messageMontant, versCentimes } from "./saisie";
 import { aujourdhuiParis } from "./dates";
 import type { Retour } from "./actions-compte";
 
@@ -25,9 +25,9 @@ export async function creerLocation(_: Retour, f: FormData): Promise<Retour> {
   const loyer = versCentimes(texte(f, "loyer"));
   const charges = texte(f, "charges") ? versCentimes(texte(f, "charges")) : 0;
   const depot = texte(f, "depot") ? versCentimes(texte(f, "depot")) : 0;
-  if (loyer === null) return { erreur: "Le loyer n'est pas un montant lisible. Exemple : 650 ou 650,50." };
-  if (charges === null) return { erreur: "Les charges ne sont pas un montant lisible." };
-  if (depot === null) return { erreur: "Le dépôt de garantie n'est pas un montant lisible." };
+  if (loyer === null) return { erreur: messageMontant(texte(f, "loyer"), "Le loyer doit être un montant positif.", "Le loyer n'est pas un montant lisible. Exemple : 650 ou 650,50.") };
+  if (charges === null) return { erreur: messageMontant(texte(f, "charges"), "Les charges doivent être un montant positif.", "Les charges ne sont pas un montant lisible.") };
+  if (depot === null) return { erreur: messageMontant(texte(f, "depot"), "Le dépôt de garantie doit être un montant positif.", "Le dépôt de garantie n'est pas un montant lisible.") };
   const jour = Number.parseInt(texte(f, "jour_echeance") || "1", 10);
   if (!(jour >= 1 && jour <= 28)) return { erreur: "Le jour d'échéance est compris entre 1 et 28." };
 
@@ -46,11 +46,13 @@ export async function creerLocation(_: Retour, f: FormData): Promise<Retour> {
 /** Encaisse un montant libre, ou le reste dû d'une échéance (« payé en totalité »). */
 export async function encaisser(_: Retour, f: FormData): Promise<Retour> {
   const montant = versCentimes(texte(f, "montant"));
-  if (montant === null || montant <= 0) return { erreur: "Indiquez le montant reçu. Exemple : 650 ou 650,50." };
+  if (montant === null || montant <= 0) return { erreur: messageMontant(texte(f, "montant"), "Le paiement doit être un montant positif.", "Indiquez le montant reçu. Exemple : 650 ou 650,50.") };
   const supabase = await supabaseServeur();
   const { error } = await supabase.rpc("enregistrer_paiement", {
     p_bail: texte(f, "bail"), p_montant_cents: montant, p_date: texte(f, "date") || aujourdhuiParis(),
     p_mode: texte(f, "mode") || "virement", p_payeur: texte(f, "payeur") || "locataire", p_note: texte(f, "note") || null,
+    // Seul un versement mensuel de l'aide devient la prévision du mois suivant ; la case est cochée par défaut, et ne concerne que la CAF.
+    p_aide_mensuelle: f.get("aide_mensuelle") === "on",
   });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
@@ -246,12 +248,12 @@ export async function supprimerLocation(_: Retour, f: FormData): Promise<Retour>
 /**
  * Aide au logement du bail : organisme et montant mensuel prévisionnel. Les saisies incomplètes ne sont jamais des erreurs, puisque le réglage s'enregistre
  * tout seul à chaque champ : un montant sans organisme vaut CAF ; sans montant, il n'y a pas d'aide.
- * Le versement de la CAF enregistré met ce montant à jour tout seul.
+ * Le versement mensuel de la CAF enregistré (case « Versement mensuel de l'aide » cochée) met ce montant à jour tout seul ; un versement de rattrapage ne le change pas.
  */
 export async function reglerAideLogement(_: Retour, f: FormData): Promise<Retour> {
   const brut = texte(f, "montant");
   const cents = brut ? versCentimes(brut) : 0;
-  if (cents === null) return { erreur: "Le montant de l'aide n'est pas lisible. Exemple : 250 ou 250,50." };
+  if (cents === null) return { erreur: messageMontant(brut, "L'aide doit être un montant positif.", "Le montant de l'aide n'est pas lisible. Exemple : 250 ou 250,50.") };
   const organisme = texte(f, "organisme");
   const supabase = await supabaseServeur();
   const { error } = await supabase.rpc("regler_aide_logement", { p_bail: texte(f, "bail"), p_organisme: cents > 0 ? organisme || "caf" : null, p_cents: cents });
