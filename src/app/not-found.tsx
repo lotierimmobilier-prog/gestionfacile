@@ -9,7 +9,7 @@ export default function Introuvable() {
       <Link href="/"><LogoProduit /></Link>
       <h1 className="text-4xl">Cette page n'existe pas.</h1>
       <p className="text-lg text-zinc">L'adresse est peut-être incomplète, ou la page a été déplacée.</p>
-      <Link href="/tableau-de-bord" className="degrade rounded-full px-6 py-3 font-semibold text-white hover:brightness-110">Revenir à l'accueil</Link>
+      <Link href="/tableau-de-bord" className="degrade rounded-full px-6 py-3 font-semibold">Revenir à l'accueil</Link>
     </main>
   );
 }

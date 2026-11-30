@@ -13,7 +13,7 @@ export default function PagesPubliques({ children }: { children: React.ReactNode
           <Link href="/pour-les-pros" className="underline-offset-4 hover:underline"><span className="sm:hidden">Pros</span><span className="hidden sm:inline">Pour les pros</span></Link>
           {ARTICLES.length > 0 && <Link href="/blog" className="hidden underline-offset-4 hover:underline sm:inline">Blog</Link>}
           <Link href="/connexion" className="underline-offset-4 hover:underline"><span className="sm:hidden">Connexion</span><span className="hidden sm:inline">Se connecter</span></Link>
-          <Link href="/inscription" className="degrade rounded-full px-4 py-2.5 font-semibold text-white hover:brightness-110 sm:px-5"><span className="sm:hidden">S'inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
+          <Link href="/inscription" className="degrade rounded-full px-4 py-2.5 font-semibold sm:px-5"><span className="sm:hidden">S'inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
         </nav>
       </header>
       <main className="flex-1 py-8 md:py-12">{children}</main>

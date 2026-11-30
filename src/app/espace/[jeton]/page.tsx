@@ -36,7 +36,7 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
   const { data: demandesLues } = await supabase.rpc("demandes_locataire", { p_jeton: jeton });
   const demandes = (demandesLues ?? []) as { titre: string; cree_le: string; etat: "envoyee" | "acceptee" | "en_cours" | "terminee" | "refusee" }[];
   const couleur = e.bailleur.couleur && couleurAcceptable(e.bailleur.couleur) ? declinaisons(e.bailleur.couleur) : null;
-  const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce } as CSSProperties) : undefined;
+  const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce, "--bouton-fond": `linear-gradient(100deg, ${couleur.fonce}, ${couleur.base})`, "--bouton-texte": "#ffffff" } as CSSProperties) : undefined;
   const loyers = e.echeances.filter((x) => x.nature !== "remboursement");
   // Le compte où payer est déchiffré ici, sur le serveur : le navigateur ne reçoit que le texte à afficher.
   let iban: string | null = null;

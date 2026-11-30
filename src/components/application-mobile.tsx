@@ -46,7 +46,7 @@ export function InstallerApplication() {
     <div className="space-y-3 text-[15px]">
       {evenement ? (
         <button type="button" onClick={async () => { await evenement.prompt(); await evenement.userChoice; setEvenement(null); }}
-          className="degrade min-h-12 rounded-full px-6 font-semibold text-white hover:brightness-110">Installer l'application</button>
+          className="degrade min-h-12 rounded-full px-6 font-semibold">Installer l'application</button>
       ) : etat === "ios" ? (
         <ol className="list-decimal space-y-1 pl-5">
           <li>Ouvrez cette page dans <strong>Safari</strong>.</li>

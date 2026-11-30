@@ -24,7 +24,7 @@ export default function Erreur({ reset }: { error: Error & { digest?: string }; 
       <p className="text-lg text-zinc">{mot.texte}</p>
       <p className="text-lg text-zinc"><strong className="text-encre">Vos données ne sont pas touchées.</strong> Réessayez ; si le problème continue, écrivez-nous.</p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button onClick={reset} className="degrade min-h-12 rounded-full px-6 font-semibold text-white hover:brightness-110">Réessayer</button>
+        <button onClick={reset} className="degrade min-h-12 rounded-full px-6 font-semibold">Réessayer</button>
         <Link href="/" className="font-semibold text-email underline-offset-4 hover:underline">Retour à l'accueil</Link>
       </div>
     </main>

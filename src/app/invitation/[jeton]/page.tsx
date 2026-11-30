@@ -44,7 +44,7 @@ export default async function Invitation({ params, searchParams }: { params: Pro
             <p className="mt-3 text-[15px] text-zinc">Vous verrez et pourrez modifier ce que ce rôle permet, rien de plus. Le propriétaire du compte peut retirer votre accès à tout moment.</p>
             <form action={accepterInvitation} className="mt-6 flex flex-wrap gap-3">
               <input type="hidden" name="jeton" value={jeton} />
-              <button className="degrade min-h-12 rounded-full px-7 font-semibold text-white hover:brightness-110">Accepter l'invitation</button>
+              <button className="degrade min-h-12 rounded-full px-7 font-semibold">Accepter l'invitation</button>
               <Link href="/tableau-de-bord" className="inline-flex min-h-12 items-center px-4 font-semibold text-zinc hover:text-encre">Pas maintenant</Link>
             </form>
           </>

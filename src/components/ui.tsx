@@ -4,7 +4,7 @@ import { cloneElement, useId, type ComponentProps, type ReactElement, type React
 const base = "font-semibold disabled:opacity-50";
 const pilule = "inline-flex min-h-12 items-center justify-center rounded-full px-6 text-[16px]";
 const tons = {
-  plein: `${pilule} degrade text-white hover:brightness-110`,
+  plein: `${pilule} degrade`,
   contour: `${pilule} bg-email-pale text-email hover:bg-[color-mix(in_srgb,var(--color-email)_18%,white)]`,
   discret: "text-[16px] text-email underline-offset-4 hover:underline",
 };
@@ -51,7 +51,7 @@ export function numeroDePlaque(adresse: string | null, rang: number): string {
 
 /** Carte blanche arrondie, posée sur le fond pâle. */
 export function Carte({ className = "", ...props }: ComponentProps<"div">) {
-  return <div className={`rounded-(--radius-carte) border border-filet bg-page p-5 sm:p-7 ${className}`} {...props} />;
+  return <div className={`rounded-(--radius-carte) border border-filet bg-page p-5 shadow-[0_18px_36px_-28px_rgba(29,58,43,0.45)] sm:p-7 ${className}`} {...props} />;
 }
 
 /** Partie de page : un titre, une action éventuelle, puis le contenu dans une carte. */

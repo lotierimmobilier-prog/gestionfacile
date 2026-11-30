@@ -29,7 +29,7 @@ export default async function EspaceDuProprietaire({ params }: { params: Promise
   const e = data as EspaceProprietaire | null;
   if (!e) notFound();
   const couleur = e.agence.couleur && couleurAcceptable(e.agence.couleur) ? declinaisons(e.agence.couleur) : null;
-  const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce } as CSSProperties) : undefined;
+  const style = couleur ? ({ "--color-email": couleur.base, "--color-email-fonce": couleur.fonce, "--color-email-pale": couleur.pale, "--degrade-debut": couleur.fonce, "--bouton-fond": `linear-gradient(100deg, ${couleur.fonce}, ${couleur.base})`, "--bouton-texte": "#ffffff" } as CSSProperties) : undefined;
   const joli = (l: Logement) => [l.designation, adresseDe(l)].filter(Boolean).join(", ");
 
   return (

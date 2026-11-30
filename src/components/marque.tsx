@@ -19,5 +19,5 @@ export function LogoAgence({ marque, nom, hauteur = 40 }: { marque: Marque | nul
 export function styleDeMarque(marque: Marque | null): CSSProperties | undefined {
   if (!marque?.couleur || !couleurAcceptable(marque.couleur)) return undefined;
   const { base, fonce, pale } = declinaisons(marque.couleur);
-  return { "--color-email": base, "--color-email-fonce": fonce, "--color-email-pale": pale, "--degrade-debut": fonce } as CSSProperties;
+  return { "--color-email": base, "--color-email-fonce": fonce, "--color-email-pale": pale, "--degrade-debut": fonce, "--bouton-fond": `linear-gradient(100deg, ${fonce}, ${base})`, "--bouton-texte": "#ffffff" } as CSSProperties;
 }

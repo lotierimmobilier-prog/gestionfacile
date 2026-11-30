@@ -34,6 +34,9 @@
 :root {
   /* Départ du dégradé des boutons : le vert forêt ; la couleur d'une agence le remplace. */
   --degrade-debut: #1d3a2b;
+  /* Bouton principal : abricot à texte vert forêt. Une agence (ou un espace de locataire) qui a choisi sa couleur le remplace par son dégradé, texte blanc. */
+  --bouton-fond: var(--color-abricot);
+  --bouton-texte: var(--color-encre);
 }
 
 body {
@@ -52,7 +55,8 @@ h1, h2, .etroit {
 }
 
 .chiffres { font-variant-numeric: tabular-nums; }
-.degrade { background-image: linear-gradient(100deg, var(--degrade-debut), var(--color-email)); }
+.degrade { background: var(--bouton-fond); color: var(--bouton-texte); }
+.degrade:hover { filter: brightness(0.94); }
 
 ::selection { background: var(--color-email); color: #fff; }
 
