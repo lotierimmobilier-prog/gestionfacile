@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { EtatEcheance } from "@/components/loyers";
+import { RepriseHistorique } from "@/components/reprise-historique";
 import { BlocDepart } from "@/components/depart";
 import { BailSignabail } from "@/components/bail-signabail";
 import { partagerDocument } from "@/lib/actions-documents";
@@ -27,6 +28,7 @@ import { ouvreDroitAide } from "@/lib/aide-logement";
 import { libelleModeReception, MODES_RECEPTION_PREAVIS } from "@/lib/reprise";
 import { estProprietaire, peutGerer } from "@/lib/droits";
 import { LIBELLE_BAIL, lireLocation, nomLocataires } from "@/lib/locations";
+import { libelleSoldeReprise } from "@/lib/reprise-historique";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { EcheanceEtat, Paiement } from "@/lib/types";
@@ -78,9 +80,6 @@ export default async function FicheLocation({ params, searchParams }: {
     supabase.from("revisions").select("id, date_revision, demandee_le").eq("bail_id", id).is("annulee_le", null).order("created_at", { ascending: false }).limit(3),
     supabase.from("departs").select("id").eq("bail_id", id).maybeSingle(),
   ]);
-  const { data: soldeLu } = await supabase.from("baux_soldes").select("solde_cents").eq("bail_id", id).maybeSingle();
-  // Trop-perçu : ce que le locataire a versé au-delà de tous les loyers appelés. Il est conservé et s'impute tout seul sur les prochaines échéances.
-  const avance = Math.max(0, -Number((soldeLu as { solde_cents: number } | null)?.solde_cents ?? 0));
   const { data: preavis } = await supabase.from("preavis_recus").select("recu_le, mode, reduit, fin_preavis, document_id").eq("bail_id", id).maybeSingle();
   const { data: regularisationsFaites } = await supabase.from("regularisations").select("id, periode_debut, periode_fin").eq("bail_id", id).is("annulee_le", null).order("periode_debut", { ascending: false }).limit(5);
   const documentsEnvoyables = [
@@ -111,10 +110,7 @@ export default async function FicheLocation({ params, searchParams }: {
           {location.est_demo && <Etat ton="marque">Exemple</Etat>}
           {location.statut === "termine" && <Etat>Terminée</Etat>}
         </h1>
-        <p className="mt-2 text-lg text-zinc">
-          {du > 100 ? <span className="font-semibold text-tampon">{euros(du)} à recevoir.</span> : "Les loyers sont à jour."}
-          {avance > 0 && <span className="chiffres font-semibold text-email"> Avance de {euros(avance)} : elle sera déduite des prochains loyers.</span>}
-        </p>
+        <RepriseHistorique bailId={id} />
       </header>
 
       {location.statut === "actif" && (location.type === "vide" || location.type === "meuble" || location.type === "etudiant" || location.type === "mobilite") && (gerer || preavis) && (
@@ -208,7 +204,7 @@ export default async function FicheLocation({ params, searchParams }: {
               {echeances.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1 basis-40">
-                    <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : x.nature === "remboursement" ? "Loyers payés d'avance, remboursés" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
+                    <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : x.nature === "reprise" ? libelleSoldeReprise(x.periode_fin) : x.nature === "remboursement" ? "Loyers payés d'avance, remboursés" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
                     <p className="chiffres text-sm text-zinc">
                       {euros(x.total_cents)}, dû le {dateLongue(x.date_echeance)}
                       {x.statut === "partiel" && `. Reçu ${euros(x.paye_cents)}, reste ${euros(x.reste_cents)}`}

@@ -1,5 +1,6 @@
 // Le tableau de bord dit quoi faire : liste priorisée, une action par ligne.
 // Les lots suivants y ajouteront loyers en retard, révisions, régularisations…
+import { LIBELLE_EN_RETARD } from "./solde-location";
 import { euros } from "./argent";
 import { dateLongue } from "./dates";
 import { etatQuota } from "./offres";
@@ -51,7 +52,7 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
   for (const r of etat.retards ?? []) {
     taches.push({ code: `retard_${r.bailId}`, ton: "bloquant", etiquette: "En retard",
       titre: `${r.locataire} : ${r.echeances > 1 ? `${r.echeances} loyers` : "un loyer"} en retard`,
-      detail: `${euros(r.resteCents)} à recevoir pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
+      detail: `${LIBELLE_EN_RETARD} : ${euros(r.resteCents)} pour ${r.logement}.`, action: "Voir la location", href: `/locations/${r.bailId}` });
   }
   if (etat.documentsRefuses) {
     taches.push({ code: "liaison_refus", ton: "alerte", titre: `${etat.documentsRefuses} document${etat.documentsRefuses > 1 ? "s" : ""} de Signabail ou Constatio n'${etat.documentsRefuses > 1 ? "ont" : "a"} pas pu être enregistré${etat.documentsRefuses > 1 ? "s" : ""}`,

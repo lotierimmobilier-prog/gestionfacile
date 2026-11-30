@@ -13,6 +13,7 @@ import { aujourdhuiParis, moisAnnee, periodeLisible } from "./dates";
 import { lireOrg, type Org } from "./envois-auto";
 import { lirePartsAide } from "./part-aide";
 import { composerQuittance } from "./quittance";
+import { COLONNES_SOLDE, soldeNul, versSolde } from "./solde-location";
 import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
 
 export type BilanGroupes = { envoyes: number; echecs: number; nonConfigure: boolean };
@@ -37,7 +38,7 @@ export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: Lig
     const [{ data: b }, { data: ech }, { data: solde }, parts] = await Promise.all([
       client.from("baux").select("type, mode_charges, lot_id, aide_organisme, aide_cents, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
       client.from("echeances_etat").select("id, periode_debut, periode_fin, date_echeance, loyer_cents, charges_cents, paye_cents, statut, reste_cents, en_retard").eq("bail_id", l.bail_id).eq("nature", "loyer"),
-      client.from("baux_soldes").select("solde_cents").eq("bail_id", l.bail_id).maybeSingle(),
+      client.from("baux_soldes").select(COLONNES_SOLDE).eq("bail_id", l.bail_id).maybeSingle(),
       lirePartsAide(client, [l.bail_id]),
     ]);
     const bail = b as unknown as { type: string; mode_charges: "provision" | "forfait"; lot_id: string; aide_organisme: "caf" | "msa" | null; aide_cents: number; lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null }; bail_parties: { quote_part_bp: number | null; locataires: { id: string; prenom: string; nom: string; email: string | null } }[] };
@@ -50,14 +51,16 @@ export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: Lig
     const locataires = bail.bail_parties.map((p) => ({ ...p.locataires, quote_part_bp: p.quote_part_bp }));
     const destinataires = locataires.filter((x) => x.email?.trim());
     const nomEnsemble = locataires.map((x) => [x.prenom, x.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire";
-    // Les arriérés : tout ce qui est échu et non réglé (y compris le mois qui vient de s'achever s'il est impayé).
-    const arrieres = echeances.filter((e) => e.en_retard).reduce((s, e) => s + e.reste_cents, 0);
+    // Le reste dû sur les échéances précédentes : le « en retard (échu) » du solde de la location (le mois qui vient de s'achever compris s'il est impayé),
+    // sans l'échéance appelée elle-même. Les loyers repris à l'entrée du bail n'en font jamais partie.
+    const soldeLocation = solde ? versSolde(solde as unknown as Parameters<typeof versSolde>[0]) : soldeNul(l.bail_id);
+    const arrieres = Math.max(0, soldeLocation.enRetardCents - (suivante.en_retard ? suivante.reste_cents : 0));
     // Colocation avec une répartition : chacun reçoit sa part (loyer, charges, aide et arriérés partagés au centime). Sinon, le bail entier.
     const repartition = partsDuBail(locataires);
     const partsAppel = montantsParLocataire(suivante.loyer_cents, suivante.charges_cents, locataires);
     const partsQuittance = courante ? montantsParLocataire(courante.loyer_cents, courante.charges_cents, locataires) : null;
     // Trop-perçu conservé : ce qui dépasse tous les loyers déjà appelés (il s'impute tout seul sur les échéances à venir).
-    const avance = Math.max(0, -Number((solde as { solde_cents: number } | null)?.solde_cents ?? 0));
+    const avance = soldeLocation.avanceCents;
     const aideQuittance = courante ? parts.get(courante.id) ?? null : null;
     const dejaAppel = suivante.paye_cents, dejaAideAppel = parts.get(suivante.id)?.aideCents ?? 0;
     // L'aide au logement ne s'applique qu'aux baux d'habitation.

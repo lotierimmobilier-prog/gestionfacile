@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
+import { ChampsRepriseBail } from "@/components/reprise-bail-champs";
+import { AffichageSolde } from "@/components/solde-location";
 import { adresseDe } from "@/components/logements";
 import { Champ, Etat, Partie, Plaque, classeSaisie, numeroDePlaque } from "@/components/ui";
 import { creerLocation } from "@/lib/actions-locations";
@@ -8,6 +10,7 @@ import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { LIBELLE_BAIL, lireLocations, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
+import { getSoldesLocations, soldeNul } from "@/lib/solde-location";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Lot } from "@/lib/types";
 
@@ -16,12 +19,11 @@ export const metadata = { title: "Locations" };
 export default async function Locations() {
   const c = await contexte();
   const supabase = await supabaseServeur();
-  const [locations, { data: lotsData }, { data: soldesData }] = await Promise.all([
+  const [locations, { data: lotsData }, soldes] = await Promise.all([
     lireLocations(c.organisation.id),
     supabase.from("lots").select("*").eq("organisation_id", c.organisation.id).order("created_at"),
-    supabase.from("baux_soldes").select("bail_id, solde_cents").eq("organisation_id", c.organisation.id),
+    getSoldesLocations(supabase, c.organisation.id),
   ]);
-  const soldes = new Map((soldesData ?? []).map((s) => [s.bail_id as string, s.solde_cents as number]));
   const actifs = new Set(locations.filter((l) => l.statut === "actif").map((l) => l.lot_id));
   const libres = ((lotsData ?? []) as Lot[]).filter((l) => !l.est_demo && !actifs.has(l.id) && (l.statut === "vacant" || l.statut === "loue"));
   const enCours = locations.filter((l) => l.statut === "actif").length;
@@ -40,7 +42,7 @@ export default async function Locations() {
         <Partie titre="Vos locations">
           <ul className="divide-y divide-filet">
             {locations.map((l, i) => {
-              const solde = soldes.get(l.id) ?? 0;
+              const solde = soldes.get(l.id) ?? soldeNul(l.id);
               return (
                 <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
                   <Plaque numero={numeroDePlaque(l.lot.adresse, i + 1)} />
@@ -52,9 +54,7 @@ export default async function Locations() {
                   </div>
                   <p className="chiffres text-right text-[15px]">
                     <span className="block font-semibold">{euros(l.loyer_cents + l.charges_cents)} par mois</span>
-                    <span className={solde > 100 ? "font-semibold text-tampon" : "text-zinc"}>
-                      {solde > 100 ? `${euros(solde)} à recevoir` : solde < 0 ? `${euros(-solde)} d'avance` : "À jour"}
-                    </span>
+                    <AffichageSolde solde={solde} />
                   </p>
                   {l.est_demo && <Etat ton="marque">Exemple</Etat>}
                   {l.statut === "termine" && <Etat>Terminée</Etat>}
@@ -122,6 +122,7 @@ export default async function Locations() {
                   </Champ>
                 </div>
               </fieldset>
+              <ChampsRepriseBail aujourdhui={aujourdhuiParis()} />
             </Formulaire>
           )}
         </Partie>

@@ -8,6 +8,7 @@ import { euros } from "@/lib/argent";
 import { dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
+import { LIBELLE_A_VENIR, LIBELLE_EN_RETARD, getSoldesLocations, soldeNul } from "@/lib/solde-location";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
 export const metadata = { title: "Fiche du locataire" };
@@ -27,8 +28,7 @@ export default async function FicheLocataire({ params }: { params: Promise<{ id:
   if (!data) notFound();
   const l = data as unknown as Fiche;
   const baux = l.bail_parties.map((p) => p.baux).filter((b): b is NonNullable<typeof b> => Boolean(b)).sort((a, b) => b.date_debut.localeCompare(a.date_debut));
-  const { data: soldes } = baux.length ? await supabase.from("baux_soldes").select("bail_id, solde_cents").in("bail_id", baux.map((b) => b.id)) : { data: [] };
-  const solde = new Map((soldes ?? []).map((s) => [s.bail_id as string, s.solde_cents as number]));
+  const solde = await getSoldesLocations(supabase, c.organisation.id);
   const gerer = peutGerer(c.role);
   return (
     <div className="space-y-8">
@@ -53,14 +53,14 @@ export default async function FicheLocataire({ params }: { params: Promise<{ id:
         {baux.length === 0 ? <Carte><p className="text-zinc">Ce locataire n'a aucune location.</p></Carte> : (
           <ul className="space-y-3">
             {baux.map((b) => {
-              const s = solde.get(b.id) ?? 0;
+              const s = solde.get(b.id) ?? soldeNul(b.id);
               return (
                 <li key={b.id}>
                   <Link href={`/locations/${b.id}`} className="block">
                     <Carte className="flex flex-wrap items-center justify-between gap-3 transition hover:shadow-md">
                       <div>
                         <p className="flex flex-wrap items-center gap-3 font-semibold">{adresseDe(b.lots) || b.lots.designation}{b.statut === "actif" ? <Etat ton="ok">En cours</Etat> : <Etat>Terminée</Etat>}</p>
-                        <p className="chiffres mt-1 text-[15px] text-zinc">Depuis le {dateLongue(b.date_debut)}{b.date_fin ? `, jusqu'au ${dateLongue(b.date_fin)}` : ""} · {euros(b.loyer_cents + b.charges_cents)} par mois{s > 0 ? ` · solde dû ${euros(s)}` : ""}</p>
+                        <p className="chiffres mt-1 text-[15px] text-zinc">Depuis le {dateLongue(b.date_debut)}{b.date_fin ? `, jusqu'au ${dateLongue(b.date_fin)}` : ""} · {euros(b.loyer_cents + b.charges_cents)} par mois{s.enRetardCents > 0 ? ` · ${LIBELLE_EN_RETARD} : ${euros(s.enRetardCents)}` : ""}{s.aVenirCents > 0 ? ` · ${LIBELLE_A_VENIR} : ${euros(s.aVenirCents)}` : ""}</p>
                       </div>
                       <span className="font-semibold text-email">Ouvrir la location →</span>
                     </Carte>

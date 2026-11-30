@@ -10,6 +10,7 @@ import { peutGerer } from "@/lib/droits";
 import { joursEssaiRestants, offreConseillee } from "@/lib/offres";
 import { lireEcheances, lireLocations, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
+import { getSoldesLocations } from "@/lib/solde-location";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Lot } from "@/lib/types";
 
@@ -28,11 +29,13 @@ export default async function TableauDeBord() {
 
   // Loyers en retard, regroupés par location (hors données d'exemple).
   const locations = await lireLocations(c.organisation.id);
+  // Le montant est le « en retard (échu) » du solde de la location : le même chiffre que la liste des locations et la fiche.
   const enRetard = (await lireEcheances(c.organisation.id)).filter((e) => e.en_retard);
+  const soldes = await getSoldesLocations(supabase, c.organisation.id);
   const retards = locations.filter((l) => !l.est_demo).flatMap((l) => {
     const siennes = enRetard.filter((e) => e.bail_id === l.id);
     return siennes.length ? [{ bailId: l.id, locataire: nomLocataires(l), logement: l.lot.designation,
-      resteCents: siennes.reduce((s, e) => s + e.reste_cents, 0), echeances: siennes.length }] : [];
+      resteCents: soldes.get(l.id)?.enRetardCents ?? siennes.reduce((s, e) => s + e.reste_cents, 0), echeances: siennes.length }] : [];
   });
 
   const { count: revisions } = await supabase.from("revisions_a_faire").select("*", { count: "exact", head: true }).eq("organisation_id", c.organisation.id);
