@@ -83,6 +83,12 @@ Tant que les deux variables ci-dessous ne sont pas réglées, la fonction n'est 
 4. Rien de plus à programmer : le passage quotidien de l'étape 4 lit aussi les banques (une seule lecture par nuit : les banques
    limitent souvent à 4 les lectures sans l'utilisateur présent).
 5. Essayer d'abord avec le mode « sandbox » de l'agrégateur, puis avec un vrai compte.
+6. **Sans contrat, pour tester avec VOS comptes** (vérifié dans la documentation d'Enable Banking le 30 novembre 2026, page « Whitelisting own
+   accounts for restricted API usage in production ») : une application de production nouvellement créée est « inactive » ; le bouton
+   « Activer en reliant des comptes » du panneau de contrôle la passe en mode **restreint**, gratuit, où seuls les comptes reliés sont lisibles.
+   Elle ne peut pas servir au public tant qu'un contrat n'est pas signé. Les clients de Quittancio ne pourront relier leur banque qu'après ce contrat.
+7. La page d'accueil n'annonce la connexion directe à la banque que si ces deux variables sont réglées sur le serveur ; sinon elle écrit
+   « arrive bientôt ».
 
 ## 4 ter. La liaison avec Signabail et Constatio (facultative)
 

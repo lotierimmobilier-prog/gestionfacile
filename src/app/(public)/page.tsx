@@ -11,6 +11,7 @@ import { GUIDES } from "@/contenu/guides";
 import { lotsGratuits } from "@/lib/offre-gratuite";
 import { premierPrix, prixIllimite } from "@/lib/tarifs";
 import { paliersPlus } from "@/lib/tarifs-serveur";
+import { synchroDisponible } from "@/lib/open-banking-api";
 import { NOM_PRODUIT } from "@/lib/produit";
 
 // Les trois chapitres : le texte à gauche, l'écran du téléphone à droite (exemples, sans chiffres réels).
@@ -47,6 +48,9 @@ const ET_AUSSI = [
   { titre: "Les travaux", texte: "Chaque intervention avec son prestataire, ses photos et ses factures. Votre locataire signale un problème depuis son espace." },
   { titre: "La déclaration de revenus", texte: "Un récapitulatif PDF des loyers et des dépenses de l'année, par logement." },
   { titre: "L'équipe", texte: "Invitez votre conjoint ou votre comptable avec un rôle précis, avec les offres payantes." },
+  { titre: "L'assurance du locataire", texte: "Il doit justifier de son assurance habitation chaque année. Vous notez la fin de son attestation, vous voyez qui est à relancer, et avec les offres payantes la demande part toute seule." },
+  { titre: "La rentabilité", texte: "Loyers, dépenses et crédit par logement : le cash-flow de chaque mois et le tableau d'amortissement de votre emprunt." },
+  { titre: "Vos candidats", texte: "Pour chaque logement vacant, suivez vos candidats : visite prévue, dossier reçu, retenu ou refusé." },
   { titre: "Sur votre téléphone", texte: "Installez Quittancio sur l'écran d'accueil : il s'ouvre comme une application." },
 ];
 
@@ -67,6 +71,8 @@ export default async function Accueil() {
   const paliers = await paliersPlus();
   const FAQ = faq(LOTS_GRATUITS), PUBLICS = publics(LOTS_GRATUITS), OFFRES = offres(LOTS_GRATUITS, premierPrix(paliers), prixIllimite(paliers));
   const gratuit = `${LOTS_GRATUITS} logement${LOTS_GRATUITS > 1 ? "s" : ""}`;
+  // La connexion directe à la banque n'est annoncée que si elle fonctionne sur ce serveur (identifiants de l'agrégateur réglés).
+  const banqueConnectee = synchroDisponible();
   // Une seule échelle de titres sur toute la page ; l'espace entre sections est le même partout.
   const h2 = "text-balance text-[30px] leading-[1.1] sm:text-[38px]";
   const section = "scroll-mt-8";
@@ -120,8 +126,8 @@ export default async function Accueil() {
           </TuileLumineuse>
           <TuileLumineuse className="md:col-span-2">
             <h3 className="text-lg font-semibold">Banque</h3>
-            <p className="mt-1 text-[15px] text-zinc">Importez vos relevés, ou connectez votre banque avec une offre payante : chaque virement est rapproché du bon loyer.</p>
-            <p className="mt-4 flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" className="pouls h-3 w-3 rounded-full bg-acquit" />Lecture chaque nuit</p>
+            <p className="mt-1 text-[15px] text-zinc">{banqueConnectee ? "Importez vos relevés, ou connectez votre banque avec une offre payante : chaque virement est rapproché du bon loyer." : "Importez vos relevés : chaque virement est rapproché du bon loyer. La connexion directe à votre banque arrive bientôt."}</p>
+            <p className="mt-4 flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" className="pouls h-3 w-3 rounded-full bg-acquit" />{banqueConnectee ? "Lecture chaque nuit" : "Import de vos relevés"}</p>
           </TuileLumineuse>
           <TuileLumineuse className="md:col-span-3">
             <h3 className="text-lg font-semibold">Révision du loyer</h3>
@@ -183,7 +189,7 @@ export default async function Accueil() {
         <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
           <div className="lg:order-2">
             <h2 className={h2}>Les impayés, sans courrier à écrire</h2>
-            <p className="mt-4 max-w-md text-lg text-zinc">Les lettres de relance sont prêtes, à vos couleurs et avec vos mots. Elles partent à votre signal, ou toutes seules avec l'offre Plus.</p>
+            <p className="mt-4 max-w-md text-lg text-zinc">Les lettres de relance sont prêtes, à vos couleurs et avec vos mots. Elles partent à votre signal, ou toutes seules avec l'offre Plus. Les délais ci-contre sont ceux par défaut : vous les réglez à votre façon, par exemple dès le troisième jour.</p>
           </div>
           <ol aria-label="Les quatre relances" className={`${fenetre} divide-y divide-filet lg:order-1`}>
             {RELANCES.map((r) => (
@@ -199,7 +205,7 @@ export default async function Accueil() {
         <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
           <div>
             <h2 className={h2}>La banque et les documents</h2>
-            <p className="mt-4 max-w-md text-lg text-zinc">Importez vos relevés, ou connectez votre compte avec une offre payante : chaque virement est rapproché du bon loyer. Bail, état des lieux, factures et photos restent rangés par logement.</p>
+            <p className="mt-4 max-w-md text-lg text-zinc">{banqueConnectee ? "Importez vos relevés, ou connectez votre compte avec une offre payante : chaque virement est rapproché du bon loyer, y compris l'aide au logement (CAF ou MSA) versée à part." : "Importez vos relevés : chaque virement est rapproché du bon loyer, y compris l'aide au logement (CAF ou MSA) versée à part. La connexion directe à votre banque arrive bientôt."} Bail, état des lieux, factures et photos restent rangés par logement.</p>
           </div>
           <ul aria-label="Exemple de rapprochement bancaire" className={`${fenetre} divide-y divide-filet`}>
             <li className="px-4 py-4 sm:px-6">
