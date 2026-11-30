@@ -142,7 +142,7 @@ export default async function Parametres() {
       ) : c.organisation.type !== "agence" ? (
         <p className="max-w-2xl px-1 text-[15px] text-zinc">La personnalisation (couleur, logo, informations légales) fait partie de l'offre Pro Agence.</p>
       ) : null}
-      {personnalisable && proprietaire && (
+      {(personnalisable || identiteOuverte) && proprietaire && (
         <Partie titre="Signature et tampon" id="signature">
           <p className="max-w-2xl pb-5 text-[15px] text-zinc">
             Importez votre signature et le tampon de l'agence : ils sont posés automatiquement dans le cadre de signature de vos quittances, appels de loyer, courriers
