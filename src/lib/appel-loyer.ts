@@ -27,7 +27,6 @@ export type DonneesAppel = {
 
 export type Appel = ContenuPdf & { nomFichier: string; aPayerCents: number; aideRetenueCents: number };
 
-const ORGANISME = { caf: "la CAF", msa: "la MSA" } as const;
 const iban = (v: string) => v.replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
 
 /**
@@ -57,7 +56,7 @@ export function composerAppelLoyer(d: DonneesAppel): Appel {
       : `${euros(dejaRegle)} ont déjà été reçus pour cette période : ils sont déduits du montant à régler.`);
   }
   if (aide > 0 && d.aide) {
-    paragraphes.push(`Aide au logement : ${ORGANISME[d.aide.organisme]} verse directement au bailleur une aide dont le montant prévisionnel est de ${euros(aide)}, reprise du dernier versement connu. Ce montant peut changer : si l'aide réellement versée est différente, l'écart est régularisé le mois suivant.`);
+    paragraphes.push(`Aide au logement : l'organisme d'aide au logement verse directement au bailleur une aide dont le montant prévisionnel est de ${euros(aide)}, reprise du dernier versement connu. Ce montant peut changer : si l'aide réellement versée est différente, l'écart est régularisé le mois suivant.`);
   }
   if (arrieres > 0) paragraphes.push(`Un solde de ${euros(arrieres)} reste dû sur les mois précédents. Il est ajouté au montant à régler.`);
   if ((d.avanceCents ?? 0) > 0) paragraphes.push(`Vous avez versé ${euros(d.avanceCents!)} de plus que les loyers appelés à ce jour : cette avance reste à votre crédit et sera déduite des prochains loyers.`);
@@ -66,7 +65,7 @@ export function composerAppelLoyer(d: DonneesAppel): Appel {
   if (d.chargesCents > 0) lignes.push([d.modeCharges === "forfait" ? "Forfait de charges" : "Provision pour charges", euros(d.chargesCents)]);
   lignes.push(["Total de l'échéance", euros(total)]);
   if (dejaRegle > 0) lignes.push(["Déjà réglé pour cette période", `− ${euros(dejaRegle)}`]);
-  if (aide > 0 && d.aide) lignes.push([`Aide au logement prévisionnelle (${d.aide.organisme.toUpperCase()})`, `− ${euros(aide)}`]);
+  if (aide > 0 && d.aide) lignes.push(["Aide au logement prévisionnelle", `− ${euros(aide)}`]);
   if (arrieres > 0) lignes.push(["Solde dû des mois précédents", euros(arrieres)]);
   if ((d.avanceCents ?? 0) > 0) lignes.push(["Avance à votre crédit (déduite des prochains loyers)", euros(d.avanceCents!)]);
   lignes.push([m.entierementRegle && arrieres === 0 ? "Montant à payer : période déjà réglée" : "Montant prévisionnel à payer par vous", euros(aPayer)]);

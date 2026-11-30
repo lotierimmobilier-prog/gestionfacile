@@ -33,7 +33,7 @@ import type { EcheanceEtat, Paiement } from "@/lib/types";
 export const metadata = { title: "Location" };
 
 const MODES = { virement: "Virement", cheque: "Chèque", especes: "Espèces", prelevement: "Prélèvement", autre: "Autre" } as const;
-const PAYEURS = { locataire: "Le locataire", caf: "La CAF", autre: "Un autre payeur" } as const;
+const PAYEURS = { locataire: "Le locataire", caf: "L'aide au logement", msa: "L'aide au logement", autre: "Un autre payeur" } as const;
 
 export default async function FicheLocation({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ trimestre?: string; regul_debut?: string; regul_fin?: string }>;
@@ -81,9 +81,11 @@ export default async function FicheLocation({ params, searchParams }: {
   // Trop-perçu : ce que le locataire a versé au-delà de tous les loyers appelés. Il est conservé et s'impute tout seul sur les prochaines échéances.
   const avance = Math.max(0, -Number((soldeLu as { solde_cents: number } | null)?.solde_cents ?? 0));
   const { data: preavis } = await supabase.from("preavis_recus").select("recu_le, mode, reduit, fin_preavis, document_id").eq("bail_id", id).maybeSingle();
+  const { data: regularisationsFaites } = await supabase.from("regularisations").select("id, periode_debut, periode_fin").eq("bail_id", id).is("annulee_le", null).order("periode_debut", { ascending: false }).limit(5);
   const documentsEnvoyables = [
     ...echeances.filter((x) => x.paye_cents > 0 && x.nature === "loyer").map((x) => ({ valeur: `quittance:${x.id}`, libelle: libelleDocument(x.statut === "paye" ? "Quittance" : "Reçu", x.periode_debut, x.periode_fin) })),
     ...(revisionsFaites ?? []).map((r) => ({ valeur: `revision:${r.id}`, libelle: `Lettre de révision du loyer, ${dateLongue(r.demandee_le as string)}` })),
+    ...(regularisationsFaites ?? []).map((r) => ({ valeur: `regularisation:${r.id}`, libelle: `Régularisation des charges du ${dateLongue(r.periode_debut as string)} au ${dateLongue(r.periode_fin as string)}` })),
     ...(departBail ? [{ valeur: `decompte:${departBail.id}`, libelle: "Décompte de sortie" }] : []),
     ...relances.filter((r) => r.niveau !== NIVEAU_RECOMMANDE).map((r) => ({ valeur: `relance:${r.id}`, libelle: `${LIBELLE_RELANCE[r.niveau]} du ${dateLongue(r.date_relance)}` })),
   ];
@@ -161,7 +163,7 @@ export default async function FicheLocation({ params, searchParams }: {
         <Partie titre="Aide au logement (CAF ou MSA)" id="aide">
           <Formulaire auto action={reglerAideLogement} envoyer="Enregistrer" className="max-w-2xl">
             <input type="hidden" name="bail" value={id} />
-            <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez le versement mensuel de la CAF (case cochée), il est mis à jour tout seul pour le mois suivant ; un versement de rattrapage ne le change pas.</p>
+            <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez le versement mensuel de l'aide au logement (case cochée), il est mis à jour tout seul pour le mois suivant ; un versement de rattrapage ne le change pas.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ libelle="Organisme">
                 <select name="organisme" defaultValue={location.aide_organisme ?? "caf"} className={classeSaisie}><option value="caf">CAF</option><option value="msa">MSA</option></select>
@@ -220,11 +222,11 @@ export default async function FicheLocation({ params, searchParams }: {
                     <select name="mode" className={classeSaisie}>{Object.entries(MODES).map(([v, lib]) => <option key={v} value={v}>{lib}</option>)}</select>
                   </Champ>
                   <Champ libelle="Payé par">
-                    <select name="payeur" className={classeSaisie}>{Object.entries(PAYEURS).map(([v, lib]) => <option key={v} value={v}>{lib}</option>)}</select>
+                    <select name="payeur" className={classeSaisie}>{Object.entries(PAYEURS).filter(([v]) => v !== "msa").map(([v, lib]) => <option key={v} value={v}>{lib}</option>)}</select>
                   </Champ>
                   <label className="flex items-start gap-3 sm:col-span-2">
                     <input type="checkbox" name="aide_mensuelle" defaultChecked className="mt-1 h-5 w-5 accent-email" />
-                    <span className="text-[15px]"><span className="font-semibold">Versement mensuel de l'aide</span><br /><span className="text-zinc">Ne concerne que la CAF. Cochée, la somme devient l'aide prévue sur les prochains appels de loyer. Décochez-la pour un versement de rattrapage (un reliquat, un mois en retard) : il règle le loyer sans changer la prévision.</span></span>
+                    <span className="text-[15px]"><span className="font-semibold">Versement mensuel de l'aide</span><br /><span className="text-zinc">Ne concerne que l'aide au logement (CAF ou MSA). Cochée, la somme devient l'aide prévue sur les prochains appels de loyer. Décochez-la pour un versement de rattrapage (un reliquat, un mois en retard) : il règle le loyer sans changer la prévision.</span></span>
                   </label>
                 </div>
               </Formulaire>
@@ -436,7 +438,7 @@ export default async function FicheLocation({ params, searchParams }: {
           {gerer && documentsEnvoyables.length > 0 && (
             <Formulaire action={envoyerDocument} envoyer="Envoyer au locataire" className="max-w-2xl">
               <input type="hidden" name="bail" value={id} />
-              <p className="text-[15px] text-zinc">Le document part en pièce jointe, à votre nom. Si le locataire répond, sa réponse arrive dans votre messagerie.</p>
+              <p className="text-[15px] text-zinc">Le document part en pièce jointe, à votre nom. La régularisation des charges est en plus déposée dans l\'espace du locataire. Si le locataire répond, sa réponse arrive dans votre messagerie.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Champ libelle="Document à envoyer">
                   <select name="document" required className={classeSaisie}>

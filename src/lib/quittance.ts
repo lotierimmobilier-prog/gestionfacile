@@ -17,8 +17,6 @@ export type DonneesQuittance = {
 
 export type Quittance = { titre: string; texte: string; lignes: [string, string][]; mention: string; nomFichier: string };
 
-const ORGANISME = { caf: "la CAF", msa: "la MSA" } as const;
-
 export function composerQuittance(d: DonneesQuittance): Quittance {
   if (d.payeCents <= 0) throw new Error("Aucune somme reçue pour cette échéance : pas de document à délivrer.");
   const periode = periodeLisible(d.periodeDebut, d.periodeFin);
@@ -31,13 +29,12 @@ export function composerQuittance(d: DonneesQuittance): Quittance {
   // La part de l'aide ne dépasse jamais la somme reçue ; sans aide, le texte reste celui d'origine.
   const recu = d.statut === "paye" ? total : d.payeCents;
   const aide = Math.min(Math.max(0, d.aideCents ?? 0), recu);
-  const organisme = ORGANISME[d.aideOrganisme ?? "caf"];
   const partLocataire = recu - aide;
   const ventilation: [string, string][] = aide > 0
-    ? [["Versé par le locataire", euros(partLocataire)], [`Versé par ${organisme} (aide au logement)`, euros(aide)]] : [];
+    ? [["Versé par le locataire", euros(partLocataire)], ["Versé au titre de l'aide au logement", euros(aide)]] : [];
   const dont = aide > 0
-    ? `, dont ${partLocataire > 0 ? `${euros(partLocataire)} versés par ${d.locataire} et ` : ""}${euros(aide)} versés par ${organisme} au titre de l'aide au logement` : "";
-  const de = aide > 0 ? `${d.locataire} et de ${organisme}` : d.locataire;
+    ? `, dont ${partLocataire > 0 ? `${euros(partLocataire)} versés par ${d.locataire} et ` : ""}${euros(aide)} versés au titre de l'aide au logement` : "";
+  const de = aide > 0 ? `${d.locataire} et de l'organisme d'aide au logement` : d.locataire;
 
   if (d.statut === "paye") {
     return {

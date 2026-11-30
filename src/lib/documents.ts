@@ -11,6 +11,7 @@ import { documentEnPdf, quittanceEnPdf } from "./quittance-pdf";
 import { composerLettreRevision, type Revision } from "./revision";
 import { composerLettreReprise, composerLettreVente, composerPlanningReprise, erreurReprise, planningReprise, type ParametresReprise } from "./reprise";
 import { composerDecompte, type Decompte } from "./depart";
+import { composerRegularisation } from "./regularisation";
 import { composerRelance, type Relance } from "./relances";
 import { contexte } from "./session";
 import { supabaseServeur } from "./supabase/serveur";
@@ -99,6 +100,16 @@ export async function pdfRevision(bailId: string, revisionId: string) {
   const r = data as Revision | null;
   if (!r || r.annulee_le) return null;
   return { ...k, ...(await fabriquerLettreRevision({ bailleur: k.bailleur, locataire: k.locataire, logement: k.logement, chargesCents: k.location.charges_cents, revision: r, marque: k.c.marque })) };
+}
+
+/** Décompte de régularisation des charges (avec le détail du prorata) ; `regularisationId` est la référence de l'envoi. */
+export async function pdfRegularisation(bailId: string, regularisationId: string) {
+  const k = await cadre(bailId);
+  if (!k) return null;
+  const { data: r } = await k.supabase.from("regularisations").select("*").eq("id", regularisationId).eq("bail_id", bailId).maybeSingle();
+  if (!r || r.annulee_le) return null;
+  const document = composerRegularisation({ bailleur: k.bailleur.nom, locataire: k.locataire, logement: k.logement, regularisation: r, faitLe: aujourdhuiParis() });
+  return { ...k, titre: document.titre, nomFichier: document.nomFichier, pdf: await documentEnPdf(document, k.bailleur, k.locataire, k.logement, k.c.marque) };
 }
 
 /** Décompte de sortie ; `departId` est la référence tracée de l'envoi. */

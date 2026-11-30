@@ -42,3 +42,13 @@ describe("régularisation des charges : détail du prorata", () => {
     expect(d.nomFichier).toBe("regularisation-charges-2026-01-01-2026-12-31.pdf");
   });
 });
+
+describe("courriel de la régularisation (envoi + espace locataire)", () => {
+  it("annonce le décompte en pièce jointe et son dépôt dans l'espace du locataire", async () => {
+    const { courrielRegularisation } = await import("../courriel");
+    const m = courrielRegularisation({ bailleur: "Marie Exemple", logement: "1 rue des Tests, 75000 Paris" });
+    expect(m.objet).toBe("Régularisation des charges");
+    expect(m.texte).toContain("ci-joint");
+    expect(m.texte).toContain("espace locataire");
+  });
+});

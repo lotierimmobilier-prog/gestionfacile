@@ -89,20 +89,20 @@ describe("point 10 : la quittance distingue la part de l'aide au logement", () =
   });
   it("avec 209,50 € versés par la CAF, la quittance détaille qui a payé quoi", () => {
     const q = composerQuittance({ ...base, aideCents: 20950, aideOrganisme: "caf" });
-    expect(q.texte).toContain("dont 260,50 € versés par Léa Exemple et 209,50 € versés par la CAF au titre de l'aide au logement");
+    expect(q.texte).toContain("dont 260,50 € versés par Léa Exemple et 209,50 € versés au titre de l'aide au logement");
     expect(q.texte).toContain("en donne quittance à Léa Exemple");
     expect(q.lignes).toContainEqual(["Versé par le locataire", "260,50 €"]);
-    expect(q.lignes).toContainEqual(["Versé par la CAF (aide au logement)", "209,50 €"]);
+    expect(q.lignes).toContainEqual(["Versé au titre de l'aide au logement", "209,50 €"]);
   });
-  it("la MSA est nommée comme telle, et le reçu partiel garde sa ventilation", () => {
+  it("la MSA est traitée comme la CAF (une seule catégorie : l'aide au logement), et le reçu partiel garde sa ventilation", () => {
     const r = composerQuittance({ ...base, statut: "partiel", payeCents: 30000, aideCents: 20950, aideOrganisme: "msa" });
     expect(r.titre).toBe("Reçu de paiement");
-    expect(r.texte).toContain("dont 90,50 € versés par Léa Exemple et 209,50 € versés par la MSA");
-    expect(r.lignes).toContainEqual(["Versé par la MSA (aide au logement)", "209,50 €"]);
+    expect(r.texte).toContain("dont 90,50 € versés par Léa Exemple et 209,50 € versés au titre de l'aide au logement");
+    expect(r.lignes).toContainEqual(["Versé au titre de l'aide au logement", "209,50 €"]);
   });
   it("une quittance entièrement réglée par l'organisme ne cite pas de part du locataire", () => {
     const q = composerQuittance({ ...base, aideCents: 47000, aideOrganisme: "caf" });
-    expect(q.texte).toContain("dont 470,00 € versés par la CAF");
+    expect(q.texte).toContain("dont 470,00 € versés au titre de l'aide au logement");
     expect(q.texte).not.toContain("versés par Léa Exemple");
   });
   it("la part d'aide ne dépasse jamais la somme reçue", () => {
