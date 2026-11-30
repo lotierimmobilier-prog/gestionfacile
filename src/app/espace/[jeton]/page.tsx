@@ -1,3 +1,4 @@
+import { libelleSoldeReprise } from "@/lib/reprise-historique";
 import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { notFound } from "next/navigation";
 import { adresseDe } from "@/components/logements";
@@ -93,7 +94,7 @@ export default async function EspaceLocataire({ params }: { params: Promise<{ je
             {loyers.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1 basis-40">
-                  <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
+                  <h3 className="font-semibold first-letter:uppercase">{x.nature === "regularisation" ? "Régularisation des charges" : x.nature === "reprise" ? libelleSoldeReprise(x.periode_fin) : periodeLisible(x.periode_debut, x.periode_fin)}</h3>
                   <p className="chiffres text-sm text-zinc">{euros(x.total_cents)}, dû le {dateLongue(x.date_echeance)}</p>
                 </div>
                 <EtatEcheance statut={x.statut} enRetard={x.en_retard} />

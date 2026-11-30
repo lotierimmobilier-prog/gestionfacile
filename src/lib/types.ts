@@ -35,7 +35,7 @@ export type Bail = {
 export type EcheanceEtat = {
   id: string; bail_id: string; lot_id: string; periode_debut: string; periode_fin: string; date_echeance: string;
   loyer_cents: number; charges_cents: number; total_cents: number; paye_cents: number; reste_cents: number;
-  statut: StatutEcheance; en_retard: boolean; nature: "loyer" | "regularisation" | "remboursement";
+  statut: StatutEcheance; en_retard: boolean; nature: "loyer" | "regularisation" | "remboursement" | "reprise";
 };
 export type Paiement = {
   id: string; bail_id: string; date_paiement: string; montant_cents: number; mode: string; payeur: string;

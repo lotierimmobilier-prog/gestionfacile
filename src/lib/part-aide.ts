@@ -44,15 +44,19 @@ export function partsAideParEcheance(echeances: EcheancePayee[], paiements: Paie
 export async function lirePartsAide(client: SupabaseClient, bailIds: string[]): Promise<Map<string, PartAide>> {
   const sortie = new Map<string, PartAide>();
   if (bailIds.length === 0) return sortie;
-  const [{ data: ech, error: e1 }, { data: pay, error: e2 }] = await Promise.all([
+  const [{ data: ech, error: e1 }, { data: pay, error: e2 }, { data: cred }] = await Promise.all([
     client.from("echeances_etat").select("id, bail_id, periode_debut, nature, paye_cents").in("bail_id", bailIds).order("periode_debut").order("nature"),
     client.from("paiements").select("bail_id, montant_cents, payeur").in("bail_id", bailIds).eq("objet", "loyer").is("annule_le", null).order("date_paiement").order("created_at").order("id"),
+    // L'avance reprise à l'entrée du bail règle les premières échéances comme un paiement du locataire : elle ouvre le flux des paiements.
+    client.from("baux_soldes").select("bail_id, credit_reprise_cents").in("bail_id", bailIds),
   ]);
+  const credits = new Map(((cred ?? []) as { bail_id: string; credit_reprise_cents: number | string | null }[]).map((c) => [c.bail_id, Number(c.credit_reprise_cents ?? 0)]));
   if (e1 || e2) throw new Error(`parts d'aide : ${(e1 ?? e2)?.code ?? "lecture impossible"}`);
   for (const bailId of bailIds) {
     const parts = partsAideParEcheance(
       ((ech ?? []) as { id: string; bail_id: string; paye_cents: number }[]).filter((x) => x.bail_id === bailId),
-      ((pay ?? []) as { bail_id: string; montant_cents: number; payeur: string }[]).filter((x) => x.bail_id === bailId));
+      [...((credits.get(bailId) ?? 0) > 0 ? [{ montant_cents: credits.get(bailId)!, payeur: "locataire" }] : []),
+        ...((pay ?? []) as { bail_id: string; montant_cents: number; payeur: string }[]).filter((x) => x.bail_id === bailId)]);
     for (const [id, part] of parts) sortie.set(id, part);
   }
   return sortie;

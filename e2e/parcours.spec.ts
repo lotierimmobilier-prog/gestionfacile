@@ -261,7 +261,7 @@ test("loyers : une location, un paiement partiel donne un reçu, le solde donne 
 
   await expect(page).toHaveURL(/\/locations\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Camille Durand" })).toBeVisible();
-  await expect(page.getByText("1 300,00 € à recevoir.")).toBeVisible();
+  await expect(page.getByText("En retard (échu) : 1 300,00 €")).toBeVisible();
   await expect(page.getByRole("link", { name: /Quittance|Reçu/ })).toHaveCount(0);
 
   // 300 € reçus : paiement partiel, donc un reçu et pas de quittance.
@@ -270,13 +270,13 @@ test("loyers : une location, un paiement partiel donne un reçu, le solde donne 
   await expect(page.getByText("Paiement enregistré.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Reçu/ })).toHaveCount(1);
   await expect(page.getByRole("link", { name: /^Quittance/ })).toHaveCount(0);
-  await expect(page.getByText("1 000,00 € à recevoir.")).toBeVisible();
+  await expect(page.getByText("En retard (échu) : 1 000,00 €")).toBeVisible();
 
   // Le solde du premier mois : la quittance devient disponible.
   await page.getByLabel("Montant reçu (€)").fill("350");
   await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
   await expect(page.getByRole("link", { name: /^Quittance/ })).toHaveCount(1);
-  await expect(page.getByText("650,00 € à recevoir.")).toBeVisible();
+  await expect(page.getByText("En retard (échu) : 650,00 €")).toBeVisible();
   await capture(page, "17-fiche-location");
 
   const lien = await page.getByRole("link", { name: /^Quittance/ }).getAttribute("href");
@@ -429,10 +429,10 @@ test("agence : mandat, dépôt de garantie hors honoraires, compte rendu de gest
   // Dépôt de garantie puis loyer : le dépôt ne règle aucun loyer.
   await page.getByRole("button", { name: "Enregistrer le dépôt reçu" }).click();
   await expect(page.getByText("800,00 €, reçu")).toBeVisible();
-  await expect(page.getByText("860,00 € à recevoir.")).toBeVisible();
+  await expect(page.getByText("En retard (échu) : 860,00 €")).toBeVisible();
   await page.getByLabel("Montant reçu (€)").fill("860");
   await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
-  await expect(page.getByText("Les loyers sont à jour.")).toBeVisible();
+  await expect(page.getByText("À jour", { exact: true }).first()).toBeVisible();
 
   // Compte rendu du mois : 860 € encaissés, honoraires 7 % HT = 60,20 €, TVA 12,04 €, net 787,76 €.
   await page.goto(`/crg?debut=${debutMois}&fin=${aujourdhui}`);

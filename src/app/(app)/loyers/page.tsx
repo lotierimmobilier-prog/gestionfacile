@@ -4,6 +4,7 @@ import { Carte, LienBouton } from "@/components/ui";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, moisAnnee } from "@/lib/dates";
 import { lireLocations, lireLoyers, nomLocataires } from "@/lib/locations";
+import { LIBELLE_A_VENIR, LIBELLE_EN_RETARD, soldeDepuisEcheances } from "@/lib/solde-location";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { EcheanceEtat } from "@/lib/types";
@@ -30,7 +31,8 @@ export default async function Loyers({ searchParams }: { searchParams: Promise<{
   const { data: encaisses } = await (await supabaseServeur()).from("paiements").select("montant_cents").eq("organisation_id", c.organisation.id).eq("objet", "loyer").eq("origine", "encaissement")
     .is("annule_le", null).gte("date_paiement", `${annee}-01-01`).lte("date_paiement", `${annee}-12-31`);
   const recu = (encaisses ?? []).reduce((s, p) => s + (p.montant_cents as number), 0);
-  const retard = echeances.filter((e) => e.en_retard).reduce((s, e) => s + e.reste_cents, 0);
+  // Même définition que le solde des locations : « en retard (échu) » et « à venir (appelé, non échu) ».
+  const { enRetardCents: retard, aVenirCents: aVenir } = soldeDepuisEcheances(echeances);
 
   return (
     <div className="space-y-8">
@@ -40,7 +42,7 @@ export default async function Loyers({ searchParams }: { searchParams: Promise<{
           <p className="chiffres mt-2 text-lg text-zinc">
             {echeances.length === 0 ? "Aucun loyer appelé cette année." : (
               <>{euros(recu)} reçus sur {euros(appele)} appelés.{" "}
-                {retard > 0 ? <span className="font-semibold text-tampon">{euros(retard)} en retard.</span> : "Aucun retard."}</>
+                {retard > 0 ? <span className="font-semibold text-tampon">{LIBELLE_EN_RETARD} : {euros(retard)}.</span> : "Aucun retard."}{aVenir > 0 && <> {LIBELLE_A_VENIR} : {euros(aVenir)}.</>}</>
             )}
           </p>
         </div>

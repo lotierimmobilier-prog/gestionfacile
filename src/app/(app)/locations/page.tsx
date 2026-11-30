@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
+import { ChampsRepriseBail } from "@/components/reprise-bail-champs";
+import { AffichageSolde } from "@/components/solde-location";
 import { adresseDe } from "@/components/logements";
 import { Champ, Etat, Partie, PartieRepliee, Plaque, classeSaisie, numeroDePlaque } from "@/components/ui";
 import { estEnCours, repartirEnCours } from "@/lib/bail-en-cours";
@@ -9,6 +11,7 @@ import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { LIBELLE_BAIL, lireLocations, nomLocataires } from "@/lib/locations";
 import { contexte } from "@/lib/session";
+import { getSoldesLocations, soldeNul } from "@/lib/solde-location";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Lot } from "@/lib/types";
 
@@ -17,12 +20,11 @@ export const metadata = { title: "Locations" };
 export default async function Locations() {
   const c = await contexte();
   const supabase = await supabaseServeur();
-  const [locations, { data: lotsData }, { data: soldesData }] = await Promise.all([
+  const [locations, { data: lotsData }, soldes] = await Promise.all([
     lireLocations(c.organisation.id),
     supabase.from("lots").select("*").eq("organisation_id", c.organisation.id).order("created_at"),
-    supabase.from("baux_soldes").select("bail_id, solde_cents").eq("organisation_id", c.organisation.id),
+    getSoldesLocations(supabase, c.organisation.id),
   ]);
-  const soldes = new Map((soldesData ?? []).map((s) => [s.bail_id as string, s.solde_cents as number]));
   // « En cours » : bail actif dont la sortie n'est pas passée. Les baux terminés ne sont plus mêlés à la liste : ils vont sous « Locations terminées ».
   const { enCours: enCoursListe, terminees } = repartirEnCours(locations, aujourdhuiParis());
   // Un logement n'est proposé à la location que s'il n'a aucun bail actif : c'est le contrôle de creer_location (statut « actif »).
@@ -31,7 +33,7 @@ export default async function Locations() {
   const enCours = enCoursListe.length;
 
   const ligne = (l: (typeof locations)[number]) => {
-    const solde = soldes.get(l.id) ?? 0;
+    const solde = soldes.get(l.id) ?? soldeNul(l.id);
     return (
       <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
         <Plaque numero={numeroDePlaque(l.lot.adresse, locations.indexOf(l) + 1)} />
@@ -43,9 +45,7 @@ export default async function Locations() {
         </div>
         <p className="chiffres text-right text-[15px]">
           <span className="block font-semibold">{euros(l.loyer_cents + l.charges_cents)} par mois</span>
-          <span className={solde > 100 ? "font-semibold text-tampon" : "text-zinc"}>
-            {solde > 100 ? `${euros(solde)} à recevoir` : solde < 0 ? `${euros(-solde)} d'avance` : "À jour"}
-          </span>
+          <AffichageSolde solde={solde} />
         </p>
         {l.est_demo && <Etat ton="marque">Exemple</Etat>}
         {!estEnCours(l, aujourdhuiParis()) && <Etat>Terminée</Etat>}
@@ -132,6 +132,7 @@ export default async function Locations() {
                   </Champ>
                 </div>
               </fieldset>
+              <ChampsRepriseBail aujourdhui={aujourdhuiParis()} />
             </Formulaire>
           )}
         </Partie>

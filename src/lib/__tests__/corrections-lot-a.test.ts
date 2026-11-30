@@ -47,15 +47,15 @@ describe("point 1 : l'appel de loyer ne réclame pas un mois déjà payé", () =
   it("le solde antérieur (retard) reste ajouté, et l'avance conservée est annoncée", () => {
     const a = composerAppelLoyer({ ...appelDeBase, aide: null, arrieresCents: 7000, avanceCents: 0 });
     expect(a.aPayerCents).toBe(70000);
-    expect(a.lignes).toContainEqual(["Solde dû des mois précédents", "70,00 €"]);
+    expect(a.lignes).toContainEqual(["Reste dû sur les échéances précédentes", "70,00 €"]);
     const b = composerAppelLoyer({ ...appelDeBase, dejaRegleCents: 63000, avanceCents: 6000 });
-    expect(b.lignes).toContainEqual(["Avance à votre crédit (déduite des prochains loyers)", "60,00 €"]);
+    expect(b.lignes).toContainEqual(["Avance à votre crédit", "60,00 €"]);
     expect(b.paragraphes.join(" ")).toContain("reste à votre crédit");
   });
   it("un retard sur un mois ancien rend l'appel non nul même si le mois appelé est réglé", () => {
     const a = composerAppelLoyer({ ...appelDeBase, dejaRegleCents: 63000, arrieresCents: 15000 });
     expect(a.aPayerCents).toBe(15000);
-    expect(a.lignes.at(-1)?.[0]).toBe("Montant prévisionnel à payer par vous");
+    expect(a.lignes.at(-1)?.[0]).toBe("Total à payer");
   });
 });
 

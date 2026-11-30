@@ -13,7 +13,8 @@ export type DonneesAppel = {
   periodeDebut: string; periodeFin: string; dateEcheance: string;
   loyerCents: number; chargesCents: number; modeCharges?: "provision" | "forfait";
   aide: AideLogement | null;
-  /** Ce qui reste dû sur les mois déjà échus (loyers non réglés), en centimes. */
+  /** Ce qui reste dû sur les échéances précédentes (échues et non réglées), en centimes. Les loyers repris à l'entrée du bail n'y figurent jamais :
+      c'est le « en retard (échu) » du solde de la location (solde-location.ts), moins l'échéance appelée elle-même. */
   arrieresCents: number;
   /** Déjà reçu pour le mois appelé (tous payeurs confondus), en centimes. */
   dejaRegleCents?: number;
@@ -58,7 +59,7 @@ export function composerAppelLoyer(d: DonneesAppel): Appel {
   if (aide > 0 && d.aide) {
     paragraphes.push(`Aide au logement : l'organisme d'aide au logement verse directement au bailleur une aide dont le montant prévisionnel est de ${euros(aide)}, reprise du dernier versement connu. Ce montant peut changer : si l'aide réellement versée est différente, l'écart est régularisé le mois suivant.`);
   }
-  if (arrieres > 0) paragraphes.push(`Un solde de ${euros(arrieres)} reste dû sur les mois précédents. Il est ajouté au montant à régler.`);
+  if (arrieres > 0) paragraphes.push(`Reste dû sur les échéances précédentes : ${euros(arrieres)}. Il s'ajoute au montant de ${periode} : le total à payer est de ${euros(aPayer)}.`);
   if ((d.avanceCents ?? 0) > 0) paragraphes.push(`Vous avez versé ${euros(d.avanceCents!)} de plus que les loyers appelés à ce jour : cette avance reste à votre crédit et sera déduite des prochains loyers.`);
   if (d.paiement && aPayer > 0) paragraphes.push(`Règlement par virement à ${d.paiement.titulaire}${d.paiement.banque ? ` (${d.paiement.banque})` : ""}, IBAN ${iban(d.paiement.iban)}, en indiquant : ${d.reference}.`);
   const lignes: [string, string][] = [["Loyer", euros(d.loyerCents)]];
@@ -66,8 +67,12 @@ export function composerAppelLoyer(d: DonneesAppel): Appel {
   lignes.push(["Total de l'échéance", euros(total)]);
   if (dejaRegle > 0) lignes.push(["Déjà réglé pour cette période", `− ${euros(dejaRegle)}`]);
   if (aide > 0 && d.aide) lignes.push(["Aide au logement prévisionnelle", `− ${euros(aide)}`]);
-  if (arrieres > 0) lignes.push(["Solde dû des mois précédents", euros(arrieres)]);
-  if ((d.avanceCents ?? 0) > 0) lignes.push(["Avance à votre crédit (déduite des prochains loyers)", euros(d.avanceCents!)]);
-  lignes.push([m.entierementRegle && arrieres === 0 ? "Montant à payer : période déjà réglée" : "Montant prévisionnel à payer par vous", euros(aPayer)]);
+  // Avec un arriéré : le montant du mois, le reste dû sur les échéances précédentes, puis le total à payer.
+  if (arrieres > 0) {
+    lignes.push(["Montant du mois à payer", euros(m.aPayerCents)]);
+    lignes.push(["Reste dû sur les échéances précédentes", euros(arrieres)]);
+  }
+  if ((d.avanceCents ?? 0) > 0) lignes.push(["Avance à votre crédit", euros(d.avanceCents!)]);
+  lignes.push([arrieres > 0 ? "Total à payer" : m.entierementRegle ? "Montant à payer : période déjà réglée" : "Montant prévisionnel à payer par vous", euros(aPayer)]);
   return { titre: `Appel de loyer, ${periode}`, paragraphes, lignes, mention: `Établi le ${dateLongue(d.faitLe)}.`, nomFichier: `appel-loyer-${d.periodeDebut.slice(0, 7)}.pdf`, aPayerCents: aPayer, aideRetenueCents: aide };
 }

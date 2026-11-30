@@ -13,6 +13,7 @@ import { lireLocation } from "./locations";
 import { deposerDocument } from "./depot-document";
 import { messageMontant, versCentimes } from "./saisie";
 import { aujourdhuiParis } from "./dates";
+import { lireMoisReprise, lireSoldeReprise } from "./reprise-historique";
 import type { Retour } from "./actions-compte";
 
 const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
@@ -32,12 +33,22 @@ export async function creerLocation(_: Retour, f: FormData): Promise<Retour> {
   const jour = Number.parseInt(texte(f, "jour_echeance") || "1", 10);
   if (!(jour >= 1 && jour <= 28)) return { erreur: "Le jour d'échéance est compris entre 1 et 28." };
 
+  // Reprise d'un bail en cours : les loyers jusqu'au mois choisi ne sont pas appelés ; le solde dû à cette date devient une ligne « Solde de reprise ».
+  let reprise: { jusqu_au: string; solde_cents: number } | undefined;
+  if (f.get("reprise") === "on") {
+    const mois = lireMoisReprise(texte(f, "reprise_mois"), aujourdhuiParis());
+    if (!mois) return { erreur: "Indiquez le mois jusqu'auquel le locataire est à jour (pas un mois à venir)." };
+    const solde = lireSoldeReprise(texte(f, "reprise_solde"));
+    if ("erreur" in solde) return { erreur: solde.erreur };
+    reprise = { jusqu_au: mois, solde_cents: solde.cents };
+  }
+
   const supabase = await supabaseServeur();
   const { data: bail, error } = await supabase.rpc("creer_location", {
     p_org: organisation.id, p_lot: lot,
     p_locataire: { civilite: texte(f, "civilite") || null, prenom: texte(f, "prenom"), nom: texte(f, "nom"), email: texte(f, "email"), telephone: texte(f, "telephone") },
     p_bail: { type: texte(f, "type"), date_debut: texte(f, "date_debut"), loyer_cents: loyer, charges_cents: charges,
-      mode_charges: texte(f, "mode_charges") || "provision", jour_echeance: jour, depot_garantie_cents: depot },
+      mode_charges: texte(f, "mode_charges") || "provision", jour_echeance: jour, depot_garantie_cents: depot, ...(reprise ? { reprise } : {}) },
   });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");

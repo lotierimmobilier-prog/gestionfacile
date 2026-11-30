@@ -2,6 +2,7 @@
 // Les retards viennent de la vue echeances_etat (colonne en_retard) : aucun recalcul ici.
 import { lireEcheances, nomLocataires, type Location } from "./locations";
 import { regrouperRetards, type Retard } from "./retards";
+import { getSoldesLocations } from "./solde-location";
 import { supabaseServeur } from "./supabase/serveur";
 
 type MandatLu = { id: string; numero: number; proprietaires: { civilite: string | null; prenom: string; nom: string } | null };
@@ -28,8 +29,12 @@ async function proprietairesParLot(organisationId: string): Promise<Map<string, 
 export async function lireRetards(organisationId: string, locations: Location[], agence: boolean): Promise<Retard[]> {
   const enRetard = (await lireEcheances(organisationId)).filter((e) => e.en_retard);
   const proprietaires = agence && enRetard.length ? await proprietairesParLot(organisationId) : new Map<string, Proprietaire>();
-  return regrouperRetards(
+  const retards = regrouperRetards(
     locations.filter((l) => !l.est_demo).map((l) => ({ id: l.id, locataire: nomLocataires(l), logement: l.lot.designation, proprietaire: proprietaires.get(l.lot_id) ?? null })),
     enRetard,
   );
+  // Le montant est le « en retard (échu) » du solde de la location : le même chiffre que la liste des locations et la fiche.
+  if (!retards.length) return retards;
+  const soldes = await getSoldesLocations(await supabaseServeur(), organisationId);
+  return retards.map((r) => ({ ...r, resteCents: soldes.get(r.bailId)?.enRetardCents ?? r.resteCents }));
 }

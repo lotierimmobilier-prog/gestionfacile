@@ -2,6 +2,7 @@
 // Ordre : d'abord les tâches d'action (rapprochement, préavis, dépôts à restituer, révisions, attestations d'assurance),
 // puis UNE carte qui résume les loyers en retard, puis le reste. Au-delà de SEUIL_REGROUPEMENT éléments d'un même type,
 // une carte unique (« 8 révisions à faire ») remplace le détail ; en dessous, le détail est gardé.
+import { LIBELLE_EN_RETARD } from "./solde-location";
 import { euros } from "./argent";
 import { dateLongue } from "./dates";
 import { etatQuota } from "./offres";
