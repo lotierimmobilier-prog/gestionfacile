@@ -146,15 +146,15 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
               {aTraiter.map((l) => {
                 const p = propositions.get(l.id) ?? null, dbl = doublons.get(l.id) ?? null;
                 return (
-                  <li key={l.id} className="grid gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[1fr_auto] lg:items-start">
+                  <li key={l.id} className="space-y-3 py-5 first:pt-0 last:pb-0">
                     <div className="min-w-0">
-                      <p className="chiffres text-lg font-semibold">{euros(l.montant_cents)} <span className="text-[15px] font-normal text-zinc">le {dateLongue(l.date_operation)}</span></p>
-                      <p className="break-words text-[15px] text-zinc">{l.libelle || "Sans libellé"}</p>
+                      <p className="chiffres flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">{euros(l.montant_cents)} <span className="text-[15px] font-normal text-zinc">le {dateLongue(l.date_operation)}</span></p>
+                      <p className="mt-0.5 max-w-3xl break-words text-[15px] text-zinc">{l.libelle || "Sans libellé"}</p>
                       {dbl && <p className="mt-1"><Etat ton="alerte">Peut-être déjà saisi à la main</Etat> <span className="text-sm text-zinc">Un paiement de {euros(dbl.montantCents)} est enregistré le {dateLongue(dbl.date)} pour {noms.get(dbl.bailId) ?? "une location"}.</span></p>}
                       {p && !dbl && <p className="mt-1"><Etat ton={p.sur === "nom et montant" ? "ok" : "alerte"}>{p.sur === "nom et montant" ? "Correspondance sûre" : p.sur === "aide" ? "Correspond à l'aide au logement prévue" : p.sur === "nom" ? "Le nom correspond, pas le montant" : "Le montant correspond, pas le nom"}</Etat></p>}
                     </div>
                     {gerer && (
-                      <div className="flex flex-wrap items-start gap-3">
+                      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
                         {/* Une clé propre à chaque entrée : l'état du formulaire (bouton « Un instant… », message) ne passe jamais d'une ligne à l'autre. */}
                         <Formulaire key={`${l.id}-${p?.bailId ?? ""}-${p?.sur ?? ""}`} action={rapprocherLigne} envoyer="Rapprocher" className="flex flex-wrap items-end gap-3 space-y-0!">
                           <input type="hidden" name="ligne" value={l.id} />

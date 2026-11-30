@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import type { Retour } from "./actions-compte";
 import { synchroniserConnexion, type Connexion } from "./banque-synchro";
 import { lireErreur } from "./erreurs";
-import { adresseIpVisiteur, echeanceConsentement, entetesPsu, typeUtilisateur } from "./open-banking";
+import { adresseIpVisiteur, echeanceConsentement, entetesPsu, formeDeLaCle, typeUtilisateur } from "./open-banking";
 import { demarrerAutorisation, listerBanques, synchroProposee } from "./open-banking-api";
 import { URL_SITE } from "./produit";
 import { contexte } from "./session";
@@ -36,6 +36,7 @@ export async function demarrerConnexionBancaire(_: Retour, f: FormData): Promise
     adresse = await demarrerAutorisation({ banque: banque.nom, pays: banque.pays, psuType: typeUtilisateur(banque.psuTypes, c.organisation.type === "agence"), etat, urlRetour: `${URL_SITE}/api/banque/retour`, jusquAu });
   } catch (e) {
     console.error("connexion bancaire", (e as Error).message);
+    if (/DECODER/.test((e as Error).message)) console.error("forme de la clé privée reçue", JSON.stringify(formeDeLaCle(process.env.ENABLE_BANKING_CLE_PRIVEE)));
     return { erreur: "Votre banque n'a pas pu être contactée. Réessayez dans un instant, ou importez un relevé." };
   }
   redirect(adresse);

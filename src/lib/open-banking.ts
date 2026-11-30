@@ -31,10 +31,21 @@ export function construireJwt(appId: string, clePriveePem: string, maintenantS =
 export const normaliserPem = (brut: string) => {
   const t = brut.trim().replace(/\\n/g, "\n");
   const m = t.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
-  if (!m) return t;
+  if (!m) {
+    // Une clé sans en-tête (le corps du PEM, en base64, sur une seule ligne : la forme que les fichiers .env des hébergeurs ne coupent pas) est une clé PKCS8.
+    const seul = t.replace(/\s+/g, "");
+    if (/^[A-Za-z0-9+/]{200,}={0,2}$/.test(seul)) return `-----BEGIN PRIVATE KEY-----\n${(seul.match(/.{1,64}/g) ?? []).join("\n")}\n-----END PRIVATE KEY-----\n`;
+    return t;
+  }
   const corps = m[2].replace(/[^A-Za-z0-9+/=]/g, "");
   return `-----BEGIN ${m[1]}-----\n${(corps.match(/.{1,64}/g) ?? []).join("\n")}\n-----END ${m[1]}-----\n`;
 };
+
+/** De quoi a l'air la clé reçue, sans jamais en révéler le moindre caractère : pour comprendre un refus de lecture dans les journaux. */
+export function formeDeLaCle(brut: string | undefined) {
+  const t = (brut ?? "").trim();
+  return { longueur: t.length, entete: t.includes("-----BEGIN"), pied: t.includes("-----END"), lignes: t.split(/\r?\n/).length, barresN: (t.match(/\\n/g) ?? []).length, espaces: (t.match(/ /g) ?? []).length };
+}
 
 const jour = 86_400_000;
 /** Échéance demandée : ce que la banque autorise, sans dépasser 180 jours ; 90 jours si elle ne le dit pas. */
