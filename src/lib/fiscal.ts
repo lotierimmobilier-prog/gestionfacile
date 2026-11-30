@@ -7,8 +7,24 @@ export type BilanLot = {
   lot_id: string; designation: string; meuble: boolean; loyers_cents: number; charges_cents: number; depenses: Record<string, number>;
   /** Part des dépenses saisies pour « Tous » qui a été répartie sur ce logement (déjà comprise dans `depenses`). */
   reparties_cents?: number;
+  /** Compte agence : le mandat (propriétaire) du logement ; absent pour un logement hors mandat et hors compte agence. */
+  mandat_id?: string | null;
 };
-export type Bilan = { annee: number; lots: BilanLot[]; depenses_sans_logement: Record<string, number> };
+/** Ce que `bilan_annuel_agence` ajoute au bilan d'un compte agence (migration 20261127000072) ; absent sinon. */
+export type MandatBilan = { mandat_id: string; numero: number; proprietaire: string; taux_honoraires: number; taux_tva: number };
+export type HonorairesBilan = { nb_crg: number; ht_cents: number; tva_cents: number };
+export type Bilan = {
+  annee: number; lots: BilanLot[];
+  /** Compte agence : dépenses du mandat qu'aucun logement ne peut recevoir. Hors agence : dépenses saisies sans logement et irrépartissables. */
+  depenses_sans_logement: Record<string, number>;
+  /** Compte agence, vue globale seulement : frais propres de l'agence par catégorie (jamais imputés à un propriétaire). */
+  frais_agence?: Record<string, number>;
+  /** Compte agence : anciennes dépenses « Tous » (ou immeuble devenu mixte) non encore réaffectées, exclues de tous les calculs par propriétaire. */
+  a_reaffecter?: { nombre: number; montant_cents: number };
+  /** Compte agence, rapport d'un seul mandat : le mandat et ses honoraires facturés (CRG validés de l'année). */
+  mandat?: MandatBilan | null;
+  honoraires?: HonorairesBilan;
+};
 export type ParametreFiscal = { code: string; a_partir_de: number; valeur: number; reference: string };
 
 /** La valeur en vigueur pour une année de revenus : la plus récente qui ne lui est pas postérieure. */

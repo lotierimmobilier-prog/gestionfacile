@@ -25,6 +25,8 @@ export type Depense = {
   montant_cents: number; categorie: CategorieDepense; recuperable: boolean; annulee_le: string | null;
   /** La facture jointe : un document du compte. */
   document_id?: string | null;
+  /** Compte agence : à qui la dépense est imputée (un seul des trois, ou aucun) ; `frais_agence` : frais propres de l'agence, jamais imputés à un propriétaire. */
+  mandat_id?: string | null; immeuble_id?: string | null; frais_agence?: boolean;
 };
 
 export const libelleCategorie = (code: string) =>
