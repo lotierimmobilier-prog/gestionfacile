@@ -1,8 +1,10 @@
+import { Fragment } from "react";
 import { Formulaire } from "@/components/formulaires";
 import { Bouton, Champ, Etat, Message, classeSaisie } from "@/components/ui";
 import { annulerRegularisation, annulerRevision, appliquerRegularisation, appliquerRevision } from "@/lib/actions-locations";
 import { euros } from "@/lib/argent";
 import { dateLongue } from "@/lib/dates";
+import { lignesRegularisation, moisLisible, phraseProrata, prorataApplique, type DetailRegularisation } from "@/lib/regularisation";
 import { trimestreLisible, type Revision, type Simulation } from "@/lib/revision";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Bail } from "@/lib/types";
@@ -95,7 +97,7 @@ export async function BlocRevision({ bail, trimestre, gerer }: { bail: Bail; tri
   );
 }
 
-type Regularisation = { id: string; periode_debut: string; periode_fin: string; charges_reelles_cents: number; provisions_cents: number; solde_cents: number; annulee_le: string | null };
+type Regularisation = DetailRegularisation & { id: string; periode_debut: string; periode_fin: string; annulee_le: string | null };
 
 /** Régularisation des charges d'un bail : choix de la période, aperçu, application, historique. */
 export async function BlocRegularisation({ bail, debut, fin, gerer }: { bail: Bail; debut?: string; fin?: string; gerer: boolean }) {
@@ -105,7 +107,7 @@ export async function BlocRegularisation({ bail, debut, fin, gerer }: { bail: Ba
   const anneePassee = new Date().getFullYear() - 1;
   const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
   const d = valide(debut), f = valide(fin);
-  let apercu: { charges_reelles_cents: number; provisions_cents: number; solde_cents: number; depenses: number } | null = null;
+  let apercu: (DetailRegularisation & { depenses: number }) | null = null;
   let refus: string | null = null;
   if (d && f) {
     const { data, error } = await supabase.rpc("simuler_regularisation", { p_bail: bail.id, p_debut: d, p_fin: f });
@@ -124,11 +126,17 @@ export async function BlocRegularisation({ bail, debut, fin, gerer }: { bail: Ba
       {apercu && (
         <div className="space-y-4">
           <dl className="chiffres grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-[15px]">
-            <dt className="text-zinc">Charges récupérables payées ({apercu.depenses} dépense{apercu.depenses > 1 ? "s" : ""})</dt><dd className="text-right">{euros(apercu.charges_reelles_cents)}</dd>
-            <dt className="text-zinc">Provisions appelées au locataire</dt><dd className="text-right">{euros(apercu.provisions_cents)}</dd>
-            <dt className="border-t border-filet pt-2 font-semibold">{apercu.solde_cents > 0 ? "Complément à demander au locataire" : apercu.solde_cents < 0 ? "Trop-perçu à rendre au locataire" : "Solde"}</dt>
-            <dd className="border-t border-filet pt-2 text-right font-semibold">{euros(Math.abs(apercu.solde_cents))}</dd>
+            {lignesRegularisation(apercu).map(([libelle, valeur], i, tout) => {
+              const dernier = i === tout.length - 1;
+              return (
+                <Fragment key={libelle}>
+                  <dt className={dernier ? "border-t border-filet pt-2 font-semibold" : "text-zinc"}>{libelle}{i === 0 && !phraseProrata(apercu) ? ` (${apercu.depenses} dépense${apercu.depenses > 1 ? "s" : ""})` : ""}</dt>
+                  <dd className={dernier ? "border-t border-filet pt-2 text-right font-semibold" : "text-right"}>{valeur}</dd>
+                </Fragment>
+              );
+            })}
           </dl>
+          {phraseProrata(apercu) && <Message ton="alerte">{phraseProrata(apercu)} {apercu.depenses} dépense{apercu.depenses > 1 ? "s" : ""} récupérable{apercu.depenses > 1 ? "s" : ""} sur la période.</Message>}
           {apercu.depenses === 0 && <Message ton="alerte">Aucune charge récupérable n'est enregistrée pour ce logement sur la période. Vérifiez vos dépenses avant de régulariser.</Message>}
           {gerer && (
             <Formulaire action={appliquerRegularisation} envoyer="Enregistrer la régularisation">
@@ -144,7 +152,14 @@ export async function BlocRegularisation({ bail, debut, fin, gerer }: { bail: Ba
               <p className={`chiffres min-w-0 flex-1 basis-52 ${r.annulee_le ? "text-zinc line-through" : ""}`}>
                 Du {dateLongue(r.periode_debut)} au {dateLongue(r.periode_fin)} :{" "}
                 <span className="font-semibold">{r.solde_cents > 0 ? `${euros(r.solde_cents)} de complément` : r.solde_cents < 0 ? `${euros(-r.solde_cents)} rendus` : "à l'équilibre"}</span>
+                {prorataApplique(r) && <span className="block text-sm font-normal text-zinc">Charges au prorata de l'occupation : {moisLisible(r.mois_occupes!)} mois sur {moisLisible(r.mois_periode!)}.</span>}
               </p>
+              {!r.annulee_le && (
+                <a href={`/locations/${bail.id}/regularisation/${r.id}`} target="_blank" rel="noopener"
+                  className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white">
+                  Décompte<span className="sr-only"> de la régularisation du {dateLongue(r.periode_debut)} au {dateLongue(r.periode_fin)} (PDF)</span>
+                </a>
+              )}
               {r.annulee_le ? <Etat>Annulée</Etat> : gerer && (
                 <form action={annulerRegularisation}>
                   <input type="hidden" name="regularisation" value={r.id} />
