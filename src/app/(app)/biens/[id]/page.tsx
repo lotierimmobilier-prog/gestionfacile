@@ -5,6 +5,8 @@ import { ChoixProprietaire } from "@/components/choix-proprietaire";
 import { Formulaire } from "@/components/formulaires";
 import { Champ, Partie, classeSaisie } from "@/components/ui";
 import { enregistrerLogement } from "@/lib/actions-depenses";
+import { filtreSortieNonPassee } from "@/lib/bail-en-cours";
+import { aujourdhuiParis } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -28,7 +30,8 @@ export default async function FicheLogement({ params }: { params: Promise<{ id: 
   const pro = c.plan.edition === "pro";
   const [{ data: mandatsLus }, { count: nbBaux }] = pro ? await Promise.all([
     supabase.from("mandats").select("id, numero, proprietaires(civilite, prenom, nom, email)").eq("organisation_id", c.organisation.id).order("numero"),
-    supabase.from("baux").select("id", { count: "exact", head: true }).eq("lot_id", id).eq("est_demo", false),
+    // Seule une location EN COURS (bail actif, sortie non passée) fige le propriétaire : même règle que rattacher_lot (SQL).
+    supabase.from("baux").select("id", { count: "exact", head: true }).eq("lot_id", id).eq("est_demo", false).eq("statut", "actif").or(filtreSortieNonPassee(aujourdhuiParis())),
   ]) : [{ data: null }, { count: 0 }];
   const mandats = (mandatsLus ?? []) as unknown as { id: string; numero: number; proprietaires: { civilite: string | null; prenom: string; nom: string; email: string | null } }[];
   const mandatActuel = (lot as { mandat_id?: string | null }).mandat_id ?? "";

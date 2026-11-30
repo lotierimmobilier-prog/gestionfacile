@@ -109,10 +109,10 @@ describe("liste « À faire »", () => {
     expect(listeAFaire({ ...pro, joursEssai: 5 }).map((t) => t.code)).toEqual(["essai_fin_proche"]);
     expect(listeAFaire({ ...pro, joursEssai: -1 }).map((t) => t.code)).toEqual(["essai_termine"]);
   });
-  it("loyers en retard : une ligne par location, avec le total dû", () => {
+  it("loyers en retard : UNE carte avec le total dû ; un seul locataire en retard mène directement à sa location", () => {
     const taches = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 },
       retards: [{ bailId: "b1", locataire: "Camille Durand", logement: "Studio", resteCents: 130000, echeances: 2 }] });
-    expect(taches[0]).toMatchObject({ code: "retard_b1", titre: "Camille Durand : 2 loyers en retard", detail: "1 300,00 € à recevoir pour Studio.", href: "/locations/b1" });
+    expect(taches[0]).toMatchObject({ code: "retards", titre: "1 locataire en retard, 1 300,00 € à recevoir", detail: "Camille Durand : 2 loyers impayés pour Studio.", href: "/locations/b1" });
   });
   it("révisions à faire : une seule ligne, qui mène à la page des révisions", () => {
     const t = listeAFaire({ ...base, lotsReels: 1, quota: { utilises: 1, maximum: 2 }, revisions: 3 });

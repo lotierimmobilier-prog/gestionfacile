@@ -5,7 +5,8 @@ import { adresseDe } from "@/components/logements";
 import { Carte, Champ, Etat, Partie, classeSaisie } from "@/components/ui";
 import { modifierProprietaire, rattacherLot } from "@/lib/actions-pro";
 import { euros } from "@/lib/argent";
-import { dateLongue } from "@/lib/dates";
+import { estEnCours } from "@/lib/bail-en-cours";
+import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -15,7 +16,7 @@ export const metadata = { title: "Fiche du propriétaire" };
 type Fiche = { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; telephone: string | null; adresse: string | null; code_postal: string | null; ville: string | null; iban_fin: string | null;
   mandats: { id: string; numero: number; date_debut: string; taux_honoraires: number }[] };
 type Lot = { id: string; designation: string; adresse: string | null; code_postal: string | null; ville: string | null; mandat_id: string | null };
-type Bail = { id: string; lot_id: string; statut: string; loyer_cents: number; charges_cents: number; bail_parties: { locataires: { id: string; prenom: string; nom: string } }[] };
+type Bail = { id: string; lot_id: string; statut: string; date_fin: string | null; loyer_cents: number; charges_cents: number; bail_parties: { locataires: { id: string; prenom: string; nom: string } }[] };
 
 export default async function FicheProprietaire({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,14 +30,15 @@ export default async function FicheProprietaire({ params }: { params: Promise<{ 
   const mandatIds = p.mandats.map((m) => m.id);
   const { data: lotsLus } = mandatIds.length ? await supabase.from("lots").select("id, designation, adresse, code_postal, ville, mandat_id").in("mandat_id", mandatIds).eq("est_demo", false) : { data: [] };
   const lots = (lotsLus ?? []) as Lot[];
-  const { data: bauxLus } = lots.length ? await supabase.from("baux").select("id, lot_id, statut, loyer_cents, charges_cents, bail_parties(locataires(id, prenom, nom))").in("lot_id", lots.map((l) => l.id)).eq("statut", "actif") : { data: [] };
-  const baux = (bauxLus ?? []) as unknown as Bail[];
+  const { data: bauxLus } = lots.length ? await supabase.from("baux").select("id, lot_id, statut, date_fin, loyer_cents, charges_cents, bail_parties(locataires(id, prenom, nom))").in("lot_id", lots.map((l) => l.id)).eq("statut", "actif") : { data: [] };
+  const baux = ((bauxLus ?? []) as unknown as Bail[]).filter((b) => estEnCours(b, aujourdhuiParis()));
   // Logements qu'on peut lui attribuer : sans propriétaire et sans location (le rattachement se fait avant la première location).
   const [{ data: tousLots }, { data: tousBaux }] = await Promise.all([
     supabase.from("lots").select("id, designation, adresse, code_postal, ville, mandat_id").eq("organisation_id", c.organisation.id).eq("est_demo", false).is("mandat_id", null).order("designation"),
-    supabase.from("baux").select("lot_id").eq("organisation_id", c.organisation.id).eq("est_demo", false),
+    supabase.from("baux").select("lot_id, statut, date_fin").eq("organisation_id", c.organisation.id).eq("est_demo", false),
   ]);
-  const loues = new Set((tousBaux ?? []).map((b) => b.lot_id as string));
+  // Logement « loué » : location EN COURS seulement (un bail terminé ne bloque plus le rattachement, comme rattacher_lot).
+  const loues = new Set((tousBaux ?? []).filter((b) => estEnCours(b as { statut: string; date_fin: string | null }, aujourdhuiParis())).map((b) => b.lot_id as string));
   const libres = ((tousLots ?? []) as Lot[]).filter((l) => !loues.has(l.id));
   const loyerMensuel = baux.reduce((s, b) => s + b.loyer_cents + b.charges_cents, 0);
   const gerer = peutGerer(c.role);

@@ -59,13 +59,32 @@ export function Partie({ titre, action, children, className = "", id, nue = fals
   titre: string; action?: ReactNode; children: ReactNode; className?: string; id?: string; nue?: boolean;
 }) {
   return (
-    <section id={id} className={`scroll-mt-8 ${className}`}>
+    <section id={id} className={`scroll-mt-20 ${className}`}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
         <h2 className="text-[22px] sm:text-[26px]">{titre}</h2>
         {action}
       </div>
       {nue ? children : <Carte>{children}</Carte>}
     </section>
+  );
+}
+
+/** Partie de page repliée par défaut (<details>) : même carte que Partie, le titre sert de bouton. `id` est sur le <details> lui-même :
+    un lien « #id » (ou un lien vers un élément qu'il contient) le déplie, voir OuvrirAncre. `resume` : une pastille d'état à côté du titre. */
+export function PartieRepliee({ titre, id, resume, children, className = "" }: {
+  titre: string; id?: string; resume?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <details id={id} className={`group scroll-mt-20 rounded-(--radius-carte) border border-filet bg-page shadow-[0_18px_36px_-28px_rgba(29,58,43,0.45)] ${className}`}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-x-4 gap-y-1 px-5 py-4 sm:px-7 [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="text-[22px] sm:text-[26px]">{titre}</h2>
+          {resume}
+        </span>
+        <span aria-hidden className="text-xl text-email transition-transform group-open:rotate-180">⌄</span>
+      </summary>
+      <div className="px-5 pb-5 sm:px-7 sm:pb-7">{children}</div>
+    </details>
   );
 }
 

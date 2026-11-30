@@ -8,7 +8,9 @@ import { FENETRE_BIENTOT_JOURS, joursAvant } from "@/lib/rappels";
 import { RAPPEL_JOURS, joursRestants } from "@/lib/open-banking";
 import { peutGerer } from "@/lib/droits";
 import { joursEssaiRestants, offreConseillee } from "@/lib/offres";
-import { lireEcheances, lireLocations, nomLocataires } from "@/lib/locations";
+import { lireLocations, nomLocataires } from "@/lib/locations";
+import { lireRetards } from "@/lib/retards-lecture";
+import { estEnCours } from "@/lib/bail-en-cours";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Lot } from "@/lib/types";
@@ -28,12 +30,8 @@ export default async function TableauDeBord() {
 
   // Loyers en retard, regroupés par location (hors données d'exemple).
   const locations = await lireLocations(c.organisation.id);
-  const enRetard = (await lireEcheances(c.organisation.id)).filter((e) => e.en_retard);
-  const retards = locations.filter((l) => !l.est_demo).flatMap((l) => {
-    const siennes = enRetard.filter((e) => e.bail_id === l.id);
-    return siennes.length ? [{ bailId: l.id, locataire: nomLocataires(l), logement: l.lot.designation,
-      resteCents: siennes.reduce((s, e) => s + e.reste_cents, 0), echeances: siennes.length }] : [];
-  });
+  // Une seule carte dans « À faire » ; la liste triable est dans /retards.
+  const retards = await lireRetards(c.organisation.id, locations, false);
 
   const { count: revisions } = await supabase.from("revisions_a_faire").select("*", { count: "exact", head: true }).eq("organisation_id", c.organisation.id);
 
@@ -46,7 +44,7 @@ export default async function TableauDeBord() {
   const { data: preavisLus } = await supabase.from("preavis_recus").select("bail_id, fin_preavis").eq("organisation_id", c.organisation.id).gte("fin_preavis", aujourdhui);
   const preavis = tachesPreavis((preavisLus ?? []).flatMap((x) => {
     const l = locations.find((b) => b.id === x.bail_id);
-    return l && l.statut === "actif" && !l.est_demo ? [{ bailId: l.id, locataire: nomLocataires(l), finPreavis: x.fin_preavis as string }] : [];
+    return l && estEnCours(l, aujourdhui) && !l.est_demo ? [{ bailId: l.id, locataire: nomLocataires(l), finPreavis: x.fin_preavis as string }] : [];
   }), aujourdhui);
 
   // Attestations d'assurance habitation manquantes ou arrivant à terme (vue : baux d'habitation en cours, selon les règles de la base).
@@ -63,9 +61,9 @@ export default async function TableauDeBord() {
     .filter((x) => x.jours <= RAPPEL_JOURS);
 
   const { data: aPaiement } = await supabase.from("coordonnees_paiement_visibles").select("iban_fin").eq("organisation_id", c.organisation.id).maybeSingle();
-  const paiementAConfigurer = !aPaiement && locations.some((l) => l.statut === "actif" && !l.est_demo);
+  const paiementAConfigurer = !aPaiement && locations.some((l) => estEnCours(l, aujourdhui) && !l.est_demo);
 
-  const bailleurAConfigurer = !(c.marque?.adresse || c.organisation.adresse) && locations.some((l) => l.statut === "actif" && !l.est_demo);
+  const bailleurAConfigurer = !(c.marque?.adresse || c.organisation.adresse) && locations.some((l) => estEnCours(l, aujourdhui) && !l.est_demo);
 
   const sept = new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) - 7)).toISOString();
   const { count: documentsRefuses } = await supabase.from("liaison_documents").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("statut", "refuse").gte("created_at", sept);

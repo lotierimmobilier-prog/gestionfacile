@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FicheMandat, nomProprietaire, type LotCourt, type Mandat } from "@/components/mandats/fiche-mandat";
+import { estEnCours } from "@/lib/bail-en-cours";
+import { aujourdhuiParis } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
@@ -18,11 +20,12 @@ export default async function FicheDuMandat({ params }: { params: Promise<{ id: 
   const x = m as unknown as Mandat;
   const [{ data: l }, { data: b }, { data: avecAcces }] = await Promise.all([
     supabase.from("lots").select("id, designation, mandat_id, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
-    supabase.from("baux").select("lot_id").eq("organisation_id", c.organisation.id),
+    supabase.from("baux").select("lot_id, statut, date_fin").eq("organisation_id", c.organisation.id),
     supabase.rpc("proprietaires_avec_acces", { p_org: c.organisation.id }),
   ]);
   const lots = ((l ?? []) as LotCourt[]).filter((z) => !z.est_demo);
-  const loues = new Set((b ?? []).map((z) => z.lot_id as string));
+  // Un logement « loué » = une location EN COURS (bail actif, sortie non passée) : un bail terminé ne bloque plus son rattachement.
+  const loues = new Set((b ?? []).filter((z) => estEnCours(z as { statut: string; date_fin: string | null }, aujourdhuiParis())).map((z) => z.lot_id as string));
   const libres = lots.filter((z) => !z.mandat_id && !loues.has(z.id));
   const siens = lots.filter((z) => z.mandat_id === x.id);
   return (

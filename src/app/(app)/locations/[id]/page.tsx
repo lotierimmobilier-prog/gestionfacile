@@ -14,7 +14,9 @@ import { VisionneusePdf } from "@/components/visionneuse-pdf";
 import { demanderAttestation, envoyerDocument } from "@/lib/actions-courriels";
 import { etatAssurance } from "@/lib/assurance";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
-import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
+import { Champ, Etat, LienBouton, Partie, PartieRepliee, classeSaisie } from "@/components/ui";
+import { OuvrirAncre } from "@/components/ouvrir-ancre";
+import { estEnCours } from "@/lib/bail-en-cours";
 import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, enregistrerPreavis, modifierLocataire, noterAssurance, noterRecommande, reglerAideLogement, retirerPreavis, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
@@ -102,6 +104,37 @@ export default async function FicheLocation({ params, searchParams }: {
     ["Dépôt de garantie", location.depot_garantie_cents ? `${euros(location.depot_garantie_cents)}${depotRecu >= location.depot_garantie_cents ? ", reçu" : depotRecu > 0 ? `, dont ${euros(depotRecu)} reçus` : ", pas encore reçu"}` : "Aucun"],
   ];
 
+  // Quelles sections la fiche présente (mêmes conditions qu'avant la réorganisation) : elles servent aussi à la navigation par ancres.
+  const ajd = aujourdhuiParis();
+  const enCours = estEnCours(location, ajd);
+  const afficher = {
+    preavis: location.statut === "actif" && (location.type === "vide" || location.type === "meuble" || location.type === "etudiant" || location.type === "mobilite") && (gerer || Boolean(preavis)),
+    assurance: gerer && location.statut === "actif" && !location.est_demo && ouvreDroitAide(location.type),
+    aide: gerer && location.statut === "actif" && ouvreDroitAide(location.type),
+    depot: gerer && depotAttendu > 0 && !location.est_demo,
+    locataire: gerer && !location.est_demo,
+    revision: location.statut === "actif" && !location.est_demo,
+    documents: !location.est_demo,
+    depart: !location.est_demo,
+    conge: gerer && location.statut === "actif" && (location.type === "vide" || location.type === "meuble"),
+    attestationCaf: estProprietaire(c.role) && location.statut === "actif" && ouvreDroitAide(location.type),
+  };
+  // Même ordre que la page. Les ancres historiques (#charges, #revision, #preavis, #assurance, #aide, #documents, #depart, #espace, #envoi, #message, #relances, #locataire, #supprimer) sont conservées.
+  const rubriques = [
+    { id: "loyers", libelle: "Loyers", visible: true },
+    { id: "paiement", libelle: "Paiement", visible: gerer },
+    { id: "depot", libelle: "Dépôt de garantie", visible: afficher.depot },
+    { id: "locataire", libelle: "Locataire", visible: afficher.locataire },
+    { id: "bail", libelle: "Bail", visible: true },
+    { id: "documents", libelle: "Documents", visible: afficher.documents },
+    { id: "revision", libelle: "Révision", visible: afficher.revision },
+    { id: "charges", libelle: "Charges", visible: afficher.revision },
+    { id: "aide", libelle: "Aide au logement", visible: afficher.aide },
+    { id: "assurance", libelle: "Assurance", visible: afficher.assurance },
+    { id: "preavis", libelle: "Préavis", visible: afficher.preavis },
+    { id: "depart", libelle: "Départ", visible: afficher.depart },
+  ].filter((r) => r.visible);
+
   return (
     <div className="space-y-10">
       <header className="px-1">
@@ -109,7 +142,8 @@ export default async function FicheLocation({ params, searchParams }: {
         <h1 className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[40px]">
           {nomLocataires(location)}
           {location.est_demo && <Etat ton="marque">Exemple</Etat>}
-          {location.statut === "termine" && <Etat>Terminée</Etat>}
+          {!enCours && <Etat>Terminée</Etat>}
+          {enCours && location.date_fin && <Etat ton="alerte">Sortie le {dateLongue(location.date_fin)}</Etat>}
         </h1>
         <p className="mt-2 text-lg text-zinc">
           {du > 100 ? <span className="font-semibold text-tampon">{euros(du)} à recevoir.</span> : "Les loyers sont à jour."}
@@ -117,92 +151,18 @@ export default async function FicheLocation({ params, searchParams }: {
         </p>
       </header>
 
-      {location.statut === "actif" && (location.type === "vide" || location.type === "meuble" || location.type === "etudiant" || location.type === "mobilite") && (gerer || preavis) && (
-        <Partie titre="Préavis du locataire" id="preavis">
-          {preavis && (
-            <div className="rounded-2xl bg-lave p-5">
-              <p className="text-lg font-semibold">Préavis reçu le {dateLongue(preavis.recu_le as string)}</p>
-              <p className="mt-1 text-[15px] text-zinc">{libelleModeReception(preavis.mode as string)}. {preavis.reduit ? "Préavis réduit." : ""} Le préavis se termine le <strong className="text-encre">{dateLongue(preavis.fin_preavis as string)}</strong> : le locataire peut quitter le logement jusqu'à cette date. Pensez à fixer l'état des lieux de sortie.</p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                {preavis.document_id && (
-                  <>
-                    <VisionneusePdf src={`/documents/${preavis.document_id}/voir`} nom="courrier de préavis" className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white" />
-                    <a href={`/documents/${preavis.document_id}/telecharger`} className="text-sm font-semibold text-email underline-offset-4 hover:underline">Télécharger le courrier</a>
-                  </>
-                )}
-                <LienBouton href={`/departs`} ton="discret">Préparer le départ</LienBouton>
-                {gerer && <form action={retirerPreavis}><input type="hidden" name="bail" value={id} /><button className="rounded-full px-3 py-2 text-sm font-semibold text-tampon hover:bg-tampon-pale">Retirer ce préavis</button></form>}
-              </div>
-            </div>
-          )}
-          {gerer && (
-            <Formulaire action={enregistrerPreavis} envoyer={preavis ? "Remplacer le préavis" : "Enregistrer le préavis"} className="mt-5 max-w-2xl">
-              <input type="hidden" name="bail" value={id} />
-              <p className="text-[15px] text-zinc">Le locataire vous a donné congé : notez quand vous l'avez reçu et par quelle voie. Le préavis est de {location.type === "vide" ? "3 mois, réduit à 1 mois en zone tendue ou dans les cas prévus par la loi" : "1 mois"} ; il court à partir de la réception (pour une recommandée, la date de première présentation).</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Champ libelle="Reçu le"><input name="recu_le" type="date" required max={aujourdhuiParis()} defaultValue={preavis ? (preavis.recu_le as string) : aujourdhuiParis()} className={classeSaisie} /></Champ>
-                <Champ libelle="Méthode de réception">
-                  <select name="mode" required defaultValue={(preavis?.mode as string) ?? ""} className={classeSaisie}>
-                    <option value="" disabled>Choisir…</option>
-                    {MODES_RECEPTION_PREAVIS.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
-                  </select>
-                </Champ>
-              </div>
-              {location.type === "vide" && (
-                <label className="flex items-start gap-3 text-[15px]"><input type="checkbox" name="reduit" defaultChecked={Boolean(preavis?.reduit)} className="mt-1 h-5 w-5 accent-(--color-email)" /><span>Préavis réduit à 1 mois <span className="text-zinc">(zone tendue ou motif prévu par la loi, justificatif joint au courrier)</span></span></label>
-              )}
-              <div>
-                <ChampFichier nom="fichier" libelle="Courrier du locataire (PDF ou photo)" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" maxOctets={PHOTO_MAX_OCTETS} className={classeSaisie} />
-                <p className="mt-1 text-sm text-zinc">Rangé aussi dans « Documents » de cette location, type « Courrier ».</p>
-              </div>
-            </Formulaire>
-          )}
-        </Partie>
-      )}
+      <OuvrirAncre />
+      <nav aria-label="Sections de la fiche" className="sticky top-0 z-20 bg-lave/95 py-2 backdrop-blur">
+        <ul className="flex gap-2 overflow-x-auto whitespace-nowrap pb-1 text-[15px]">
+          {rubriques.map((r) => (
+            <li key={r.id}><a href={`#${r.id}`} className="inline-flex min-h-10 items-center rounded-full border border-filet bg-page px-4 font-semibold text-email hover:bg-email-pale">{r.libelle}</a></li>
+          ))}
+        </ul>
+      </nav>
 
-      {gerer && location.statut === "actif" && !location.est_demo && ouvreDroitAide(location.type) && (() => {
-        const assurance = etatAssurance(location.assurance_fin, aujourdhuiParis());
-        return (
-          <Partie titre="Assurance du locataire" id="assurance">
-            <p className="max-w-2xl text-[15px] text-zinc">Le locataire d'un logement loué avec un bail d'habitation doit justifier de son assurance habitation à la remise des clés, puis une fois par an, à la demande du propriétaire. Notez ici la date de fin de l'attestation qu'il vous remet : Quittancio vous prévient avant qu'elle n'arrive à terme.</p>
-            <p className="mt-3"><Etat ton={assurance.code === "valable" ? "ok" : assurance.code === "bientot" ? "neutre" : "bloquant"}>{assurance.libelle}</Etat></p>
-            <Formulaire auto key={location.assurance_fin ?? "aucune"} action={noterAssurance} envoyer="Enregistrer" className="mt-4 max-w-2xl">
-              <input type="hidden" name="bail" value={id} />
-              <Champ libelle="Attestation valable jusqu'au" aide="Laissez vide si vous n'avez pas encore d'attestation.">
-                <input name="fin" type="date" defaultValue={location.assurance_fin ?? ""} className={classeSaisie} />
-              </Champ>
-            </Formulaire>
-            {location.locataires.some((l) => l.email) && (
-              <Formulaire action={demanderAttestation} envoyer="Demander l'attestation au locataire" className="mt-5 max-w-2xl border-t border-filet pt-5">
-                <input type="hidden" name="bail" value={id} />
-                <Champ libelle="Adresse e-mail du locataire" aide="Il répond à votre message en joignant son attestation.">
-                  <input name="destinataire" type="email" required defaultValue={location.locataires.find((l) => l.email)?.email ?? ""} className={classeSaisie} />
-                </Champ>
-              </Formulaire>
-            )}
-          </Partie>
-        );
-      })()}
-
-      {gerer && location.statut === "actif" && ouvreDroitAide(location.type) && (
-        <Partie titre="Aide au logement (CAF ou MSA)" id="aide">
-          <Formulaire auto action={reglerAideLogement} envoyer="Enregistrer" className="max-w-2xl">
-            <input type="hidden" name="bail" value={id} />
-            <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez le versement mensuel de l'aide au logement (case cochée), il est mis à jour tout seul pour le mois suivant ; un versement de rattrapage ne le change pas.</p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Champ libelle="Organisme">
-                <select name="organisme" defaultValue={location.aide_organisme ?? "caf"} className={classeSaisie}><option value="caf">CAF</option><option value="msa">MSA</option></select>
-              </Champ>
-              <Champ libelle="Montant mensuel prévisionnel (€)" aide={location.aide_maj_le ? `Dernier montant retenu le ${dateLongue(location.aide_maj_le)}. Videz le champ pour retirer l'aide.` : "Videz le champ pour retirer l'aide."}>
-                <input name="montant" inputMode="decimal" defaultValue={location.aide_cents ? String((location.aide_cents / 100).toFixed(2)).replace(".", ",") : ""} placeholder="250,00" className={classeSaisie} />
-              </Champ>
-            </div>
-          </Formulaire>
-        </Partie>
-      )}
-
+      {/* 1. Loyers et paiement */}
       <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
-        <Partie titre="Loyers">
+        <Partie titre="Loyers" id="loyers">
           {echeances.length === 0 ? <p className="text-zinc">Le premier loyer sera appelé à la date d'entrée.</p> : (
             <ul className="divide-y divide-filet">
               {echeances.map((x) => (
@@ -235,7 +195,7 @@ export default async function FicheLocation({ params, searchParams }: {
 
         <div className="space-y-8">
           {gerer && (
-            <Partie titre="Enregistrer un paiement">
+            <Partie titre="Enregistrer un paiement" id="paiement">
               <Formulaire action={encaisser} envoyer="Enregistrer le paiement">
                 <input type="hidden" name="bail" value={id} />
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -258,19 +218,6 @@ export default async function FicheLocation({ params, searchParams }: {
             </Partie>
           )}
 
-          {gerer && depotAttendu > 0 && !location.est_demo && (
-            <Partie titre="Dépôt de garantie">
-              <p className="mb-4 text-[15px] text-zinc">Il s'encaisse à part : il ne règle aucun loyer et n'entre pas dans les honoraires.</p>
-              <Formulaire action={encaisserDepot} envoyer="Enregistrer le dépôt reçu">
-                <input type="hidden" name="bail" value={id} />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Champ libelle="Dépôt reçu (€)"><input name="montant" inputMode="decimal" required defaultValue={(depotAttendu / 100).toFixed(2).replace(".", ",")} className={classeSaisie} /></Champ>
-                  <Champ libelle="Reçu le"><input name="date" type="date" required defaultValue={aujourdhuiParis()} max={aujourdhuiParis()} className={classeSaisie} /></Champ>
-                </div>
-              </Formulaire>
-            </Partie>
-          )}
-
           {c.plan.edition === "pro" && location.statut === "actif" && !location.est_demo && (
             <Partie titre="Prélèvement automatique">
               {sepa && <p className="mb-4 text-[15px]">Mandat {sepa.rum}, signé le {dateLongue(sepa.date_signature)} : compte de {sepa.titulaire}, IBAN se terminant par <strong>{sepa.iban_fin}</strong>.</p>}
@@ -287,95 +234,6 @@ export default async function FicheLocation({ params, searchParams }: {
               )}
             </Partie>
           )}
-
-          {gerer && !location.est_demo && (
-            <Partie titre={location.locataires.length > 1 ? "Les locataires (colocation)" : "Le locataire"} id="locataire">
-              {location.locataires.map((l) => (
-                <details key={l.id} className="border-b border-filet py-3 first:pt-0 last:border-0 last:pb-0">
-                  <summary className="cursor-pointer text-[15px]"><span className="font-semibold">{[l.prenom, l.nom].filter(Boolean).join(" ")}</span>
-                    <span className="text-zinc">{l.email ? `, ${l.email}` : ", sans adresse e-mail"}{l.quote_part_bp ? `, ${bpVersPourcent(l.quote_part_bp)} du loyer` : ""}</span> <span className="font-semibold text-email">Modifier</span></summary>
-                  <Formulaire key={`${l.id}-${l.prenom}-${l.nom}-${l.email}-${l.telephone}`} action={modifierLocataire} envoyer="Enregistrer le locataire" className="mt-4">
-                    <input type="hidden" name="locataire" value={l.id} /><input type="hidden" name="civilite" value={l.civilite ?? ""} />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Champ libelle="Prénom"><input name="prenom" defaultValue={l.prenom} className={classeSaisie} /></Champ>
-                      <Champ libelle="Nom"><input name="nom" required defaultValue={l.nom} className={classeSaisie} /></Champ>
-                      <Champ libelle="E-mail du locataire"><input name="email" type="email" defaultValue={l.email ?? ""} className={classeSaisie} /></Champ>
-                      <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={l.telephone ?? ""} className={classeSaisie} /></Champ>
-                    </div>
-                  </Formulaire>
-                  <p className="mt-2 text-[15px]"><Link href={`/locataires/${l.id}`} className="font-semibold text-email underline-offset-4 hover:underline">Ouvrir la fiche du locataire</Link></p>
-                  {location.locataires.length > 1 && (
-                    <form action={retirerColocataire} className="mt-2"><input type="hidden" name="bail" value={id} /><input type="hidden" name="locataire" value={l.id} />
-                      <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Retirer du bail<span className="sr-only"> {[l.prenom, l.nom].filter(Boolean).join(" ")}</span></button>
-                      <span className="ml-2 text-sm text-zinc">La répartition du loyer est alors à refaire.</span></form>
-                  )}
-                </details>
-              ))}
-
-              {location.locataires.length > 1 && (() => {
-                const parts = partsDuBail(location.locataires);
-                const total = location.loyer_cents + location.charges_cents;
-                const montants = parts ? repartirMontant(total, parts) : null;
-                const egales = partsEgales(location.locataires.length);
-                return (
-                  <div className="mt-6 border-t border-filet pt-5">
-                    <h3 className="text-lg font-semibold">Répartition du loyer</h3>
-                    <p className="mt-1 max-w-xl text-[15px] text-zinc">
-                      {parts ? `Chaque colocataire règle sa part du loyer et des charges (${euros(total)} par mois en tout).` : "Aucune répartition : la colocation est traitée comme solidaire, chacun étant tenu de la totalité si votre bail le prévoit (à vérifier dans votre contrat)."}
-                    </p>
-                    {montants && (
-                      <ul className="chiffres mt-3 max-w-xl divide-y divide-filet text-[15px]">
-                        {location.locataires.map((l) => <li key={l.id} className="flex justify-between gap-4 py-2"><span>{[l.prenom, l.nom].filter(Boolean).join(" ")} <span className="text-zinc">({bpVersPourcent(l.quote_part_bp ?? 0)})</span></span><strong>{euros(montants.get(l.id) ?? 0)}</strong></li>)}
-                      </ul>
-                    )}
-                    <Formulaire action={enregistrerRepartition} envoyer="Enregistrer la répartition" className="mt-4 max-w-xl">
-                      <input type="hidden" name="bail" value={id} />
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {location.locataires.map((l, i) => (
-                          <Champ key={l.id} libelle={`Part de ${[l.prenom, l.nom].filter(Boolean).join(" ")} (%)`}>
-                            <input name={`part_${l.id}`} inputMode="decimal" required defaultValue={bpVersPourcent(l.quote_part_bp ?? egales[i]).replace(" %", "")} className={classeSaisie} />
-                          </Champ>
-                        ))}
-                      </div>
-                    </Formulaire>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <form action={repartirEgalement}><input type="hidden" name="bail" value={id} />{location.locataires.map((l) => <input key={l.id} type="hidden" name="locataire" value={l.id} />)}
-                        <button className="min-h-11 rounded-full bg-email-pale px-4 text-[15px] font-semibold text-email hover:bg-email hover:text-white">Répartir également</button></form>
-                      {parts && <form action={effacerRepartition}><input type="hidden" name="bail" value={id} />
-                        <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Supprimer la répartition</button></form>}
-                    </div>
-                    <p className="mt-3 max-w-xl text-sm text-zinc">Les paiements restent enregistrés pour le bail entier : la répartition sert à calculer et à documenter la part de chacun.</p>
-                  </div>
-                );
-              })()}
-
-              {location.statut === "actif" && (
-                <details className="mt-6 border-t border-filet pt-4">
-                  <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold text-email">Ajouter un colocataire</summary>
-                  <Formulaire action={ajouterColocataire} envoyer="Ajouter au bail" className="mt-2 max-w-xl">
-                    <input type="hidden" name="bail" value={id} />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Champ libelle="Prénom"><input name="prenom" className={classeSaisie} /></Champ>
-                      <Champ libelle="Nom"><input name="nom" required className={classeSaisie} /></Champ>
-                      <Champ libelle="E-mail"><input name="email" type="email" className={classeSaisie} /></Champ>
-                      <Champ libelle="Téléphone"><input name="telephone" type="tel" className={classeSaisie} /></Champ>
-                    </div>
-                  </Formulaire>
-                </details>
-              )}
-            </Partie>
-          )}
-
-          <Partie titre="Le bail">
-            <dl className="divide-y divide-filet">
-              {faits.map(([libelle, valeur]) => (
-                <div key={libelle} className="py-3 first:pt-0 last:pb-0">
-                  <dt className="text-sm text-zinc">{libelle}</dt><dd className="font-medium">{valeur}</dd>
-                </div>
-              ))}
-            </dl>
-            {!location.est_demo && <BailSignabail aUnBail={(docsBail ?? []).some((x) => x.categorie === "bail")} liaisonDisponible={liaisonDisponible} liaisonActive={Boolean(liaisonSignabail?.signabail_actif)} gerer={gerer} />}
-          </Partie>
         </div>
       </div>
 
@@ -449,13 +307,131 @@ export default async function FicheLocation({ params, searchParams }: {
         </Partie>
       )}
 
-      {location.statut === "actif" && !location.est_demo && (
-        <div className="grid gap-8 lg:grid-cols-2">
-          <Partie titre="Révision du loyer" id="revision"><BlocRevision bail={location} trimestre={trimestre} gerer={gerer} /></Partie>
-          <Partie titre="Régularisation des charges" id="charges">
-            <BlocRegularisation bail={location} debut={requete.regul_debut} fin={requete.regul_fin} gerer={gerer} />
+      {afficher.depot && (
+        <Partie titre="Dépôt de garantie" id="depot">
+          <p className="mb-4 text-[15px] text-zinc">Il s'encaisse à part : il ne règle aucun loyer et n'entre pas dans les honoraires.</p>
+          <Formulaire action={encaisserDepot} envoyer="Enregistrer le dépôt reçu">
+            <input type="hidden" name="bail" value={id} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Champ libelle="Dépôt reçu (€)"><input name="montant" inputMode="decimal" required defaultValue={(depotAttendu / 100).toFixed(2).replace(".", ",")} className={classeSaisie} /></Champ>
+              <Champ libelle="Reçu le"><input name="date" type="date" required defaultValue={aujourdhuiParis()} max={aujourdhuiParis()} className={classeSaisie} /></Champ>
+            </div>
+          </Formulaire>
+        </Partie>
+      )}
+
+      {/* 2. Le locataire, le bail */}
+      <div className={`grid gap-8 ${afficher.locataire ? "lg:grid-cols-[1.35fr_1fr]" : ""}`}>
+        {afficher.locataire && (
+          <Partie titre={location.locataires.length > 1 ? "Les locataires (colocation)" : "Le locataire"} id="locataire">
+            {location.locataires.map((l) => (
+              <details key={l.id} className="border-b border-filet py-3 first:pt-0 last:border-0 last:pb-0">
+                <summary className="cursor-pointer text-[15px]"><span className="font-semibold">{[l.prenom, l.nom].filter(Boolean).join(" ")}</span>
+                  <span className="text-zinc">{l.email ? `, ${l.email}` : ", sans adresse e-mail"}{l.quote_part_bp ? `, ${bpVersPourcent(l.quote_part_bp)} du loyer` : ""}</span> <span className="font-semibold text-email">Modifier</span></summary>
+                <Formulaire key={`${l.id}-${l.prenom}-${l.nom}-${l.email}-${l.telephone}`} action={modifierLocataire} envoyer="Enregistrer le locataire" className="mt-4">
+                  <input type="hidden" name="locataire" value={l.id} /><input type="hidden" name="civilite" value={l.civilite ?? ""} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Champ libelle="Prénom"><input name="prenom" defaultValue={l.prenom} className={classeSaisie} /></Champ>
+                    <Champ libelle="Nom"><input name="nom" required defaultValue={l.nom} className={classeSaisie} /></Champ>
+                    <Champ libelle="E-mail du locataire"><input name="email" type="email" defaultValue={l.email ?? ""} className={classeSaisie} /></Champ>
+                    <Champ libelle="Téléphone"><input name="telephone" type="tel" defaultValue={l.telephone ?? ""} className={classeSaisie} /></Champ>
+                  </div>
+                </Formulaire>
+                <p className="mt-2 text-[15px]"><Link href={`/locataires/${l.id}`} className="font-semibold text-email underline-offset-4 hover:underline">Ouvrir la fiche du locataire</Link></p>
+                {location.locataires.length > 1 && (
+                  <form action={retirerColocataire} className="mt-2"><input type="hidden" name="bail" value={id} /><input type="hidden" name="locataire" value={l.id} />
+                    <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Retirer du bail<span className="sr-only"> {[l.prenom, l.nom].filter(Boolean).join(" ")}</span></button>
+                    <span className="ml-2 text-sm text-zinc">La répartition du loyer est alors à refaire.</span></form>
+                )}
+              </details>
+            ))}
+
+            {location.locataires.length > 1 && (() => {
+              const parts = partsDuBail(location.locataires);
+              const total = location.loyer_cents + location.charges_cents;
+              const montants = parts ? repartirMontant(total, parts) : null;
+              const egales = partsEgales(location.locataires.length);
+              return (
+                <div className="mt-6 border-t border-filet pt-5">
+                  <h3 className="text-lg font-semibold">Répartition du loyer</h3>
+                  <p className="mt-1 max-w-xl text-[15px] text-zinc">
+                    {parts ? `Chaque colocataire règle sa part du loyer et des charges (${euros(total)} par mois en tout).` : "Aucune répartition : la colocation est traitée comme solidaire, chacun étant tenu de la totalité si votre bail le prévoit (à vérifier dans votre contrat)."}
+                  </p>
+                  {montants && (
+                    <ul className="chiffres mt-3 max-w-xl divide-y divide-filet text-[15px]">
+                      {location.locataires.map((l) => <li key={l.id} className="flex justify-between gap-4 py-2"><span>{[l.prenom, l.nom].filter(Boolean).join(" ")} <span className="text-zinc">({bpVersPourcent(l.quote_part_bp ?? 0)})</span></span><strong>{euros(montants.get(l.id) ?? 0)}</strong></li>)}
+                    </ul>
+                  )}
+                  <Formulaire action={enregistrerRepartition} envoyer="Enregistrer la répartition" className="mt-4 max-w-xl">
+                    <input type="hidden" name="bail" value={id} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {location.locataires.map((l, i) => (
+                        <Champ key={l.id} libelle={`Part de ${[l.prenom, l.nom].filter(Boolean).join(" ")} (%)`}>
+                          <input name={`part_${l.id}`} inputMode="decimal" required defaultValue={bpVersPourcent(l.quote_part_bp ?? egales[i]).replace(" %", "")} className={classeSaisie} />
+                        </Champ>
+                      ))}
+                    </div>
+                  </Formulaire>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <form action={repartirEgalement}><input type="hidden" name="bail" value={id} />{location.locataires.map((l) => <input key={l.id} type="hidden" name="locataire" value={l.id} />)}
+                      <button className="min-h-11 rounded-full bg-email-pale px-4 text-[15px] font-semibold text-email hover:bg-email hover:text-white">Répartir également</button></form>
+                    {parts && <form action={effacerRepartition}><input type="hidden" name="bail" value={id} />
+                      <button className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-tampon hover:bg-tampon-pale">Supprimer la répartition</button></form>}
+                  </div>
+                  <p className="mt-3 max-w-xl text-sm text-zinc">Les paiements restent enregistrés pour le bail entier : la répartition sert à calculer et à documenter la part de chacun.</p>
+                </div>
+              );
+            })()}
+
+            {location.statut === "actif" && (
+              <details className="mt-6 border-t border-filet pt-4">
+                <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold text-email">Ajouter un colocataire</summary>
+                <Formulaire action={ajouterColocataire} envoyer="Ajouter au bail" className="mt-2 max-w-xl">
+                  <input type="hidden" name="bail" value={id} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Champ libelle="Prénom"><input name="prenom" className={classeSaisie} /></Champ>
+                    <Champ libelle="Nom"><input name="nom" required className={classeSaisie} /></Champ>
+                    <Champ libelle="E-mail"><input name="email" type="email" className={classeSaisie} /></Champ>
+                    <Champ libelle="Téléphone"><input name="telephone" type="tel" className={classeSaisie} /></Champ>
+                  </div>
+                </Formulaire>
+              </details>
+            )}
           </Partie>
-        </div>
+        )}
+
+        <Partie titre="Le bail" id="bail">
+          <dl className="divide-y divide-filet">
+            {faits.map(([libelle, valeur]) => (
+              <div key={libelle} className="py-3 first:pt-0 last:pb-0">
+                <dt className="text-sm text-zinc">{libelle}</dt><dd className="font-medium">{valeur}</dd>
+              </div>
+            ))}
+          </dl>
+          {!location.est_demo && <BailSignabail aUnBail={(docsBail ?? []).some((x) => x.categorie === "bail")} liaisonDisponible={liaisonDisponible} liaisonActive={Boolean(liaisonSignabail?.signabail_actif)} gerer={gerer} />}
+        </Partie>
+      </div>
+
+      {/* 3. Documents, envois, messages, espace du locataire */}
+      {!location.est_demo && (
+        <Partie titre="Documents de la location" id="documents">
+          {(docsBail ?? []).length === 0 ? <p className="text-[15px] text-zinc">Aucun document rangé ici : bail, état des lieux, attestation d'assurance…</p> : (
+            <ul className="divide-y divide-filet text-[15px]">
+              {(docsBail ?? []).map((x) => (
+                <li key={x.id as string} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                  <p className="min-w-0 flex-1 basis-56 break-words"><span className="font-semibold">{x.nom as string}</span> <span className="text-zinc">{libelleCategorie(x.categorie as string)}, {formaterTaille(x.taille_octets as number)}</span>{x.visible_locataire ? <> <Etat ton="ok">Partagé avec le locataire</Etat></> : null}</p>
+                  {gerer && (
+                    <form action={partagerDocument}><input type="hidden" name="document" value={x.id as string} /><input type="hidden" name="visible" value={x.visible_locataire ? "non" : "oui"} />
+                      <button className="font-semibold text-email underline-offset-4 hover:underline">{x.visible_locataire ? "Retirer le partage" : "Partager avec le locataire"}<span className="sr-only"> {x.nom as string}</span></button></form>
+                  )}
+                  <VisionneusePdf src={`/documents/${x.id}/voir`} nom={x.nom as string} className="mr-3 font-semibold text-email underline-offset-4 hover:underline" />
+                  <a href={`/documents/${x.id}/telecharger`} className="font-semibold text-email underline-offset-4 hover:underline">Télécharger<span className="sr-only"> {x.nom as string}</span></a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {gerer && <LienBouton href={`/documents?bail=${id}#ajouter`} ton="contour" className="mt-4">Ajouter un document</LienBouton>}
+        </Partie>
       )}
 
       {!location.est_demo && (documentsEnvoyables.length > 0 || envois.length > 0) && (
@@ -520,48 +496,6 @@ export default async function FicheLocation({ params, searchParams }: {
         </Partie>
       )}
 
-      {!location.est_demo && (
-        <Partie titre="Documents de la location" id="documents">
-          {(docsBail ?? []).length === 0 ? <p className="text-[15px] text-zinc">Aucun document rangé ici : bail, état des lieux, attestation d'assurance…</p> : (
-            <ul className="divide-y divide-filet text-[15px]">
-              {(docsBail ?? []).map((x) => (
-                <li key={x.id as string} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
-                  <p className="min-w-0 flex-1 basis-56 break-words"><span className="font-semibold">{x.nom as string}</span> <span className="text-zinc">{libelleCategorie(x.categorie as string)}, {formaterTaille(x.taille_octets as number)}</span>{x.visible_locataire ? <> <Etat ton="ok">Partagé avec le locataire</Etat></> : null}</p>
-                  {gerer && (
-                    <form action={partagerDocument}><input type="hidden" name="document" value={x.id as string} /><input type="hidden" name="visible" value={x.visible_locataire ? "non" : "oui"} />
-                      <button className="font-semibold text-email underline-offset-4 hover:underline">{x.visible_locataire ? "Retirer le partage" : "Partager avec le locataire"}<span className="sr-only"> {x.nom as string}</span></button></form>
-                  )}
-                  <VisionneusePdf src={`/documents/${x.id}/voir`} nom={x.nom as string} className="mr-3 font-semibold text-email underline-offset-4 hover:underline" />
-                  <a href={`/documents/${x.id}/telecharger`} className="font-semibold text-email underline-offset-4 hover:underline">Télécharger<span className="sr-only"> {x.nom as string}</span></a>
-                </li>
-              ))}
-            </ul>
-          )}
-          {gerer && <LienBouton href={`/documents?bail=${id}#ajouter`} ton="contour" className="mt-4">Ajouter un document</LienBouton>}
-          {gerer && location.statut === "actif" && (location.type === "vide" || location.type === "meuble") && (
-            <div className="mt-6 border-t border-filet pt-5">
-              <h3 className="font-semibold">Reprise ou vente du logement</h3>
-              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Vous voulez reprendre le logement pour l'habiter ou y loger un proche, ou le vendre : la lettre de congé, le planning à respecter date par date et, pour une vente, l'offre au locataire avec le prix.</p>
-              <LienBouton href={`/locations/${id}/reprise`} ton="contour" className="mt-3">Préparer un congé : reprise ou vente</LienBouton>
-            </div>
-          )}
-          {estProprietaire(c.role) && location.statut === "actif" && ouvreDroitAide(location.type) && (
-            <div className="mt-6 border-t border-filet pt-5">
-              <h3 className="font-semibold">Attestation de loyer pour la CAF</h3>
-              <p className="mt-1 max-w-2xl text-[15px] text-zinc">Sur demande du locataire : le formulaire officiel de la CAF ou de la MSA (Cerfa 10842), prérempli avec ce bail. Relisez-le, signez-le, puis envoyez-le vous-même. Elle n'est jamais envoyée automatiquement et seul le propriétaire du compte peut la délivrer.</p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <LienBouton href={`/locations/${id}/attestation-caf`} target="_blank" ton="contour">Attestation, versement au locataire</LienBouton>
-                <LienBouton href={`/locations/${id}/attestation-caf?direct=1`} target="_blank" ton="contour">Attestation, aide versée au bailleur</LienBouton>
-              </div>
-            </div>
-          )}
-        </Partie>
-      )}
-
-      {!location.est_demo && (
-        <Partie titre="Départ du locataire" id="depart"><BlocDepart bail={location} gerer={gerer} /></Partie>
-      )}
-
       {espaceOuvert && !location.est_demo && (
         <Partie titre="Espace du locataire" id="espace">
           <p className="max-w-2xl text-[15px] text-zinc">
@@ -587,6 +521,123 @@ export default async function FicheLocation({ params, searchParams }: {
         </Partie>
       )}
 
+      {/* 4. Révision, régularisation, aide au logement, attestation, assurance */}
+      {afficher.revision && (
+        <div className="grid gap-8 lg:grid-cols-2">
+          <Partie titre="Révision du loyer" id="revision"><BlocRevision bail={location} trimestre={trimestre} gerer={gerer} /></Partie>
+          <Partie titre="Régularisation des charges" id="charges">
+            <BlocRegularisation bail={location} debut={requete.regul_debut} fin={requete.regul_fin} gerer={gerer} />
+          </Partie>
+        </div>
+      )}
+
+      {afficher.aide && (
+        <Partie titre="Aide au logement (CAF ou MSA)" id="aide">
+          <Formulaire auto action={reglerAideLogement} envoyer="Enregistrer" className="max-w-2xl">
+            <input type="hidden" name="bail" value={id} />
+            <p className="text-[15px] text-zinc">Si le locataire reçoit une aide versée directement à vous, elle figure sur l'appel de loyer du 25 : le locataire voit le montant prévisionnel qu'il aura à payer. Le montant retenu est le dernier connu : quand vous enregistrez le versement mensuel de l'aide au logement (case cochée), il est mis à jour tout seul pour le mois suivant ; un versement de rattrapage ne le change pas.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Champ libelle="Organisme">
+                <select name="organisme" defaultValue={location.aide_organisme ?? "caf"} className={classeSaisie}><option value="caf">CAF</option><option value="msa">MSA</option></select>
+              </Champ>
+              <Champ libelle="Montant mensuel prévisionnel (€)" aide={location.aide_maj_le ? `Dernier montant retenu le ${dateLongue(location.aide_maj_le)}. Videz le champ pour retirer l'aide.` : "Videz le champ pour retirer l'aide."}>
+                <input name="montant" inputMode="decimal" defaultValue={location.aide_cents ? String((location.aide_cents / 100).toFixed(2)).replace(".", ",") : ""} placeholder="250,00" className={classeSaisie} />
+              </Champ>
+            </div>
+          </Formulaire>
+        </Partie>
+      )}
+
+      {!location.est_demo && afficher.attestationCaf && (
+        <Partie titre="Attestation de loyer pour la CAF" id="attestation-caf">
+          <p className="max-w-2xl text-[15px] text-zinc">Sur demande du locataire : le formulaire officiel de la CAF ou de la MSA (Cerfa 10842), prérempli avec ce bail. Relisez-le, signez-le, puis envoyez-le vous-même. Elle n'est jamais envoyée automatiquement et seul le propriétaire du compte peut la délivrer.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <LienBouton href={`/locations/${id}/attestation-caf`} target="_blank" ton="contour">Attestation, versement au locataire</LienBouton>
+            <LienBouton href={`/locations/${id}/attestation-caf?direct=1`} target="_blank" ton="contour">Attestation, aide versée au bailleur</LienBouton>
+          </div>
+        </Partie>
+      )}
+
+      {afficher.assurance && (() => {
+        const assurance = etatAssurance(location.assurance_fin, aujourdhuiParis());
+        return (
+          <Partie titre="Assurance du locataire" id="assurance">
+            <p className="max-w-2xl text-[15px] text-zinc">Le locataire d'un logement loué avec un bail d'habitation doit justifier de son assurance habitation à la remise des clés, puis une fois par an, à la demande du propriétaire. Notez ici la date de fin de l'attestation qu'il vous remet : Quittancio vous prévient avant qu'elle n'arrive à terme.</p>
+            <p className="mt-3"><Etat ton={assurance.code === "valable" ? "ok" : assurance.code === "bientot" ? "neutre" : "bloquant"}>{assurance.libelle}</Etat></p>
+            <Formulaire auto key={location.assurance_fin ?? "aucune"} action={noterAssurance} envoyer="Enregistrer" className="mt-4 max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <Champ libelle="Attestation valable jusqu'au" aide="Laissez vide si vous n'avez pas encore d'attestation.">
+                <input name="fin" type="date" defaultValue={location.assurance_fin ?? ""} className={classeSaisie} />
+              </Champ>
+            </Formulaire>
+            {location.locataires.some((l) => l.email) && (
+              <Formulaire action={demanderAttestation} envoyer="Demander l'attestation au locataire" className="mt-5 max-w-2xl border-t border-filet pt-5">
+                <input type="hidden" name="bail" value={id} />
+                <Champ libelle="Adresse e-mail du locataire" aide="Il répond à votre message en joignant son attestation.">
+                  <input name="destinataire" type="email" required defaultValue={location.locataires.find((l) => l.email)?.email ?? ""} className={classeSaisie} />
+                </Champ>
+              </Formulaire>
+            )}
+          </Partie>
+        );
+      })()}
+
+      {/* 5. Préavis, départ, congé : repliés par défaut */}
+      {afficher.preavis && (
+        <PartieRepliee titre="Préavis du locataire" id="preavis" resume={preavis ? <Etat ton="alerte">Reçu le {dateLongue(preavis.recu_le as string)}</Etat> : undefined}>
+          {preavis && (
+            <div className="rounded-2xl bg-lave p-5">
+              <p className="text-lg font-semibold">Préavis reçu le {dateLongue(preavis.recu_le as string)}</p>
+              <p className="mt-1 text-[15px] text-zinc">{libelleModeReception(preavis.mode as string)}. {preavis.reduit ? "Préavis réduit." : ""} Le préavis se termine le <strong className="text-encre">{dateLongue(preavis.fin_preavis as string)}</strong> : le locataire peut quitter le logement jusqu'à cette date. Pensez à fixer l'état des lieux de sortie.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {preavis.document_id && (
+                  <>
+                    <VisionneusePdf src={`/documents/${preavis.document_id}/voir`} nom="courrier de préavis" className="rounded-full bg-email-pale px-4 py-2 text-sm font-semibold text-email hover:bg-email hover:text-white" />
+                    <a href={`/documents/${preavis.document_id}/telecharger`} className="text-sm font-semibold text-email underline-offset-4 hover:underline">Télécharger le courrier</a>
+                  </>
+                )}
+                <LienBouton href={`/departs`} ton="discret">Préparer le départ</LienBouton>
+                {gerer && <form action={retirerPreavis}><input type="hidden" name="bail" value={id} /><button className="rounded-full px-3 py-2 text-sm font-semibold text-tampon hover:bg-tampon-pale">Retirer ce préavis</button></form>}
+              </div>
+            </div>
+          )}
+          {gerer && (
+            <Formulaire action={enregistrerPreavis} envoyer={preavis ? "Remplacer le préavis" : "Enregistrer le préavis"} className="mt-5 max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <p className="text-[15px] text-zinc">Le locataire vous a donné congé : notez quand vous l'avez reçu et par quelle voie. Le préavis est de {location.type === "vide" ? "3 mois, réduit à 1 mois en zone tendue ou dans les cas prévus par la loi" : "1 mois"} ; il court à partir de la réception (pour une recommandée, la date de première présentation).</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Champ libelle="Reçu le"><input name="recu_le" type="date" required max={aujourdhuiParis()} defaultValue={preavis ? (preavis.recu_le as string) : aujourdhuiParis()} className={classeSaisie} /></Champ>
+                <Champ libelle="Méthode de réception">
+                  <select name="mode" required defaultValue={(preavis?.mode as string) ?? ""} className={classeSaisie}>
+                    <option value="" disabled>Choisir…</option>
+                    {MODES_RECEPTION_PREAVIS.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
+                  </select>
+                </Champ>
+              </div>
+              {location.type === "vide" && (
+                <label className="flex items-start gap-3 text-[15px]"><input type="checkbox" name="reduit" defaultChecked={Boolean(preavis?.reduit)} className="mt-1 h-5 w-5 accent-(--color-email)" /><span>Préavis réduit à 1 mois <span className="text-zinc">(zone tendue ou motif prévu par la loi, justificatif joint au courrier)</span></span></label>
+              )}
+              <div>
+                <ChampFichier nom="fichier" libelle="Courrier du locataire (PDF ou photo)" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" maxOctets={PHOTO_MAX_OCTETS} className={classeSaisie} />
+                <p className="mt-1 text-sm text-zinc">Rangé aussi dans « Documents » de cette location, type « Courrier ».</p>
+              </div>
+            </Formulaire>
+          )}
+        </PartieRepliee>
+      )}
+
+      {afficher.depart && (
+        <PartieRepliee titre="Départ du locataire" id="depart" resume={departBail ? <Etat ton="marque">Départ ouvert</Etat> : undefined}><BlocDepart bail={location} gerer={gerer} /></PartieRepliee>
+      )}
+
+      {!location.est_demo && afficher.conge && (
+        <PartieRepliee titre="Congé : reprise ou vente du logement" id="conge">
+          <p className="max-w-2xl text-[15px] text-zinc">Vous voulez reprendre le logement pour l'habiter ou y loger un proche, ou le vendre : la lettre de congé, le planning à respecter date par date et, pour une vente, l'offre au locataire avec le prix.</p>
+          <LienBouton href={`/locations/${id}/reprise`} ton="contour" className="mt-3">Préparer un congé : reprise ou vente</LienBouton>
+        </PartieRepliee>
+      )}
+
+      {/* 6. Suppression */}
       {gerer && !location.est_demo && paiements.length === 0 && (
         <Partie titre="Erreur de saisie ?" id="supprimer">
           <details>

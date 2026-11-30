@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
-import { Champ, Etat, Partie, Plaque, classeSaisie, numeroDePlaque } from "@/components/ui";
+import { Champ, Etat, Partie, PartieRepliee, Plaque, classeSaisie, numeroDePlaque } from "@/components/ui";
+import { estEnCours, repartirEnCours } from "@/lib/bail-en-cours";
 import { creerLocation } from "@/lib/actions-locations";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
@@ -22,47 +23,56 @@ export default async function Locations() {
     supabase.from("baux_soldes").select("bail_id, solde_cents").eq("organisation_id", c.organisation.id),
   ]);
   const soldes = new Map((soldesData ?? []).map((s) => [s.bail_id as string, s.solde_cents as number]));
+  // « En cours » : bail actif dont la sortie n'est pas passée. Les baux terminés ne sont plus mêlés à la liste : ils vont sous « Locations terminées ».
+  const { enCours: enCoursListe, terminees } = repartirEnCours(locations, aujourdhuiParis());
+  // Un logement n'est proposé à la location que s'il n'a aucun bail actif : c'est le contrôle de creer_location (statut « actif »).
   const actifs = new Set(locations.filter((l) => l.statut === "actif").map((l) => l.lot_id));
   const libres = ((lotsData ?? []) as Lot[]).filter((l) => !l.est_demo && !actifs.has(l.id) && (l.statut === "vacant" || l.statut === "loue"));
-  const enCours = locations.filter((l) => l.statut === "actif").length;
+  const enCours = enCoursListe.length;
+
+  const ligne = (l: (typeof locations)[number]) => {
+    const solde = soldes.get(l.id) ?? 0;
+    return (
+      <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
+        <Plaque numero={numeroDePlaque(l.lot.adresse, locations.indexOf(l) + 1)} />
+        <div className="min-w-0 flex-1 basis-56">
+          <h3 className="text-[17px] font-semibold leading-snug">
+            <Link href={`/locations/${l.id}`} className="underline-offset-4 hover:text-email hover:underline">{nomLocataires(l)}</Link>
+          </h3>
+          <p className="truncate text-[15px] text-zinc">{l.lot.designation}, {LIBELLE_BAIL[l.type].toLowerCase()} depuis le {dateLongue(l.date_debut)}{l.date_fin ? `, jusqu'au ${dateLongue(l.date_fin)}` : ""}</p>
+        </div>
+        <p className="chiffres text-right text-[15px]">
+          <span className="block font-semibold">{euros(l.loyer_cents + l.charges_cents)} par mois</span>
+          <span className={solde > 100 ? "font-semibold text-tampon" : "text-zinc"}>
+            {solde > 100 ? `${euros(solde)} à recevoir` : solde < 0 ? `${euros(-solde)} d'avance` : "À jour"}
+          </span>
+        </p>
+        {l.est_demo && <Etat ton="marque">Exemple</Etat>}
+        {!estEnCours(l, aujourdhuiParis()) && <Etat>Terminée</Etat>}
+      </li>
+    );
+  };
 
   return (
     <div className="space-y-10">
       <header className="px-1">
         <h1 className="text-[32px] sm:text-[44px]">Locations</h1>
         <p className="mt-2 text-lg text-zinc">
-          {locations.length === 0 ? "Aucune location pour l'instant." : `${enCours} location${enCours > 1 ? "s" : ""} en cours.`}{" "}
+          {locations.length === 0 ? "Aucune location pour l'instant." : enCours === 0 ? "Aucune location en cours." : `${enCours} location${enCours > 1 ? "s" : ""} en cours.`}{" "}
           <Link href="/departs" className="font-semibold text-email underline-offset-4 hover:underline">Voir les départs</Link>
         </p>
       </header>
 
       {locations.length > 0 && (
         <Partie titre="Vos locations">
-          <ul className="divide-y divide-filet">
-            {locations.map((l, i) => {
-              const solde = soldes.get(l.id) ?? 0;
-              return (
-                <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
-                  <Plaque numero={numeroDePlaque(l.lot.adresse, i + 1)} />
-                  <div className="min-w-0 flex-1 basis-56">
-                    <h3 className="text-[17px] font-semibold leading-snug">
-                      <Link href={`/locations/${l.id}`} className="underline-offset-4 hover:text-email hover:underline">{nomLocataires(l)}</Link>
-                    </h3>
-                    <p className="truncate text-[15px] text-zinc">{l.lot.designation}, {LIBELLE_BAIL[l.type].toLowerCase()} depuis le {dateLongue(l.date_debut)}</p>
-                  </div>
-                  <p className="chiffres text-right text-[15px]">
-                    <span className="block font-semibold">{euros(l.loyer_cents + l.charges_cents)} par mois</span>
-                    <span className={solde > 100 ? "font-semibold text-tampon" : "text-zinc"}>
-                      {solde > 100 ? `${euros(solde)} à recevoir` : solde < 0 ? `${euros(-solde)} d'avance` : "À jour"}
-                    </span>
-                  </p>
-                  {l.est_demo && <Etat ton="marque">Exemple</Etat>}
-                  {l.statut === "termine" && <Etat>Terminée</Etat>}
-                </li>
-              );
-            })}
-          </ul>
+          {enCoursListe.length === 0 ? <p className="text-zinc">Aucune location en cours.</p> : <ul className="divide-y divide-filet">{enCoursListe.map(ligne)}</ul>}
         </Partie>
+      )}
+
+      {terminees.length > 0 && (
+        <PartieRepliee titre="Locations terminées" id="terminees" resume={<Etat>{terminees.length}</Etat>}>
+          <ul className="divide-y divide-filet">{terminees.map(ligne)}</ul>
+        </PartieRepliee>
       )}
 
       {peutGerer(c.role) && (
