@@ -15,6 +15,8 @@ export type Recapitulatif = {
   /** Dépenses saisies pour « Tous », réparties entre les logements en gestion (déjà comprises dans la colonne « à votre charge » et le total). */
   repartiesCents: number;
   foncier: Foncier | null; meuble: Meuble | null;
+  /** Compte agence : le récapitulatif est celui d'un seul propriétaire (le « bailleur » ci-dessus), pour son mandat. */
+  mandat?: { numero: number; agence: string; honorairesHtCents: number; tvaCents: number; nbCrg: number; aReaffecter: number };
 };
 
 /** Rassemble les chiffres de l'année. Pur : aucun accès à la base, testable. */
@@ -88,7 +90,7 @@ export async function recapitulatifEnPdf(r: Recapitulatif, habillage?: Habillage
   const bande = logo ? 138 : 112;
   page.drawRectangle({ x: 0, y: HAUTEUR - bande, width: LARGEUR, height: bande, color: MARINE });
   page.drawRectangle({ x: 0, y: HAUTEUR - bande - 4, width: LARGEUR, height: 4, color: accent });
-  texte("RÉCAPITULATIF ANNUEL", MARGE, { police: gras, taille: 9.5, couleur: TEXTE_SUR_ACCENT, y: HAUTEUR - 44 });
+  texte(r.mandat ? `RÉCAPITULATIF ANNUEL, MANDAT N° ${r.mandat.numero}` : "RÉCAPITULATIF ANNUEL", MARGE, { police: gras, taille: 9.5, couleur: TEXTE_SUR_ACCENT, y: HAUTEUR - 44 });
   texte(String(r.annee), MARGE, { police: gras, taille: 38, couleur: BLANC, y: HAUTEUR - 84 });
   let hautNom = HAUTEUR - 50;
   if (logo) {
@@ -102,7 +104,9 @@ export async function recapitulatifEnPdf(r: Recapitulatif, habillage?: Habillage
   nom.forEach((n, i) => droite(n, LARGEUR - MARGE, { police: gras, taille: 12, couleur: BLANC, y: hautNom - 15 * i }));
   coupe(r.bailleur.adresse, normal, 9.5, 250).forEach((l, i) => droite(l, LARGEUR - MARGE, { taille: 9.5, couleur: TEXTE_SUR_ACCENT, y: hautNom - 15 * nom.length - 13 * i }));
   y = HAUTEUR - bande - 30;
-  paragraphe("Ce que vos logements ont rapporté et coûté dans l'année, et de quoi préparer votre déclaration de revenus. Sont comptés les paiements reçus et les dépenses payées en " + r.annee + ".", { couleur: GRIS });
+  paragraphe(r.mandat
+    ? `Ce que les logements de ${r.bailleur.nom} ont rapporté et coûté dans l'année, géré par ${r.mandat.agence} (mandat n° ${r.mandat.numero}), et de quoi préparer sa déclaration de revenus. Sont comptés les paiements reçus et les dépenses payées en ${r.annee}. Ce récapitulatif ne contient que ses logements.`
+    : "Ce que vos logements ont rapporté et coûté dans l'année, et de quoi préparer votre déclaration de revenus. Sont comptés les paiements reçus et les dépenses payées en " + r.annee + ".", { couleur: GRIS });
 
   // --- Trois chiffres -------------------------------------------------------------------------------------------------------------
   y -= 8;
@@ -149,8 +153,12 @@ export async function recapitulatifEnPdf(r: Recapitulatif, habillage?: Habillage
     const somme = (f: (l: LigneLogement) => number) => r.logements.reduce((t, l) => t + f(l), 0);
     [somme((l) => l.loyersCents), somme((l) => l.chargesCents), somme((l) => l.recuperablesCents), somme((l) => l.proprietaireCents)].forEach((c, i) => droite(euros(c), col[i] - 4, { police: gras }));
     y -= 22;
-    if (r.repartiesCents > 0) paragraphe(`Dont ${euros(r.repartiesCents)} de dépenses saisies pour « Tous », réparties entre vos logements en gestion (à parts égales, ou au prorata du prix d'achat ou de la surface quand ils sont renseignés).`, { couleur: GRIS, taille: 9 });
-    if (r.sansLogement.length) paragraphe(`Dépenses sans logement précisé : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Aucun logement en gestion ne peut les recevoir : elles n'entrent pas dans les calculs ci-dessous.`, { couleur: GRIS, taille: 9 });
+    if (r.repartiesCents > 0) paragraphe(r.mandat
+      ? `Dont ${euros(r.repartiesCents)} de dépenses rattachées à ce mandat ou à un immeuble de ce seul propriétaire, réparties entre ses logements (à parts égales, ou au prorata du prix d'achat ou de la surface quand ils sont renseignés).`
+      : `Dont ${euros(r.repartiesCents)} de dépenses saisies pour « Tous », réparties entre vos logements en gestion (à parts égales, ou au prorata du prix d'achat ou de la surface quand ils sont renseignés).`, { couleur: GRIS, taille: 9 });
+    if (r.sansLogement.length) paragraphe(r.mandat
+      ? `Dépenses du mandat qu'aucun logement en gestion ne peut recevoir : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Elles figurent dans le compte rendu de gestion, mais pas dans les calculs ci-dessous.`
+      : `Dépenses sans logement précisé : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Aucun logement en gestion ne peut les recevoir : elles n'entrent pas dans les calculs ci-dessous.`, { couleur: GRIS, taille: 9 });
   }
 
   // --- Location nue ---------------------------------------------------------------------------------------------------------------
@@ -206,6 +214,16 @@ export async function recapitulatifEnPdf(r: Recapitulatif, habillage?: Habillage
     paragraphe(`Recettes encaissées en ${r.annee}, charges comprises : ${euros(m.recettesCents)}.`);
     paragraphe(m.micro.possible ? `Micro-BIC, abattement de ${m.micro.abattementPct} % : revenu imposable de ${euros(m.micro.imposableCents)}.` : `Le micro-BIC n'est pas ouvert : vos recettes dépassent ${euros(m.micro.plafondCents)}.`);
     paragraphe(`Au régime réel, vos ${euros(m.chargesCents)} de dépenses se déduisent, ainsi que l'amortissement du logement et des meubles : ce calcul demande une comptabilité, à confier à un expert-comptable.`, { couleur: GRIS, taille: 9 });
+  }
+
+  // --- Compte agence : honoraires facturés au propriétaire ------------------------------------------------------------------------------
+  if (r.mandat) {
+    titre("Honoraires de gestion");
+    paragraphe(r.mandat.nbCrg === 0
+      ? `Aucun compte rendu de gestion validé en ${r.annee} : aucun honoraire n'est encore facturé pour cette année.`
+      : `Facturés par ${r.mandat.agence} en ${r.annee}, d'après ${r.mandat.nbCrg} compte${r.mandat.nbCrg > 1 ? "s" : ""} rendu${r.mandat.nbCrg > 1 ? "s" : ""} de gestion validé${r.mandat.nbCrg > 1 ? "s" : ""} : ${euros(r.mandat.honorairesHtCents)} hors taxes, TVA ${euros(r.mandat.tvaCents)}, soit ${euros(r.mandat.honorairesHtCents + r.mandat.tvaCents)} TTC.`);
+    paragraphe("Ces honoraires ne sont pas retranchés des chiffres ci-dessus : leur traitement dans la déclaration du propriétaire est à voir avec son conseiller.", { couleur: GRIS, taille: 9 });
+    if (r.mandat.aReaffecter > 0) paragraphe(`${r.mandat.aReaffecter} dépense${r.mandat.aReaffecter > 1 ? "s" : ""} de l'agence ${r.mandat.aReaffecter > 1 ? "restent" : "reste"} à réaffecter à un propriétaire : ${r.mandat.aReaffecter > 1 ? "elles ne figurent" : "elle ne figure"} dans aucun récapitulatif tant que ce n'est pas fait.`, { couleur: GRIS, taille: 9 });
   }
 
   // --- Pied de chaque page : la mention fiscale (dernière page) et la numérotation -----------------------------------------------

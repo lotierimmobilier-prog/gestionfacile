@@ -8,6 +8,7 @@ import { deposerDocument } from "./depot-document";
 import { aujourdhuiParis } from "./dates";
 import { messageMontant, versCentimes } from "./saisie";
 import type { Retour } from "./actions-compte";
+import { lireCible } from "./rapports-agence";
 
 const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
 
@@ -18,15 +19,25 @@ export async function enregistrerDepense(_: Retour, f: FormData): Promise<Retour
   if (montant === null || montant <= 0) return { erreur: messageMontant(texte(f, "montant"), "La dépense doit être un montant positif.", "Indiquez le montant payé. Exemple : 180 ou 180,50.") };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texte(f, "date"))) return { erreur: "Indiquez la date du paiement." };
   const supabase = await supabaseServeur();
-  const { data: depenseId, error } = await supabase.rpc("enregistrer_depense", {
-    p_org: organisation.id, p_lot: texte(f, "lot") || null, p_date: texte(f, "date"), p_libelle: texte(f, "libelle"),
-    p_fournisseur: texte(f, "fournisseur") || null, p_montant_cents: montant, p_categorie: texte(f, "categorie"),
-  });
+  // Compte agence : le menu « Dépense imputée à » (champ « cible ») dit à qui la dépense est imputée, et la base refuse « Tous » (GF350).
+  // Autres comptes : le menu des logements (champ « lot »), vide pour « Tous », comme avant.
+  const cible = f.has("cible") ? lireCible(texte(f, "cible")) : null;
+  if (f.has("cible") && !cible) return { erreur: "Choisissez à quoi la dépense est imputée : un logement, un immeuble, un propriétaire ou les frais de l'agence." };
+  const lotDeLaDepense = cible ? (cible.portee === "logement" ? cible.cible : null) : texte(f, "lot") || null;
+  const { data: depenseId, error } = cible
+    ? await supabase.rpc("enregistrer_depense_rattachee", {
+        p_org: organisation.id, p_portee: cible.portee, p_cible: cible.cible, p_date: texte(f, "date"), p_libelle: texte(f, "libelle"),
+        p_fournisseur: texte(f, "fournisseur") || null, p_montant_cents: montant, p_categorie: texte(f, "categorie"),
+      })
+    : await supabase.rpc("enregistrer_depense", {
+        p_org: organisation.id, p_lot: lotDeLaDepense, p_date: texte(f, "date"), p_libelle: texte(f, "libelle"),
+        p_fournisseur: texte(f, "fournisseur") || null, p_montant_cents: montant, p_categorie: texte(f, "categorie"),
+      });
   if (error) return { erreur: lireErreur(error).message };
   // La facture (PDF ou photo) se joint à la dépense : elle est rangée dans les documents, catégorie « facture », au logement concerné.
   const fichier = f.get("fichier");
   if (fichier instanceof File && fichier.size > 0) {
-    const depot = await deposerDocument(f, { lot: texte(f, "lot") || null }, "facture");
+    const depot = await deposerDocument(f, { lot: lotDeLaDepense }, "facture");
     if (!depot.ok) { revalidatePath("/", "layout"); return { erreur: `La dépense est enregistrée, mais la facture n'a pas pu être jointe : ${depot.erreur} Vous pouvez la déposer dans « Documents ».` }; }
     const lien = await supabase.rpc("rattacher_facture_depense", { p_depense: depenseId as string, p_document: depot.id });
     if (lien.error) { revalidatePath("/", "layout"); return { erreur: `La dépense est enregistrée, mais la facture n'a pas pu lui être rattachée : ${lireErreur(lien.error).message}` }; }
@@ -35,6 +46,23 @@ export async function enregistrerDepense(_: Retour, f: FormData): Promise<Retour
   }
   revalidatePath("/", "layout");
   return { info: "Dépense enregistrée." };
+}
+
+/** Compte agence : rattache une ancienne dépense « Tous » (ou d'un immeuble devenu mixte) à un logement, un immeuble, un propriétaire ou aux frais de l'agence. Tracé, réversible. */
+export async function reaffecterDepense(_: Retour, f: FormData): Promise<Retour> {
+  const cible = lireCible(texte(f, "cible"));
+  if (!cible || cible.portee === "tous") return { erreur: "Choisissez à quoi rattacher cette dépense : un logement, un immeuble, un propriétaire ou les frais de l'agence." };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("reaffecter_depense", { p_depense: texte(f, "depense"), p_portee: cible.portee, p_cible: cible.cible });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: "Dépense réaffectée. Vous pouvez annuler cette réaffectation tant que vous le souhaitez." };
+}
+
+export async function annulerReaffectation(f: FormData) {
+  const supabase = await supabaseServeur();
+  await supabase.rpc("annuler_reaffectation_depense", { p_depense: texte(f, "depense") });
+  revalidatePath("/", "layout");
 }
 
 export async function annulerDepense(f: FormData) {
