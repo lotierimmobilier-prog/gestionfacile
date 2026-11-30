@@ -22,6 +22,7 @@ import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue, periodeLisible } from "@/lib/dates";
 import { ChampFichier } from "@/components/champ-fichier";
 import { PHOTO_MAX_OCTETS } from "@/lib/photo-pdf";
+import { ouvreDroitAide } from "@/lib/aide-logement";
 import { libelleModeReception, MODES_RECEPTION_PREAVIS } from "@/lib/reprise";
 import { estProprietaire, peutGerer } from "@/lib/droits";
 import { LIBELLE_BAIL, lireLocation, nomLocataires } from "@/lib/locations";
@@ -152,7 +153,7 @@ export default async function FicheLocation({ params, searchParams }: {
         </Partie>
       )}
 
-      {gerer && location.statut === "actif" && (
+      {gerer && location.statut === "actif" && ouvreDroitAide(location.type) && (
         <Partie titre="Aide au logement (CAF ou MSA)" id="aide">
           <Formulaire auto action={reglerAideLogement} envoyer="Enregistrer" className="max-w-2xl">
             <input type="hidden" name="bail" value={id} />
@@ -509,7 +510,7 @@ export default async function FicheLocation({ params, searchParams }: {
               <LienBouton href={`/locations/${id}/reprise`} ton="contour" className="mt-3">Préparer un congé : reprise ou vente</LienBouton>
             </div>
           )}
-          {estProprietaire(c.role) && location.statut === "actif" && (
+          {estProprietaire(c.role) && location.statut === "actif" && ouvreDroitAide(location.type) && (
             <div className="mt-6 border-t border-filet pt-5">
               <h3 className="font-semibold">Attestation de loyer pour la CAF</h3>
               <p className="mt-1 max-w-2xl text-[15px] text-zinc">Sur demande du locataire : le formulaire officiel de la CAF ou de la MSA (Cerfa 10842), prérempli avec ce bail. Relisez-le, signez-le, puis envoyez-le vous-même. Elle n'est jamais envoyée automatiquement et seul le propriétaire du compte peut la délivrer.</p>

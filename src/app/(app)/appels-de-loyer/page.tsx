@@ -2,6 +2,7 @@ import { Formulaire } from "@/components/formulaires";
 import { adresseDe } from "@/components/logements";
 import { Bouton, Carte, Champ, Etat, Message, Partie, classeSaisie } from "@/components/ui";
 import { lancerAppels } from "@/lib/actions-appels";
+import { aideRetenue } from "@/lib/aide-logement";
 import { decalerMois, moisParDefaut, moisValide } from "@/lib/appels-de-loyer";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue, moisAnnee } from "@/lib/dates";
@@ -12,7 +13,7 @@ import { supabaseServeur } from "@/lib/supabase/serveur";
 export const metadata = { title: "Appels de loyer" };
 
 type Ligne = {
-  id: string; aide_organisme: "caf" | "msa" | null; aide_cents: number;
+  id: string; type: string; aide_organisme: "caf" | "msa" | null; aide_cents: number;
   lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null };
   bail_parties: { locataires: { prenom: string; nom: string; email: string | null } }[];
 };
@@ -27,7 +28,7 @@ export default async function AppelsDeLoyer({ searchParams }: { searchParams: Pr
   const gerer = peutGerer(c.role);
   const supabase = await supabaseServeur();
   const [{ data: b }, { data: e }] = await Promise.all([
-    supabase.from("baux").select("id, aide_organisme, aide_cents, lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom, email))")
+    supabase.from("baux").select("id, type, aide_organisme, aide_cents, lots(designation, adresse, code_postal, ville), bail_parties(locataires(prenom, nom, email))")
       .eq("organisation_id", c.organisation.id).eq("statut", "actif").eq("est_demo", false).order("created_at"),
     supabase.from("echeances_etat").select("id, bail_id, loyer_cents, charges_cents, date_echeance").eq("organisation_id", c.organisation.id).eq("nature", "loyer").eq("periode_debut", mois),
   ]);
@@ -41,7 +42,7 @@ export default async function AppelsDeLoyer({ searchParams }: { searchParams: Pr
     const ech = echeances.get(x.id);
     const adresses = x.bail_parties.map((p) => p.locataires.email?.trim()).filter(Boolean);
     const total = ech ? ech.loyer_cents + ech.charges_cents : 0;
-    const aide = ech && x.aide_organisme && x.aide_cents > 0 ? Math.min(x.aide_cents, total) : 0;
+    const aide = ech && aideRetenue(x.type, x.aide_organisme, x.aide_cents) ? Math.min(x.aide_cents, total) : 0;
     return { x, ech, adresses, total, aide, envoye: envoyeLe.get(x.id) ?? null,
       noms: x.bail_parties.map((p) => [p.locataires.prenom, p.locataires.nom].filter(Boolean).join(" ")).join(" et ") || "Locataire" };
   });

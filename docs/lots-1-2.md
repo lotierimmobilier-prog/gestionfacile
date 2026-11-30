@@ -708,3 +708,10 @@ Migration 51 : table `options_pro` (supplément mensuel TTC en centimes, 0 = inc
 - **À régler (une fois)** : chez Stripe, créer la clé secrète et un webhook vers `https://quittancio.fr/api/stripe/webhook` (événements `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`). Saisir `STRIPE_CLE_SECRETE` et `STRIPE_WEBHOOK_SECRET` dans l'administration (nécessite `SUPABASE_SERVICE_ROLE_KEY` sur le serveur) **ou** comme variables Hostinger de même nom (le webhook a de toute façon besoin de `SUPABASE_SERVICE_ROLE_KEY`).
 - Tant que la clé n'est pas réglée, la page Offre garde la « demande » d'offre (rien n'est facturé).
 - Pas encore : portail client Stripe (factures, carte), options Pro facturées, TVA automatique.
+
+## Corrections de la campagne de tests : biens, aide au logement, préavis (2026-11-30)
+
+- **Page Biens** : le menu « Statut » de chaque logement est relié à `id + statut` (clé React). Après un enregistrement ou l'ajout d'un logement, le menu reprend la valeur à jour au lieu d'afficher l'ancienne.
+- **Aide au logement** : seuls les baux d'habitation (vide, meublé, mobilité, étudiant) y ouvrent droit (`ouvreDroitAide`, `src/lib/aide-logement.ts`). Pour un garage ou parking, un bail commercial ou professionnel, la fiche de la location n'affiche plus les blocs « Aide au logement (CAF ou MSA) » ni « Attestation de loyer pour la CAF » ; la page « Appels de loyer » et l'envoi groupé (dont celui du 25) ignorent toute aide enregistrée (`aideRetenue`) ; l'enregistrement d'une aide sur un tel bail est refusé côté serveur.
+- **Préavis** : un préavis reçu dont la fin n'est pas passée, sur une location active, crée dans « À faire » la tâche « Préavis de [locataire] : fin le JJ/MM, fixer l'état des lieux de sortie » (`src/lib/preavis-a-faire.ts`), « Bientôt » à 7 jours ou moins, avec un lien vers la fiche.
+- Tests : `src/lib/__tests__/corrections-d.test.ts` (données fictives). Aucune migration.

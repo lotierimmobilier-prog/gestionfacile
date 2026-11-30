@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
 import { adresseDe } from "@/components/logements";
+import { aideRetenue } from "./aide-logement";
 import { composerAppelLoyer } from "./appel-loyer";
 import { bailleurDuLot } from "./bailleur";
 import { montantsParLocataire, partsDuBail, repartirMontant } from "./colocation";
@@ -33,10 +34,10 @@ export type Trace = { bailId: string; organisationId: string; echeanceId: string
 /** Un bail : la quittance du mois qui s'achève (s'il a été payé) et l'appel de loyer du mois suivant, un PDF par locataire, envoyés par e-mail. */
 export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: LigneGroupe, bilan: BilanGroupes, tracer: (t: Trace) => Promise<void>, apercu?: { pdf?: Uint8Array }): Promise<void> {
     const [{ data: b }, { data: ech }] = await Promise.all([
-      client.from("baux").select("mode_charges, lot_id, aide_organisme, aide_cents, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
+      client.from("baux").select("type, mode_charges, lot_id, aide_organisme, aide_cents, lots(designation, adresse, code_postal, ville), bail_parties(quote_part_bp, locataires(id, prenom, nom, email))").eq("id", l.bail_id).single(),
       client.from("echeances_etat").select("id, periode_debut, periode_fin, date_echeance, loyer_cents, charges_cents, paye_cents, statut, reste_cents, en_retard").eq("bail_id", l.bail_id).eq("nature", "loyer"),
     ]);
-    const bail = b as unknown as { mode_charges: "provision" | "forfait"; lot_id: string; aide_organisme: "caf" | "msa" | null; aide_cents: number; lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null }; bail_parties: { quote_part_bp: number | null; locataires: { id: string; prenom: string; nom: string; email: string | null } }[] };
+    const bail = b as unknown as { type: string; mode_charges: "provision" | "forfait"; lot_id: string; aide_organisme: "caf" | "msa" | null; aide_cents: number; lots: { designation: string; adresse: string | null; code_postal: string | null; ville: string | null }; bail_parties: { quote_part_bp: number | null; locataires: { id: string; prenom: string; nom: string; email: string | null } }[] };
     const echeances = (ech ?? []) as Echeance[];
     const courante = echeances.find((e) => e.id === l.echeance_courante) ?? null;
     const suivante = echeances.find((e) => e.id === l.echeance_suivante);
@@ -52,7 +53,7 @@ export async function envoyerBailGroupe(client: SupabaseClient, org: Org, l: Lig
     const repartition = partsDuBail(locataires);
     const partsAppel = montantsParLocataire(suivante.loyer_cents, suivante.charges_cents, locataires);
     const partsQuittance = courante ? montantsParLocataire(courante.loyer_cents, courante.charges_cents, locataires) : null;
-    const aideBail = bail.aide_organisme && bail.aide_cents > 0 ? { organisme: bail.aide_organisme, cents: bail.aide_cents } : null;
+    const aideBail = aideRetenue(bail.type, bail.aide_organisme, bail.aide_cents);
     const aides = aideBail && repartition ? repartirMontant(aideBail.cents, repartition) : null;
     const reliquats = repartition ? repartirMontant(arrieres, repartition) : null;
     const payes = courante && repartition ? repartirMontant(courante.paye_cents, repartition) : null;

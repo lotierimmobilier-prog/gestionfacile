@@ -1,5 +1,6 @@
 "use server";
 
+import { ouvreDroitAide } from "./aide-logement";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -254,6 +255,10 @@ export async function reglerAideLogement(_: Retour, f: FormData): Promise<Retour
   if (cents === null) return { erreur: "Le montant de l'aide n'est pas lisible. Exemple : 250 ou 250,50." };
   const organisme = texte(f, "organisme");
   const supabase = await supabaseServeur();
+  if (cents > 0) {
+    const { data: bail } = await supabase.from("baux").select("type").eq("id", texte(f, "bail")).maybeSingle();
+    if (bail && !ouvreDroitAide(bail.type as string)) return { erreur: "L'aide au logement ne concerne que les baux d'habitation : elle n'existe pas pour un garage, un local commercial ou professionnel." };
+  }
   const { error } = await supabase.rpc("regler_aide_logement", { p_bail: texte(f, "bail"), p_organisme: cents > 0 ? organisme || "caf" : null, p_cents: cents });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath(`/locations/${texte(f, "bail")}`);
