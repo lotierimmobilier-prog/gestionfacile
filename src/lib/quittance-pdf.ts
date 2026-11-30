@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { blocAdresse } from "./adresse-postale";
+import { FOND_PALE, FORET, BRUME, TRAIT, accentDe } from "./pdf-charte";
 import { couleurDe, logoDe, mentionsDe, signatureDe, tailleLogo, tamponDe, type Habillage } from "./logo-pdf";
 import { mentionsLegales, type Marque } from "./marque";
 import { NOM_PRODUIT } from "./produit";
@@ -8,9 +9,9 @@ import type { Quittance } from "./quittance";
 /** Contenu d'un document A4 : un titre, des paragraphes, un tableau de montants, une mention finale. */
 export type ContenuPdf = { titre: string; paragraphes: string[]; lignes: [string, string][]; mention: string };
 
-const MARINE = rgb(1 / 255, 19 / 255, 49 / 255);
+const MARINE = FORET; // nom d'origine conservé : c'est la couleur du texte (désormais le vert forêt)
 const NOIR = rgb(0, 0, 0), MM = 72 / 25.4;
-const GRIS = rgb(85 / 255, 98 / 255, 116 / 255);
+const GRIS = BRUME;
 
 /** Coupe un texte en lignes qui tiennent dans la largeur donnée. */
 function couper(texte: string, police: PDFFont, taille: number, largeur: number): string[] {
@@ -49,9 +50,7 @@ async function dessiner(q: ContenuPdf, bailleur: { nom: string; adresse: string 
   let page = pdf.addPage([595.28, 841.89]);
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const gras = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const accent = couleur && /^#[0-9a-f]{6}$/i.test(couleur)
-    ? rgb(parseInt(couleur.slice(1, 3), 16) / 255, parseInt(couleur.slice(3, 5), 16) / 255, parseInt(couleur.slice(5, 7), 16) / 255)
-    : rgb(4 / 255, 118 / 255, 192 / 255);
+  const accent = accentDe(couleur);
   const bandeau = () => page.drawRectangle({ x: 0, y: 841.89 - 7, width: 595.28, height: 7, color: accent });
   const marge = 20 * MM, largeur = 595.28 - 2 * marge;
   const ecrire = (t: string, x: number, y: number, o: { police?: PDFFont; taille?: number; couleur?: ReturnType<typeof rgb> } = {}) =>
@@ -99,7 +98,7 @@ async function dessiner(q: ContenuPdf, bailleur: { nom: string; adresse: string 
     const hauteurLignes = q.lignes.reduce((h, [libelle]) => h + (libelle.startsWith("Total") ? 39 : 26) * e, 0) + 14 * e;
     if (y - hauteurLignes < basContenu + hauteurFin) nouvellePage();
     page.drawSvgPath(`M 8 0 H ${largeur - 8} Q ${largeur} 0 ${largeur} 8 V ${hauteurLignes - 8} Q ${largeur} ${hauteurLignes} ${largeur - 8} ${hauteurLignes} H 8 Q 0 ${hauteurLignes} 0 ${hauteurLignes - 8} V 8 Q 0 0 8 0 Z`,
-      { x: marge, y: y + 14 * e + 2, color: rgb(0.953, 0.973, 0.988) });
+      { x: marge, y: y + 14 * e + 2, color: FOND_PALE });
     y -= 6 * e;
     for (const [libelle, montant] of q.lignes) {
       const total = libelle.startsWith("Total"), fort = total || libelle === "Reste dû";
@@ -117,7 +116,7 @@ async function dessiner(q: ContenuPdf, bailleur: { nom: string; adresse: string 
       const h = Math.max(lg.length, lv.length) * pas + 16 * e;
       // La dernière ligne reste avec la mention et la signature : elles ne se retrouvent jamais seules sur une page.
       if (y - h < basContenu + (i === q.lignes.length - 1 ? hauteurFin : 0)) nouvellePage();
-      page.drawLine({ start: { x: marge, y: y + 12 * e }, end: { x: marge + largeur, y: y + 12 * e }, thickness: 0.5, color: rgb(0.88, 0.9, 0.93) });
+      page.drawLine({ start: { x: marge, y: y + 12 * e }, end: { x: marge + largeur, y: y + 12 * e }, thickness: 0.5, color: TRAIT });
       lg.forEach((t, k) => ecrire(t, marge + 16, y - k * pas, { police: gras, taille: tailleLigne }));
       lv.forEach((t, k) => ecrire(t, xV, y - k * pas, { taille: tailleLigne }));
       y -= h;
@@ -139,7 +138,7 @@ async function dessiner(q: ContenuPdf, bailleur: { nom: string; adresse: string 
 
   const pages = pdf.getPages();
   pages.forEach((pg, i) => {
-    pg.drawLine({ start: { x: marge, y: hautPied }, end: { x: marge + largeur, y: hautPied }, thickness: 0.5, color: rgb(0.88, 0.9, 0.93) });
+    pg.drawLine({ start: { x: marge, y: hautPied }, end: { x: marge + largeur, y: hautPied }, thickness: 0.5, color: TRAIT });
     lignesMentions.forEach((t, k) => pg.drawText(t, { x: marge, y: hautPied - 11 - k * 9.5, size: 7.5, font: normal, color: GRIS }));
     pg.drawText(net(`Document établi avec ${NOM_PRODUIT}`), { x: marge, y: 24, size: 8, font: normal, color: GRIS });
     if (pages.length > 1) { const t = `Page ${i + 1} sur ${pages.length}`; pg.drawText(t, { x: marge + largeur - normal.widthOfTextAtSize(t, 8), y: 24, size: 8, font: normal, color: GRIS }); }
