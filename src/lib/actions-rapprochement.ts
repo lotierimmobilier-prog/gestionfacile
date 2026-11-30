@@ -40,11 +40,16 @@ export async function importerReleve(_: Retour, f: FormData): Promise<Retour> {
 export async function rapprocherLigne(_: Retour, f: FormData): Promise<Retour> {
   if (!texte(f, "bail")) return { erreur: "Choisissez la location qui a reçu ce paiement." };
   const supabase = await supabaseServeur();
-  const { error } = await supabase.rpc("rapprocher_ligne", { p_ligne: texte(f, "ligne"), p_bail: texte(f, "bail"), p_forcer: f.get("forcer") === "on" });
+  // « Payé par » : le locataire par défaut. La case « Versement mensuel de l'aide » n'existe que pour la CAF et la MSA ; décochée, l'aide prévue ne bouge pas.
+  const payeur = ["locataire", "caf", "msa", "autre"].includes(texte(f, "payeur")) ? texte(f, "payeur") : "locataire";
+  const { error } = await supabase.rpc("rapprocher_ligne", {
+    p_ligne: texte(f, "ligne"), p_bail: texte(f, "bail"), p_forcer: f.get("forcer") === "on", p_payeur: payeur, p_mensuel: f.get("mensuel") === "on",
+  });
   if (error) return { erreur: lireErreur(error).message };
   revalidatePath("/", "layout");
-  // La ligne quitte la liste : le message passe par l'adresse pour ne pas disparaître avec elle.
-  redirect("/rapprochement?ok=ligne#a-traiter");
+  // La ligne quitte la liste : le message passe par l'adresse pour ne pas disparaître avec elle. Un repère change à chaque rapprochement :
+  // sans lui, deux rapprochements de suite mènent à la même adresse, la page ne se renouvelle pas et le bouton reste sur « Un instant… ».
+  redirect(`/rapprochement?ok=ligne&r=${Date.now().toString(36)}#a-traiter`);
 }
 
 export async function ignorerLigne(f: FormData) {

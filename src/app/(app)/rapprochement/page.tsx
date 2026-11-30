@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChampFichier } from "@/components/champ-fichier";
+import { ChoixPayeur } from "@/components/choix-payeur";
 import { Formulaire } from "@/components/formulaires";
 import { Bouton, Carte, Etat, Message, Partie, classeSaisie } from "@/components/ui";
 import { deconnecterBanque, demarrerConnexionBancaire, synchroniserMaintenant } from "@/lib/actions-synchro";
@@ -10,7 +11,7 @@ import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { peutGerer } from "@/lib/droits";
 import { lireCandidats, type LigneEnBase } from "@/lib/rapprochement";
-import { TAILLE_MAX, paiementSemblable, proposer, type PaiementSaisi } from "@/lib/releve";
+import { TAILLE_MAX, organismeDuLibelle, paiementSemblable, proposer, type PaiementSaisi } from "@/lib/releve";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
@@ -18,7 +19,7 @@ export const metadata = { title: "Rapprochement bancaire" };
 
 const LIMITE = 200;
 
-export default async function Rapprochement({ searchParams }: { searchParams: Promise<{ ok?: string; faits?: string; echecs?: string; banque?: string }> }) {
+export default async function Rapprochement({ searchParams }: { searchParams: Promise<{ ok?: string; r?: string; faits?: string; echecs?: string; banque?: string }> }) {
   const q = await searchParams;
   const c = await contexte();
   const supabase = await supabaseServeur();
@@ -149,16 +150,18 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
                       <p className="chiffres text-lg font-semibold">{euros(l.montant_cents)} <span className="text-[15px] font-normal text-zinc">le {dateLongue(l.date_operation)}</span></p>
                       <p className="break-words text-[15px] text-zinc">{l.libelle || "Sans libellé"}</p>
                       {dbl && <p className="mt-1"><Etat ton="alerte">Peut-être déjà saisi à la main</Etat> <span className="text-sm text-zinc">Un paiement de {euros(dbl.montantCents)} est enregistré le {dateLongue(dbl.date)} pour {noms.get(dbl.bailId) ?? "une location"}.</span></p>}
-                      {p && !dbl && <p className="mt-1"><Etat ton={p.sur === "nom et montant" ? "ok" : "alerte"}>{p.sur === "nom et montant" ? "Correspondance sûre" : p.sur === "nom" ? "Le nom correspond, pas le montant" : "Le montant correspond, pas le nom"}</Etat></p>}
+                      {p && !dbl && <p className="mt-1"><Etat ton={p.sur === "nom et montant" ? "ok" : "alerte"}>{p.sur === "nom et montant" ? "Correspondance sûre" : p.sur === "aide" ? "Correspond à l'aide au logement prévue" : p.sur === "nom" ? "Le nom correspond, pas le montant" : "Le montant correspond, pas le nom"}</Etat></p>}
                     </div>
                     {gerer && (
                       <div className="flex flex-wrap items-start gap-3">
-                        <Formulaire key={`${l.id}-${p?.bailId ?? ""}`} action={rapprocherLigne} envoyer="Rapprocher" className="flex flex-wrap items-end gap-3 space-y-0!">
+                        {/* Une clé propre à chaque entrée : l'état du formulaire (bouton « Un instant… », message) ne passe jamais d'une ligne à l'autre. */}
+                        <Formulaire key={`${l.id}-${p?.bailId ?? ""}-${p?.sur ?? ""}`} action={rapprocherLigne} envoyer="Rapprocher" className="flex flex-wrap items-end gap-3 space-y-0!">
                           <input type="hidden" name="ligne" value={l.id} />
                           <select name="bail" aria-label={`Location pour ${euros(l.montant_cents)} du ${dateLongue(l.date_operation)}`} defaultValue={p?.bailId ?? ""} className={`${classeSaisie} w-full max-w-72`}>
                             <option value="">Choisir la location…</option>
                             {candidats.map((x) => <option key={x.bailId} value={x.bailId}>{x.locataires}, {x.designation}</option>)}
                           </select>
+                          <ChoixPayeur initial={organismeDuLibelle(l.libelle) ?? "locataire"} intitule={`${euros(l.montant_cents)} du ${dateLongue(l.date_operation)}`} />
                           {dbl && <label className="flex basis-full items-start gap-2 text-sm"><input type="checkbox" name="forcer" className="mt-0.5 h-4 w-4 accent-(--color-email)" /><span>C'est un autre paiement</span></label>}
                         </Formulaire>
                         <form action={ignorerLigne}><input type="hidden" name="ligne" value={l.id} />
