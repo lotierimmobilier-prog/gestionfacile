@@ -29,7 +29,7 @@ const CHAPITRES = [
     ecran: <><p className="mb-3 text-lg font-semibold">Loyers</p>{ligneLoyer("Camille D.", "650,00 €", "Payé", "text-[#0f7a3d]")}{ligneLoyer("Léa R.", "480,00 €", "Payé", "text-[#0f7a3d]")}{ligneLoyer("Sam P.", "720,00 €", "En retard", "text-[#b4281d]")}</> },
   { titre: "Documenter", texte: "Quittance, révision, relance, attestation pour la CAF : les documents se préparent à partir du bail, à vos couleurs.",
     ecran: <><p className="mb-3 text-lg font-semibold">Documents</p>
-      <div className="rounded-lg border border-filet bg-page p-4 text-[13px] leading-relaxed shadow-[0_12px_24px_-16px_rgba(1,19,49,0.4)]"><b className="mb-1 block text-[15px]">Quittance de loyer</b>Reçu de Camille Durand, 700,00 €, novembre.<hr className="my-2 border-filet" />Loyer 650,00 €<br />Charges 50,00 €</div>
+      <div className="rounded-lg border border-filet bg-page p-4 text-[13px] leading-relaxed shadow-[0_12px_24px_-16px_rgba(29,58,43,0.4)]"><b className="mb-1 block text-[15px]">Quittance de loyer</b>Reçu de Camille Durand, 700,00 €, novembre.<hr className="my-2 border-filet" />Loyer 650,00 €<br />Charges 50,00 €</div>
       <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-filet bg-page px-3.5 py-3 text-[15px]"><span>Attestation CAF<span className="block text-[13px] text-zinc">Cerfa 10842, préremplie</span></span><span className="font-semibold text-email">Voir</span></div></> },
   { titre: "Automatiser", texte: "Avis d'échéance, quittances, alertes de retard, révision : vous choisissez ce qui part tout seul, et vous gardez la main.",
     ecran: <><p className="mb-3 text-lg font-semibold">Automatismes</p>{interrupteur("Avis d'échéance", true)}{interrupteur("Quittance dès le paiement", true)}{interrupteur("Alerte de retard", true)}{interrupteur("Révision du loyer", false)}</> },
@@ -83,8 +83,8 @@ export default async function Accueil() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-70"
           style={{ backgroundImage: "linear-gradient(var(--color-filet) 1px, transparent 1px), linear-gradient(90deg, var(--color-filet) 1px, transparent 1px)", backgroundSize: "44px 44px", maskImage: "radial-gradient(70% 80% at 72% 30%, #000 5%, transparent 75%)", WebkitMaskImage: "radial-gradient(70% 80% at 72% 30%, #000 5%, transparent 75%)" }} />
         <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-          <div>
-            <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-email-fonce">Logiciel de gestion locative pour les propriétaires</p>
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold text-email-fonce">Logiciel de gestion locative pour les propriétaires</p>
             <div className="mt-3"><TitreVivant debut="Vos loyers se suivent" mot="tout seuls." /></div>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc sm:text-xl">
               {NOM_PRODUIT} prépare les avis d'échéance, les quittances, la révision du loyer et les charges. Vous relisez, vous validez.
@@ -95,7 +95,7 @@ export default async function Accueil() {
             </div>
             <p className="mt-5 text-[15px] text-zinc">Gratuit jusqu'à {gratuit}, sans limite de durée. Aucune carte bancaire demandée.</p>
           </div>
-          <LoyersEnDirect />
+          <div className="min-w-0"><LoyersEnDirect /></div>
         </div>
       </section>
 

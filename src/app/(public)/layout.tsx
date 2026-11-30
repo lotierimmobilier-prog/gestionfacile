@@ -8,12 +8,12 @@ export default function PagesPubliques({ children }: { children: React.ReactNode
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-5 md:px-10">
       <header className="flex items-center justify-between gap-3 py-4 sm:py-6">
         <Link href="/" className="shrink-0 [&_img]:h-6! sm:[&_img]:h-[34px]!"><LogoProduit /></Link>
-        <nav className="flex items-center gap-3 whitespace-nowrap text-[15px] font-medium sm:gap-6 sm:text-[16px]">
-          <Link href="/guides" className="hidden underline-offset-4 hover:underline sm:inline">Guides</Link>
-          <Link href="/pour-les-pros" className="underline-offset-4 hover:underline"><span className="sm:hidden">Pros</span><span className="hidden sm:inline">Pour les pros</span></Link>
-          {ARTICLES.length > 0 && <Link href="/blog" className="hidden underline-offset-4 hover:underline sm:inline">Blog</Link>}
-          <Link href="/connexion" className="underline-offset-4 hover:underline"><span className="sm:hidden">Connexion</span><span className="hidden sm:inline">Se connecter</span></Link>
-          <Link href="/inscription" className="degrade rounded-full px-4 py-2.5 font-semibold sm:px-5"><span className="sm:hidden">S'inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
+        <nav className="flex items-center gap-2.5 whitespace-nowrap text-[14px] font-medium min-[420px]:gap-3 min-[420px]:text-[15px] sm:gap-4 sm:text-[15px] lg:gap-6 lg:text-[16px]">
+          <Link href="/guides" className="hidden underline-offset-4 hover:underline md:inline">Guides</Link>
+          <Link href="/pour-les-pros" className="underline-offset-4 hover:underline max-[380px]:hidden"><span className="sm:hidden">Pros</span><span className="hidden sm:inline">Pour les pros</span></Link>
+          {ARTICLES.length > 0 && <Link href="/blog" className="hidden underline-offset-4 hover:underline md:inline">Blog</Link>}
+          <Link href="/connexion" className="underline-offset-4 hover:underline max-[340px]:hidden"><span className="sm:hidden">Connexion</span><span className="hidden sm:inline">Se connecter</span></Link>
+          <Link href="/inscription" className="degrade rounded-full px-3.5 py-2.5 font-semibold min-[420px]:px-4 sm:px-5"><span className="sm:hidden">S'inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
         </nav>
       </header>
       <main className="flex-1 py-8 md:py-12">{children}</main>

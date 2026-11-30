@@ -30,7 +30,7 @@ export function Chapitres({ chapitres }: { chapitres: Chapitre[] }) {
         ))}
       </div>
       <div className="mx-auto w-full max-w-[340px]" aria-hidden="true">
-        <div className="relative aspect-[9/18] rounded-[38px] bg-encre p-2.5 shadow-[0_40px_70px_-30px_rgba(1,19,49,0.55)]">
+        <div className="relative aspect-[9/18] rounded-[38px] bg-encre p-2.5 shadow-[0_40px_70px_-30px_rgba(29,58,43,0.55)]">
           <div className="relative h-full overflow-hidden rounded-[30px] bg-lave">
             {chapitres.map((c, i) => (
               <div key={c.titre} className={`absolute inset-0 px-5 pb-5 pt-8 transition-all duration-700 ${i === actif ? "translate-y-0 scale-100 opacity-100" : "translate-y-6 scale-[0.98] opacity-0"}`}>{c.ecran}</div>
