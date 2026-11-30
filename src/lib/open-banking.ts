@@ -23,8 +23,18 @@ export function construireJwt(appId: string, clePriveePem: string, maintenantS =
   return `${entete}.${corps}.${b64url(signature)}`;
 }
 
-/** La clé privée peut arriver avec des « \n » littéraux (variable d'environnement sur une ligne). */
-export const normaliserPem = (brut: string) => brut.trim().replace(/\\n/g, "\n");
+/**
+ * Remet une clé privée au format PEM attendu par OpenSSL. Selon l'endroit où elle a été saisie (hébergeur, variable d'environnement), ses retours à la ligne
+ * peuvent être devenus des « \n » littéraux, des espaces, ou avoir disparu : on ne garde que l'en-tête, le corps en base64 et le pied, et on remet le corps
+ * en lignes de 64 caractères. Un texte qui n'est pas un PEM est rendu tel quel.
+ */
+export const normaliserPem = (brut: string) => {
+  const t = brut.trim().replace(/\\n/g, "\n");
+  const m = t.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
+  if (!m) return t;
+  const corps = m[2].replace(/[^A-Za-z0-9+/=]/g, "");
+  return `-----BEGIN ${m[1]}-----\n${(corps.match(/.{1,64}/g) ?? []).join("\n")}\n-----END ${m[1]}-----\n`;
+};
 
 const jour = 86_400_000;
 /** Échéance demandée : ce que la banque autorise, sans dépasser 180 jours ; 90 jours si elle ne le dit pas. */
