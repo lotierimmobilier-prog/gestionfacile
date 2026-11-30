@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { synchroniserToutes } from "@/lib/banque-synchro";
+import { passerRappelsAssurance } from "@/lib/assurance-auto";
 import { annoncerRetards, rapprocherAutomatiquement, reviserAutomatiquement } from "@/lib/automatisations";
 import { envoyerGroupes } from "@/lib/envoi-groupe";
 import { annoncerDocumentsPartages, annoncerPaiements, envoyerAutomatiques } from "@/lib/envois-auto";
@@ -27,8 +28,9 @@ export async function POST(requete: Request) {
   const groupes = await etape("groupes", () => envoyerGroupes(service));
   const envois = await etape("envois", () => envoyerAutomatiques(service));
   const relances = await etape("relances", () => passerRelancesAutomatiques());
+  const assurances = await etape("assurances", () => passerRappelsAssurance(service));
   const documents = await etape("documents", () => annoncerDocumentsPartages(service));
   const paiements = await etape("paiements", () => annoncerPaiements(service));
   const retards = await etape("retards", () => annoncerRetards(service));
-  return Response.json({ banque, rapprochement, revisions, groupes, envois, relances, documents, paiements, retards });
+  return Response.json({ banque, rapprochement, revisions, groupes, envois, relances, assurances, documents, paiements, retards });
 }

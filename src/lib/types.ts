@@ -29,6 +29,8 @@ export type Bail = {
   revision_clause: boolean; irl_trimestre: number | null; prochaine_revision: string | null;
   /** Aide au logement (CAF ou MSA) : dernier montant connu, repris comme prévision pour le mois suivant. */
   aide_organisme?: "caf" | "msa" | null; aide_cents?: number; aide_maj_le?: string | null;
+  /** Date jusqu'à laquelle l'attestation d'assurance habitation reçue du locataire est valable ; vide : aucune attestation notée. */
+  assurance_fin?: string | null;
 };
 export type EcheanceEtat = {
   id: string; bail_id: string; lot_id: string; periode_debut: string; periode_fin: string; date_echeance: string;

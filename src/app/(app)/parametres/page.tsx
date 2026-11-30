@@ -3,7 +3,7 @@ import { ChampsAdresse } from "@/components/champs-adresse";
 import { ChampsIdentite } from "@/components/champs-identite";
 import { ChampsNomAdresse } from "@/components/champs-nom-adresse";
 import { Formulaire } from "@/components/formulaires";
-import { reglerDelaisRelances, reglerRelancesAuto } from "@/lib/actions-locations";
+import { reglerDelaisRelances, reglerRappelAssurance, reglerRelancesAuto } from "@/lib/actions-locations";
 import { delierLiaison, demanderCodeLiaison, enregistrerBailleur, enregistrerCoordonneesPaiement, reglerAlertes, reglerEnvois, reglerLiaison } from "@/lib/actions-parcours";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
 import { annulerInvitation, changerRoleMembre, inviterMembre, retirerMembre } from "@/lib/actions-equipe";
@@ -23,13 +23,15 @@ export default async function Parametres() {
   const c = await contexte();
   const supabase = await supabaseServeur();
   const { data: membres } = await supabase.from("organisation_membres").select("user_id, role").eq("organisation_id", c.organisation.id);
-  const [{ data: niveauxLus }, { data: relancesAutoOuvertes }, { data: reglage }] = await Promise.all([
+  const [{ data: niveauxLus }, { data: relancesAutoOuvertes }, { data: reglage }, { data: reglageAlertes }] = await Promise.all([
     supabase.rpc("relances_delais_du_compte", { p_org: c.organisation.id }),
     supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "envois_automatiques" }),
     supabase.from("reglages_relances").select("automatique").eq("organisation_id", c.organisation.id).maybeSingle(),
+    supabase.from("reglages_alertes").select("rappel_assurance").eq("organisation_id", c.organisation.id).maybeSingle(),
   ]);
   const niveaux = niveauxLus as { niveau: number; jours: number; jours_defaut: number; libelle: string; recommande: boolean; personnalise: boolean }[] | null;
   const relancesAuto = reglage?.automatique ?? false;
+  const rappelAssurance = reglageAlertes?.rappel_assurance ?? false;
   const liaisonDispo = Boolean(process.env.SIGNABAIL_WEBHOOK_SECRET || process.env.CONSTATIO_WEBHOOK_SECRET);
   const [{ data: liaisonActuelle }, { data: liaisonRecue }, { data: etatLiaison }] = liaisonDispo ? await Promise.all([
     supabase.from("reglages_liaison").select("signabail_actif, constatio_actif, partage_auto").eq("organisation_id", c.organisation.id).maybeSingle(),
@@ -318,6 +320,23 @@ export default async function Parametres() {
           </Formulaire>
         ) : !relancesAutoOuvertes ? (
           <p className="mt-4 max-w-2xl text-[15px] text-zinc">Aujourd'hui, vous préparez chaque relance d'un clic depuis la fiche de la location. L'envoi automatique fait partie des offres Plus et Pro Agence. <a href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</a></p>
+        ) : null}
+      </Partie>
+
+      <Partie titre="Assurance des locataires" id="assurance">
+        <p className="max-w-2xl text-[15px] text-zinc">Le locataire d'un logement loué avec un bail d'habitation doit justifier de son assurance habitation à la remise des clés, puis chaque année à la demande du propriétaire. Quittancio peut la lui demander à votre place : 30 jours après le début du bail, puis chaque année, ou 30 jours avant la fin de l'attestation que vous avez notée. Trois rappels au plus, espacés de 14 jours, jusqu'à ce que vous notiez la nouvelle attestation sur la fiche de la location.</p>
+        {relancesAutoOuvertes && peutGerer(c.role) ? (
+          <Formulaire auto key={String(rappelAssurance)} action={reglerRappelAssurance} envoyer="Enregistrer" className="mt-5 max-w-2xl border-t border-filet pt-5">
+            <input type="hidden" name="org" value={c.organisation.id} />
+            <p><Etat ton={rappelAssurance ? "ok" : "neutre"}>{rappelAssurance ? "Rappel automatique activé" : "Rappel automatique désactivé"}</Etat></p>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="actif" defaultChecked={rappelAssurance} className="mt-1 h-5 w-5 accent-(--color-email)" />
+              <span><span className="font-semibold">Demander l'attestation d'assurance automatiquement</span><br />
+                <span className="text-[15px] text-zinc">Seuls les baux d'habitation sont concernés. Le locataire répond à votre message en joignant son attestation.</span></span>
+            </label>
+          </Formulaire>
+        ) : !relancesAutoOuvertes ? (
+          <p className="mt-4 max-w-2xl text-[15px] text-zinc">Sans rappel automatique, vous suivez les attestations sur chaque fiche de location et vous les demandez d'un clic. Le rappel automatique fait partie des offres Plus et Pro Agence. <a href="/abonnement" className="font-semibold text-email underline-offset-4 hover:underline">Voir les offres</a></p>
         ) : null}
       </Partie>
 

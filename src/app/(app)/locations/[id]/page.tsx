@@ -11,10 +11,11 @@ import { bpVersPourcent, partsDuBail, partsEgales, repartirMontant } from "@/lib
 import { envoyerMessageLocataire } from "@/lib/actions-messages";
 import { libelleCategorie, formaterTaille } from "@/lib/depot-pdf";
 import { VisionneusePdf } from "@/components/visionneuse-pdf";
-import { envoyerDocument } from "@/lib/actions-courriels";
+import { demanderAttestation, envoyerDocument } from "@/lib/actions-courriels";
+import { etatAssurance } from "@/lib/assurance";
 import { BlocRegularisation, BlocRevision } from "@/components/revision";
 import { Champ, Etat, LienBouton, Partie, classeSaisie } from "@/components/ui";
-import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, enregistrerPreavis, modifierLocataire, noterRecommande, reglerAideLogement, retirerPreavis, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
+import { annulerPaiement, creerAccesLocataire, encaisser, enregistrerRelance, enregistrerPreavis, modifierLocataire, noterAssurance, noterRecommande, reglerAideLogement, retirerPreavis, revoquerAccesLocataire, supprimerLocation } from "@/lib/actions-locations";
 import { LIBELLE_RELANCE, NIVEAU_RECOMMANDE, type Relance, type RelanceDue } from "@/lib/relances";
 import { enregistrerMandatSepa } from "@/lib/actions-banque";
 import { encaisserDepot } from "@/lib/actions-pro";
@@ -158,6 +159,30 @@ export default async function FicheLocation({ params, searchParams }: {
           )}
         </Partie>
       )}
+
+      {gerer && location.statut === "actif" && !location.est_demo && ouvreDroitAide(location.type) && (() => {
+        const assurance = etatAssurance(location.assurance_fin, aujourdhuiParis());
+        return (
+          <Partie titre="Assurance du locataire" id="assurance">
+            <p className="max-w-2xl text-[15px] text-zinc">Le locataire d'un logement loué avec un bail d'habitation doit justifier de son assurance habitation à la remise des clés, puis une fois par an, à la demande du propriétaire. Notez ici la date de fin de l'attestation qu'il vous remet : Quittancio vous prévient avant qu'elle n'arrive à terme.</p>
+            <p className="mt-3"><Etat ton={assurance.code === "valable" ? "ok" : assurance.code === "bientot" ? "neutre" : "bloquant"}>{assurance.libelle}</Etat></p>
+            <Formulaire auto key={location.assurance_fin ?? "aucune"} action={noterAssurance} envoyer="Enregistrer" className="mt-4 max-w-2xl">
+              <input type="hidden" name="bail" value={id} />
+              <Champ libelle="Attestation valable jusqu'au" aide="Laissez vide si vous n'avez pas encore d'attestation.">
+                <input name="fin" type="date" defaultValue={location.assurance_fin ?? ""} className={classeSaisie} />
+              </Champ>
+            </Formulaire>
+            {location.locataires.some((l) => l.email) && (
+              <Formulaire action={demanderAttestation} envoyer="Demander l'attestation au locataire" className="mt-5 max-w-2xl border-t border-filet pt-5">
+                <input type="hidden" name="bail" value={id} />
+                <Champ libelle="Adresse e-mail du locataire" aide="Il répond à votre message en joignant son attestation.">
+                  <input name="destinataire" type="email" required defaultValue={location.locataires.find((l) => l.email)?.email ?? ""} className={classeSaisie} />
+                </Champ>
+              </Formulaire>
+            )}
+          </Partie>
+        );
+      })()}
 
       {gerer && location.statut === "actif" && ouvreDroitAide(location.type) && (
         <Partie titre="Aide au logement (CAF ou MSA)" id="aide">

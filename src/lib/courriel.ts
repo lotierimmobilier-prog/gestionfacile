@@ -144,6 +144,19 @@ export function courrielRevision(d: { bailleur: string; logement: string }): Cou
   return { objet: "Révision annuelle de votre loyer", texte: `Bonjour,\n\nVous trouverez ci-joint la lettre de révision annuelle du loyer du logement situé ${d.logement}.\n\n${pied(d.bailleur)}` };
 }
 
+/**
+ * Au locataire : demande de son attestation d'assurance habitation. Fondement : le locataire d'un bail d'habitation (bail mobilité compris)
+ * justifie de son assurance à la remise des clés puis une fois par an, à la demande du propriétaire (Service-Public, fiche vérifiée le 16/04/2025).
+ * `finLe` : fin de validité de l'attestation déjà reçue, si on en a une.
+ */
+export function courrielAssurance(d: { bailleur: string; logement: string; finLe?: string | null }): Courriel {
+  const deja = d.finLe ? `La dernière attestation que j'ai reçue est valable jusqu'au ${dateLongue(d.finLe)}. ` : "";
+  return {
+    objet: "Votre attestation d'assurance habitation",
+    texte: `Bonjour,\n\nVous occupez le logement situé ${d.logement}. Le locataire d'un logement loué avec un bail d'habitation doit justifier de son assurance habitation (au minimum les risques locatifs : incendie, explosion, dégât des eaux) à la remise des clés, puis une fois par an, à la demande du propriétaire.\n\n${deja}Pourriez-vous me faire parvenir votre attestation d'assurance en cours de validité ? Il suffit de répondre à ce message en joignant le document.\n\n${pied(d.bailleur)}`,
+  };
+}
+
 /** Au locataire : la régularisation des charges est en pièce jointe et déposée dans son espace. */
 export function courrielRegularisation(d: { bailleur: string; logement: string }): Courriel {
   return { objet: "Régularisation des charges", texte: `Bonjour,\n\nVous trouverez ci-joint le décompte de régularisation des charges du logement situé ${d.logement}, avec le détail du calcul. Il est aussi déposé dans votre espace locataire, où vous pouvez le retrouver à tout moment.\n\n${pied(d.bailleur)}` };

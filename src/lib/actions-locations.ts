@@ -222,6 +222,27 @@ export async function reglerRelancesAuto(_: Retour, f: FormData): Promise<Retour
   return { info: actif ? "Relances automatiques activées. Le premier passage aura lieu demain matin." : "Relances automatiques désactivées." };
 }
 
+/** Note la date de fin de l'attestation d'assurance reçue du locataire (vide : efface). */
+export async function noterAssurance(_: Retour, f: FormData): Promise<Retour> {
+  const fin = texte(f, "fin");
+  if (fin && !/^\d{4}-\d{2}-\d{2}$/.test(fin)) return { erreur: "Indiquez la date de fin de validité de l'attestation. Exemple : 31/12/2027" };
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("noter_assurance", { p_bail: texte(f, "bail"), p_fin: fin || null });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: fin ? "Attestation notée." : "Date effacée : l'attestation est de nouveau à demander." };
+}
+
+/** Option du compte : rappel annuel automatique de l'attestation d'assurance aux locataires. */
+export async function reglerRappelAssurance(_: Retour, f: FormData): Promise<Retour> {
+  const actif = f.get("actif") === "on";
+  const supabase = await supabaseServeur();
+  const { error } = await supabase.rpc("regler_rappel_assurance", { p_org: texte(f, "org"), p_actif: actif });
+  if (error) return { erreur: lireErreur(error).message };
+  revalidatePath("/", "layout");
+  return { info: actif ? "Rappel d'assurance activé. Le premier passage aura lieu demain matin." : "Rappel d'assurance désactivé." };
+}
+
 /** Délais des quatre lettres de relance, propres au compte. Champ « retablir » : retour aux délais par défaut. */
 export async function reglerDelaisRelances(_: Retour, f: FormData): Promise<Retour> {
   const supabase = await supabaseServeur();

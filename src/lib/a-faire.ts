@@ -15,6 +15,8 @@ export type EtatCompte = {
   departs?: { bailId: string; locataire: string; dateLimite: string; enRetard: boolean }[];
   /** Préavis reçus et en cours (déjà triés par date de fin) : l'état des lieux de sortie est à fixer. */
   preavis?: { bailId: string; locataire: string; fin: string; jours: number; titre: string }[];
+  /** Attestations d'assurance habitation à demander ou à renouveler (une ligne par location). */
+  assurances?: { bailId: string; locataire: string; titre: string; expiree: boolean }[];
   /** Documents de Signabail ou Constatio refusés ces derniers jours (espace plein, fichier trop lourd…). */
   documentsRefuses?: number;
   /** Le bailleur n'a pas d'adresse : ses quittances partiraient sans l'identifier. */
@@ -71,6 +73,11 @@ export function listeAFaire(etat: EtatCompte): Tache[] {
   if (etat.releves) {
     taches.push({ code: "releve_a_rapprocher", ton: "info", titre: `${etat.releves} entrée${etat.releves > 1 ? "s" : ""} de votre relevé à rapprocher`,
       detail: "Chaque virement reçu doit être rattaché au bon locataire pour enregistrer le paiement.", action: "Rapprocher", href: "/rapprochement" });
+  }
+  for (const a of etat.assurances ?? []) {
+    taches.push({ code: `assurance_${a.bailId}`, ton: a.expiree ? "alerte" : "info", etiquette: a.expiree ? "À demander" : "Bientôt",
+      titre: a.titre, detail: "Le locataire doit justifier de son assurance habitation chaque année, à votre demande.",
+      action: "Voir l'assurance", href: `/locations/${a.bailId}#assurance` });
   }
   for (const pr of etat.preavis ?? []) {
     taches.push({ code: `preavis_${pr.bailId}`, ton: pr.jours <= 7 ? "alerte" : "info", etiquette: pr.jours <= 7 ? "Bientôt" : undefined,

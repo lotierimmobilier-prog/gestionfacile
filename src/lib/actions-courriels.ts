@@ -3,10 +3,14 @@
 import { revalidatePath } from "next/cache";
 import type { Retour } from "./actions-compte";
 import { createHash } from "node:crypto";
-import { adresseValable, courrielDecompte, courrielQuittance, courrielRegularisation, courrielRelance, courrielRevision } from "./courriel";
+import { adresseDe } from "@/components/logements";
+import { adresseValable, courrielAssurance, courrielDecompte, courrielQuittance, courrielRegularisation, courrielRelance, courrielRevision } from "./courriel";
 import { envoyerCourriel } from "./courriel-envoi";
 import { pdfDecompte, pdfQuittance, pdfRegularisation, pdfRelance, pdfRevision } from "./documents";
 import { lireErreur } from "./erreurs";
+import { lireLocation } from "./locations";
+import { contexte } from "./session";
+import { supabaseServeur } from "./supabase/serveur";
 
 /** Envoie une quittance, un reçu ou une lettre de relance au locataire, et garde la trace de l'envoi. */
 export async function envoyerDocument(_: Retour, f: FormData): Promise<Retour> {
@@ -59,4 +63,25 @@ export async function envoyerDocument(_: Retour, f: FormData): Promise<Retour> {
   if (!envoi.reussi) return { erreur: "L'e-mail n'est pas parti. Réessayez dans quelques minutes ; si le problème continue, téléchargez le document." };
   if (error) return { erreur: lireErreur(error).message };
   return { info: `E-mail envoyé à ${a}.${depose ? " Le décompte est aussi déposé dans l'espace du locataire." : ""}` };
+}
+
+/** Demande son attestation d'assurance habitation au locataire, tout de suite (en plus du rappel automatique). Pas de pièce jointe : il répond avec son document. */
+export async function demanderAttestation(_: Retour, f: FormData): Promise<Retour> {
+  const bail = String(f.get("bail") ?? ""), a = String(f.get("destinataire") ?? "").trim().toLowerCase();
+  if (!adresseValable(a)) return { erreur: "Indiquez l'adresse e-mail du locataire. Exemple : camille.durand@exemple.fr" };
+  const location = await lireLocation(bail);
+  if (!location) return { erreur: "Cette location est introuvable." };
+  const supabase = await supabaseServeur();
+  const { data: peut } = await supabase.rpc("peut_gerer_bail", { p_bail: bail });
+  if (!peut) return { erreur: "Votre rôle ne permet pas cette action." };
+  const c = await contexte();
+  const nom = c.marque?.raison_sociale || c.organisation.nom;
+  const message = courrielAssurance({ bailleur: nom, logement: adresseDe(location.lot) || location.lot.designation, finLe: location.assurance_fin });
+  const envoi = await envoyerCourriel({ ...message, a, bailleur: nom, repondreA: c.marque?.email_contact || c.email });
+  if (envoi.nonConfigure) return { erreur: "L'envoi d'e-mails n'est pas encore activé sur ce site. Écrivez au locataire depuis votre messagerie." };
+  const { error } = await supabase.rpc("tracer_envoi", { p_bail: bail, p_nature: "assurance", p_reference: bail, p_destinataire: a, p_objet: message.objet, p_reussi: envoi.reussi });
+  if (error) console.error("tracer_envoi", error.code);
+  revalidatePath(`/locations/${bail}`);
+  if (!envoi.reussi) return { erreur: "L'e-mail n'est pas parti. Réessayez dans quelques minutes." };
+  return { info: `Demande envoyée à ${a}.` };
 }

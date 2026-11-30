@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Places, Registre } from "@/components/logements";
 import { Carte, Etat, LienBouton, Partie } from "@/components/ui";
 import { listeAFaire } from "@/lib/a-faire";
+import { tachesAssurance } from "@/lib/assurance";
 import { tachesPreavis } from "@/lib/preavis-a-faire";
 import { FENETRE_BIENTOT_JOURS, joursAvant } from "@/lib/rappels";
 import { RAPPEL_JOURS, joursRestants } from "@/lib/open-banking";
@@ -48,6 +49,13 @@ export default async function TableauDeBord() {
     return l && l.statut === "actif" && !l.est_demo ? [{ bailId: l.id, locataire: nomLocataires(l), finPreavis: x.fin_preavis as string }] : [];
   }), aujourdhui);
 
+  // Attestations d'assurance habitation manquantes ou arrivant à terme (vue : baux d'habitation en cours, selon les règles de la base).
+  const { data: assurancesLues } = await supabase.from("assurances_a_suivre").select("bail_id, assurance_fin").eq("organisation_id", c.organisation.id).limit(20);
+  const assurances = tachesAssurance((assurancesLues ?? []).flatMap((x) => {
+    const l = locations.find((b) => b.id === x.bail_id);
+    return l ? [{ bailId: l.id, locataire: nomLocataires(l), fin: (x.assurance_fin as string | null) ?? null }] : [];
+  }), aujourdhui);
+
   const { count: aRapprocher } = await supabase.from("releves_lignes").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("statut", "a_traiter");
 
   const { data: autorisations } = await supabase.from("connexions_bancaires_visibles").select("banque, statut, valide_jusqu_au").eq("organisation_id", c.organisation.id).in("statut", ["active", "expiree"]);
@@ -65,7 +73,7 @@ export default async function TableauDeBord() {
   const { data: rappelsLus } = await supabase.from("rappels").select("id, titre, echeance").eq("organisation_id", c.organisation.id).is("fait_le", null).lte("echeance", new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) + FENETRE_BIENTOT_JOURS)).toISOString().slice(0, 10)).order("echeance").limit(10);
   const rappels = ((rappelsLus ?? []) as { id: string; titre: string; echeance: string }[]).map((x) => ({ id: x.id, titre: x.titre, jours: joursAvant(x.echeance, aujourdhui) }));
   const { count: demandesLocataires } = await supabase.from("interventions").select("id", { count: "exact", head: true }).eq("organisation_id", c.organisation.id).eq("statut", "demande");
-  const taches = listeAFaire({ rappels, demandesLocataires: demandesLocataires ?? 0, retards, departs, preavis, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, documentsRefuses: documentsRefuses ?? 0, revisions: revisions ?? 0,
+  const taches = listeAFaire({ rappels, demandesLocataires: demandesLocataires ?? 0, retards, departs, preavis, assurances, releves: aRapprocher ?? 0, banques, paiementAConfigurer, bailleurAConfigurer, documentsRefuses: documentsRefuses ?? 0, revisions: revisions ?? 0,
     lotsReels: lots.filter((l) => !l.est_demo).length, lotsExemple: lots.filter((l) => l.est_demo).length,
     quota: c.quota, joursEssai, peutGerer: peutGerer(c.role),
   });
