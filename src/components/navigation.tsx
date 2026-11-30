@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { X, Menu as IconeMenu, ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
 
-type Entree = { href: string; libelle: string; Icone: typeof LayoutDashboard };
+type Entree = { href: string; libelle: string; Icone: typeof LayoutDashboard; /** Libellé court pour la barre du téléphone. */ court?: string };
 type Groupe = { titre: string | null; entrees: Entree[] };
 
 // Le menu est rangé par usage : on retrouve d'un coup d'œil où aller, au lieu de lire douze lignes pareilles.
@@ -16,18 +16,18 @@ const GROUPES: Groupe[] = [
     { href: "/locataires", libelle: "Locataires", Icone: Users },
   ] },
   { titre: "Argent", entrees: [
-    { href: "/loyers", libelle: "Loyers", Icone: Wallet }, { href: "/appels-de-loyer", libelle: "Appels de loyer", Icone: Send }, { href: "/rapprochement", libelle: "Rapprochement", Icone: ArrowLeftRight },
+    { href: "/loyers", libelle: "Loyers", Icone: Wallet }, { href: "/appels-de-loyer", libelle: "Appels de loyer", court: "Appels", Icone: Send }, { href: "/rapprochement", libelle: "Rapprochement", court: "Rappro.", Icone: ArrowLeftRight },
     { href: "/depenses", libelle: "Dépenses", Icone: Receipt }, { href: "/rentabilite", libelle: "Rentabilité", Icone: TrendingUp }, { href: "/rapports", libelle: "Rapports", Icone: BarChart3 },
   ] },
   { titre: "Au quotidien", entrees: [
     { href: "/taches", libelle: "Tâches", Icone: ListTodo }, { href: "/travaux", libelle: "Travaux", Icone: Hammer },
-    { href: "/carnet", libelle: "Carnet d'adresses", Icone: BookUser }, { href: "/documents", libelle: "Documents", Icone: FolderOpen },
+    { href: "/carnet", libelle: "Carnet d'adresses", court: "Carnet", Icone: BookUser }, { href: "/documents", libelle: "Documents", Icone: FolderOpen },
   ] },
 ];
 
 // Entrées réservées à l'édition Pro.
 const GROUPE_PRO: Groupe = { titre: "Agence", entrees: [
-  { href: "/proprietaires", libelle: "Propriétaires", Icone: UserRound }, { href: "/mandats", libelle: "Mandats", Icone: ScrollText }, { href: "/crg", libelle: "CRG", Icone: FileText },
+  { href: "/proprietaires", libelle: "Propriétaires", court: "Proprios", Icone: UserRound }, { href: "/mandats", libelle: "Mandats", Icone: ScrollText }, { href: "/crg", libelle: "CRG", Icone: FileText },
   { href: "/banque", libelle: "Banque", Icone: Landmark }, { href: "/assurances", libelle: "GLI", Icone: ShieldCheck },
 ] };
 
@@ -36,8 +36,6 @@ const GROUPE_COMPTE: Groupe = { titre: "Compte", entrees: [
 ] };
 
 const CLE_MENU = "quittancio_menu_replie";
-/** Les quatre accès toujours visibles sur téléphone. */
-const ACCES_RAPIDES = ["/tableau-de-bord", "/loyers", "/locations", "/biens"];
 
 /**
  * Menu principal. Sur téléphone : une barre en bas d'écran. Sur ordinateur : un menu à gauche, qu'on replie en icônes
@@ -53,75 +51,42 @@ export function Navigation({ pro = false }: { pro?: boolean }) {
   const groupes = [...GROUPES, ...(pro ? [GROUPE_PRO] : []), GROUPE_COMPTE];
   const entrees = groupes.flatMap((g) => g.entrees);
   const actifDe = (href: string) => chemin === href || chemin.startsWith(`${href}/`);
-  // Téléphone : les accès fixes (le quotidien), le reste dans « Menu ».
-  const principales = ACCES_RAPIDES.map((h) => entrees.find((e) => e.href === h)).filter((e): e is Entree => Boolean(e));
-  const ailleurs = !principales.some((e) => actifDe(e.href)) && entrees.some((e) => actifDe(e.href));
-  const [ouvert, setOuvert] = useState(false);
-  const fermer = useRef<HTMLButtonElement>(null);
-  // Le menu se referme quand on change de page ; il se ferme à la touche Échap ; la page dessous ne défile pas pendant qu'il est ouvert.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setOuvert(false); }, [chemin]);
+  // Téléphone : la barre défile par pages de cinq touches ; les flèches n'apparaissent que s'il y a une suite de ce côté.
+  const barre = useRef<HTMLElement>(null);
+  const [fleches, setFleches] = useState({ gauche: false, droite: true });
+  const majFleches = () => {
+    const b = barre.current; if (!b) return;
+    setFleches({ gauche: b.scrollLeft > 8, droite: b.scrollLeft + b.clientWidth < b.scrollWidth - 8 });
+  };
+  const defiler = (sens: 1 | -1) => barre.current?.scrollBy({ left: sens * barre.current.clientWidth * 0.8, behavior: "smooth" });
+  // La page courante est ramenée au centre de la barre, à chaque changement de page.
   useEffect(() => {
-    if (!ouvert) return;
-    const touche = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
-    document.addEventListener("keydown", touche);
-    const avant = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    fermer.current?.focus();
-    return () => { document.removeEventListener("keydown", touche); document.body.style.overflow = avant; };
-  }, [ouvert]);
+    const b = barre.current; if (!b) return;
+    const actif = b.querySelector<HTMLElement>("[aria-current=page]");
+    if (actif) b.scrollTo({ left: Math.max(0, actif.offsetLeft - (b.clientWidth - actif.offsetWidth) / 2), behavior: "auto" });
+    majFleches();
+  }, [chemin]);
   return (
     <>
-      {/* Téléphone : quatre accès fixes pour l'essentiel, et « Menu » qui ouvre tout le reste, rangé par rubrique, en grosses touches. Plus de barre à faire défiler. */}
-      <nav aria-label="Menu principal" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-filet bg-page px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden">
-        {principales.map(({ href, libelle, Icone }) => {
-          const actif = actifDe(href);
-          return (
-            <Link key={href} href={href} aria-current={actif ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium ${actif ? "text-email" : "text-zinc hover:text-encre"}`}>
-              <Icone className="h-6 w-6" aria-hidden="true" />
-              {libelle}
-            </Link>
-          );
-        })}
-        <button type="button" onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-expanded={ouvert}
-          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium ${ailleurs ? "text-email" : "text-zinc hover:text-encre"}`}>
-          <IconeMenu className="h-6 w-6" aria-hidden="true" />
-          Menu
-        </button>
-      </nav>
-
-      {ouvert && (
-        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-30 flex flex-col bg-page md:hidden">
-          <div className="flex items-center justify-between border-b border-filet px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
-            <p className="text-xl font-bold">Menu</p>
-            <button type="button" ref={fermer} onClick={() => setOuvert(false)} aria-label="Fermer le menu" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-lave">
-              <X className="h-6 w-6" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            {groupes.filter((g) => g.entrees.length > 0).map((g) => (
-              <section key={g.titre ?? "accueil"} className="mt-5">
-                {g.titre && <h2 className="px-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-zinc">{g.titre}</h2>}
-                <ul className="grid grid-cols-2 gap-2.5">
-                  {g.entrees.map(({ href, libelle, Icone }) => {
-                    const actif = actifDe(href);
-                    return (
-                      <li key={href}>
-                        <Link href={href} aria-current={actif ? "page" : undefined}
-                          className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-3 text-[15px] font-medium ${actif ? "border-email bg-email-pale text-email" : "border-filet bg-page text-encre active:bg-lave"}`}>
-                          <Icone className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                          <span className="min-w-0">{libelle}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Téléphone : une barre en bas, qui défile par « pages » de cinq touches : elle s'arrête toujours pile sur une touche entière (jamais coupée en deux),
+          un fondu et une flèche montrent qu'il y a une suite, et la page courante est recentrée toute seule. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-filet bg-page pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden">
+        <nav ref={barre} aria-label="Menu principal" onScroll={majFleches}
+          className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {entrees.map(({ href, libelle, court, Icone }) => {
+            const actif = actifDe(href);
+            return (
+              <Link key={href} href={href} aria-current={actif ? "page" : undefined}
+                className={`flex min-h-16 w-1/5 shrink-0 snap-start flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-medium leading-none ${actif ? "text-email" : "text-zinc active:text-encre"}`}>
+                <span className={`flex h-8 w-12 items-center justify-center rounded-full ${actif ? "bg-email-pale" : ""}`}><Icone className="h-6 w-6" aria-hidden="true" /></span>
+                <span className="whitespace-nowrap">{court ?? libelle}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        {fleches.gauche && <button type="button" onClick={() => defiler(-1)} aria-label="Menu : touches précédentes" className="absolute inset-y-0 left-0 flex w-7 items-center justify-start bg-gradient-to-r from-page via-page/90 to-transparent pl-1 text-email"><ChevronLeft className="h-6 w-6" aria-hidden="true" /></button>}
+        {fleches.droite && <button type="button" onClick={() => defiler(1)} aria-label="Menu : touches suivantes" className="absolute inset-y-0 right-0 flex w-7 items-center justify-end bg-gradient-to-l from-page via-page/90 to-transparent pr-1 text-email"><ChevronRight className="h-6 w-6" aria-hidden="true" /></button>}
+      </div>
 
       {/* Ordinateur : une colonne blanche, des titres de rubrique discrets, une barre de couleur sur la page courante. */}
       <aside className={`sticky top-6 mt-8 hidden max-h-[calc(100vh-3rem)] shrink-0 self-start overflow-y-auto rounded-(--radius-carte) border border-filet bg-page md:mt-10 md:block ${replie ? "w-16" : "w-60"}`}>
