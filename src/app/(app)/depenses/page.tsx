@@ -8,6 +8,7 @@ import { aujourdhuiParis, dateLongue } from "@/lib/dates";
 import { PHOTO_MAX_OCTETS } from "@/lib/photo-pdf";
 import { CATEGORIES_DEPENSE, libelleCategorie, type Depense } from "@/lib/depenses";
 import { peutGerer } from "@/lib/droits";
+import { lotsASaisir } from "@/lib/lots-actifs";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 import type { Lot } from "@/lib/types";
@@ -20,10 +21,12 @@ export default async function Depenses() {
   const annee = aujourdhuiParis().slice(0, 4);
   const [{ data: d }, { data: l }] = await Promise.all([
     supabase.from("depenses").select("*").eq("organisation_id", c.organisation.id).order("date_paiement", { ascending: false }).limit(200),
-    supabase.from("lots").select("id, designation, est_demo").eq("organisation_id", c.organisation.id).order("created_at"),
+    supabase.from("lots").select("id, designation, est_demo, statut").eq("organisation_id", c.organisation.id).order("created_at"),
   ]);
   const depenses = (d ?? []) as Depense[];
-  const lots = ((l ?? []) as Pick<Lot, "id" | "designation" | "est_demo">[]).filter((x) => !x.est_demo);
+  const lots = ((l ?? []) as Pick<Lot, "id" | "designation" | "est_demo" | "statut">[]).filter((x) => !x.est_demo);
+  // Le menu de saisie ne propose que les logements en gestion ; les dépenses déjà enregistrées gardent le nom de leur logement, même vendu.
+  const lotsAChoisir = lotsASaisir(lots);
   const nomLot = (id: string | null) => lots.find((x) => x.id === id)?.designation;
   const deLAnnee = depenses.filter((x) => !x.annulee_le && x.date_paiement.startsWith(annee));
   const total = deLAnnee.reduce((s, x) => s + x.montant_cents, 0);
@@ -54,10 +57,10 @@ export default async function Depenses() {
                   ))}
                 </select>
               </Champ>
-              <Champ libelle="Logement concerné" aide="Laissez « Tous » pour une dépense qui ne concerne pas un logement précis. Une charge récupérable doit être rattachée à son logement pour entrer dans sa régularisation.">
+              <Champ libelle="Logement concerné" aide="Laissez « Tous » pour une dépense commune : elle est répartie entre vos logements en gestion, à parts égales ou au prorata du prix d'achat ou de la surface quand ils sont renseignés. Une charge récupérable doit être rattachée à son logement pour entrer dans sa régularisation.">
                 <select name="lot" className={classeSaisie} defaultValue="">
                   <option value="">Tous</option>
-                  {lots.map((x) => <option key={x.id} value={x.id}>{x.designation}</option>)}
+                  {lotsAChoisir.map((x) => <option key={x.id} value={x.id}>{x.designation}</option>)}
                 </select>
               </Champ>
             </div>

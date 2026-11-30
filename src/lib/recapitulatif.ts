@@ -4,29 +4,31 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { euros } from "./argent";
 import { dateLongue } from "./dates";
 import { couleurDe, logoDe, tailleLogo, type Habillage } from "./logo-pdf";
-import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type Bilan, type Foncier, type Meuble, type ParametreFiscal } from "./fiscal";
+import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type Bilan, type CreditsAnnee, type Foncier, type Meuble, type ParametreFiscal } from "./fiscal";
 
 export type LigneLogement = { designation: string; meuble: boolean; loyersCents: number; chargesCents: number; recuperablesCents: number; proprietaireCents: number };
 export type Recapitulatif = {
   annee: number; bailleur: { nom: string; adresse: string };
   loyersCents: number; chargesCents: number; depensesCents: number;
   logements: LigneLogement[]; sansLogement: { libelle: string; cents: number }[];
+  /** Dépenses saisies pour « Tous », réparties entre les logements en gestion (déjà comprises dans la colonne « à votre charge » et le total). */
+  repartiesCents: number;
   foncier: Foncier | null; meuble: Meuble | null;
 };
 
 /** Rassemble les chiffres de l'année. Pur : aucun accès à la base, testable. */
-export function composerRecapitulatif(bilan: Bilan, parametres: ParametreFiscal[], bailleur: { nom: string; adresse: string }): Recapitulatif {
+export function composerRecapitulatif(bilan: Bilan, parametres: ParametreFiscal[], bailleur: { nom: string; adresse: string }, credits: CreditsAnnee = {}): Recapitulatif {
   const logements = bilan.lots.map((l) => {
     const d = totauxDepenses(l.depenses);
     return { designation: l.designation, meuble: l.meuble, loyersCents: l.loyers_cents, chargesCents: l.charges_cents, recuperablesCents: d.recuperable, proprietaireCents: d.proprietaire };
   });
   const sansLogement = Object.entries(bilan.depenses_sans_logement).map(([code, cents]) => ({ libelle: libelleCategorie(code), cents }));
   return {
-    annee: bilan.annee, bailleur, logements, sansLogement,
+    annee: bilan.annee, bailleur, logements, sansLogement, repartiesCents: bilan.lots.reduce((s, l) => s + (l.reparties_cents ?? 0), 0),
     loyersCents: logements.reduce((s, l) => s + l.loyersCents, 0),
     chargesCents: logements.reduce((s, l) => s + l.chargesCents, 0),
     depensesCents: bilan.lots.reduce((s, l) => s + totauxDepenses(l.depenses).total, 0) + sansLogement.reduce((s, x) => s + x.cents, 0),
-    foncier: calculerFoncier(bilan, parametres), meuble: calculerMeuble(bilan, parametres),
+    foncier: calculerFoncier(bilan, parametres, credits), meuble: calculerMeuble(bilan, parametres, credits),
   };
 }
 
@@ -146,7 +148,8 @@ export async function recapitulatifEnPdf(r: Recapitulatif, habillage?: Habillage
     const somme = (f: (l: LigneLogement) => number) => r.logements.reduce((t, l) => t + f(l), 0);
     [somme((l) => l.loyersCents), somme((l) => l.chargesCents), somme((l) => l.recuperablesCents), somme((l) => l.proprietaireCents)].forEach((c, i) => droite(euros(c), col[i] - 4, { police: gras }));
     y -= 22;
-    if (r.sansLogement.length) paragraphe(`Dépenses sans logement précisé : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Elles n'entrent pas dans les calculs ci-dessous.`, { couleur: GRIS, taille: 9 });
+    if (r.repartiesCents > 0) paragraphe(`Dont ${euros(r.repartiesCents)} de dépenses saisies pour « Tous », réparties entre vos logements en gestion (à parts égales, ou au prorata du prix d'achat ou de la surface quand ils sont renseignés).`, { couleur: GRIS, taille: 9 });
+    if (r.sansLogement.length) paragraphe(`Dépenses sans logement précisé : ${r.sansLogement.map((x) => `${x.libelle.toLowerCase()} ${euros(x.cents)}`).join(", ")}. Aucun logement en gestion ne peut les recevoir : elles n'entrent pas dans les calculs ci-dessous.`, { couleur: GRIS, taille: 9 });
   }
 
   // --- Location nue ---------------------------------------------------------------------------------------------------------------

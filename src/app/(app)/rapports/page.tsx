@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Carte, Etat, Message, Partie } from "@/components/ui";
 import { euros } from "@/lib/argent";
+import { lireBilan } from "@/lib/bilan";
+import { creditsDeLAnnee } from "@/lib/credits-annee";
 import { aujourdhuiParis } from "@/lib/dates";
-import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type Bilan, type ParametreFiscal } from "@/lib/fiscal";
-import { calculerRentabilite, pourcentLisible } from "@/lib/rentabilite";
+import { calculerFoncier, calculerMeuble, libelleCategorie, totauxDepenses, type ParametreFiscal } from "@/lib/fiscal";
+import { calculerRentabilite, pourcentLisible, type BailRentabilite } from "@/lib/rentabilite";
 import { contexte } from "@/lib/session";
 import { supabaseServeur } from "@/lib/supabase/serveur";
 
@@ -15,21 +17,25 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
   const demandee = Number((await searchParams).annee);
   const annee = Number.isInteger(demandee) && demandee >= courante - 5 && demandee <= courante ? demandee : courante;
   const supabase = await supabaseServeur();
-  const [{ data: k }, { data: p }, { data: exportOuvert }, { data: prixLus }] = await Promise.all([
-    supabase.rpc("bilan_annuel", { p_org: c.organisation.id, p_annee: annee }),
+  const [{ bilan: lu }, { data: p }, { data: exportOuvert }, { data: prixLus }, credits, { data: bauxLus }] = await Promise.all([
+    lireBilan(supabase, c.organisation.id, annee),
     supabase.from("parametres_fiscaux").select("*"),
     supabase.rpc("a_fonctionnalite", { p_org: c.organisation.id, p_code: "export_comptable" }),
     supabase.from("lots").select("id, prix_achat_cents").eq("organisation_id", c.organisation.id).not("prix_achat_cents", "is", null),
+    creditsDeLAnnee(supabase, c.organisation.id, annee),
+    supabase.from("baux").select("lot_id, date_debut, date_fin, loyer_cents").eq("organisation_id", c.organisation.id).eq("est_demo", false).lte("date_debut", `${annee}-12-31`).or(`date_fin.is.null,date_fin.gte.${annee}-01-01`),
   ]);
   const prixAchat = new Map(((prixLus ?? []) as { id: string; prix_achat_cents: number }[]).map((x) => [x.id, x.prix_achat_cents]));
-  const bilan = (k ?? { annee, lots: [], depenses_sans_logement: {} }) as Bilan;
+  const bilan = lu ?? { annee, lots: [], depenses_sans_logement: {} };
+  const bauxDuLot = (lotId: string): BailRentabilite[] => ((bauxLus ?? []) as (BailRentabilite & { lot_id: string })[]).filter((b) => b.lot_id === lotId);
   const parametres = (p ?? []) as ParametreFiscal[];
-  const foncier = calculerFoncier(bilan, parametres), meuble = calculerMeuble(bilan, parametres);
+  const foncier = calculerFoncier(bilan, parametres, credits), meuble = calculerMeuble(bilan, parametres, credits);
   const sansLogement = Object.entries(bilan.depenses_sans_logement);
   const totalLoyers = bilan.lots.reduce((s, l) => s + l.loyers_cents, 0), totalCharges = bilan.lots.reduce((s, l) => s + l.charges_cents, 0);
   const totalDepenses = bilan.lots.reduce((s, l) => s + totauxDepenses(l.depenses).total, 0) + sansLogement.reduce((s, [, v]) => s + v, 0);
   const vide = bilan.lots.length === 0 && sansLogement.length === 0;
-  const rentabilites = bilan.lots.map((l) => ({ l, r: calculerRentabilite({ prixAchatCents: prixAchat.get(l.lot_id) ?? null, loyersCents: l.loyers_cents, depensesProprietaireCents: totauxDepenses(l.depenses).proprietaire }) }));
+  const rentabilites = bilan.lots.map((l) => ({ l, r: calculerRentabilite({ prixAchatCents: prixAchat.get(l.lot_id) ?? null, loyersCents: l.loyers_cents, depensesProprietaireCents: totauxDepenses(l.depenses).proprietaire, baux: bauxDuLot(l.lot_id), annee, aujourdhui: aujourdhuiParis() }) }));
+  const reparties = bilan.lots.reduce((s, l) => s + (l.reparties_cents ?? 0), 0);
   const avecPrix = rentabilites.filter((x) => x.r);
 
   return (
@@ -82,7 +88,10 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
               </table>
             </div>
             {sansLogement.length > 0 && (
-              <p className="mt-4 text-[15px] text-zinc">Dépenses sans logement précisé : {sansLogement.map(([code, cents]) => `${libelleCategorie(code).toLowerCase()} ${euros(cents)}`).join(", ")}. Elles n'entrent pas dans les calculs ci-dessous.</p>
+              <p className="mt-4 text-[15px] text-zinc">Dépenses sans logement précisé : {sansLogement.map(([code, cents]) => `${libelleCategorie(code).toLowerCase()} ${euros(cents)}`).join(", ")}. Aucun logement en gestion ne peut les recevoir : elles n'entrent pas dans les calculs ci-dessous.</p>
+            )}
+            {reparties > 0 && (
+              <p className="mt-4 max-w-2xl text-[15px] text-zinc">Les dépenses saisies pour « Tous » ({euros(reparties)} en {annee}) sont réparties entre vos logements en gestion : à parts égales, ou au prorata du prix d'achat ou de la surface quand ils sont tous renseignés. Elles sont comprises dans les colonnes de dépenses ci-dessus.</p>
             )}
           </Partie>
 
@@ -91,7 +100,7 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
               <p className="max-w-2xl text-[15px] text-zinc">Indiquez le prix d'achat d'un logement sur sa fiche (Biens) pour voir sa rentabilité : les loyers de l'année rapportés à ce que le bien a coûté.</p>
             ) : (
               <>
-                <p className="mb-4 max-w-2xl text-[15px] text-zinc">Brute : loyers encaissés en {annee} (hors charges) ÷ prix d'achat. Nette : on retire en plus les dépenses à votre charge. Un indicateur, pas un conseil financier.</p>
+                <p className="mb-4 max-w-2xl text-[15px] text-zinc">Brute : loyers encaissés en {annee} (hors charges) ÷ prix d'achat. Nette : on retire en plus les dépenses à votre charge. Quand un logement n'a pas été loué toute l'année, la durée de location est précisée, avec la rentabilité brute annualisée (douze loyers du bail ÷ prix d'achat). Un indicateur, pas un conseil financier.</p>
                 <div className="relative overflow-x-auto">
                   <table className="chiffres w-full min-w-[26rem] text-[15px]">
                     <thead><tr className="border-b border-filet text-left text-sm text-zinc">
@@ -103,8 +112,9 @@ export default async function Rapports({ searchParams }: { searchParams: Promise
                         <tr key={l.lot_id}>
                           <th scope="row" className="py-3 pr-4 text-left font-semibold">{l.designation}</th>
                           <td className="py-3 pr-4 text-right">{euros(prixAchat.get(l.lot_id)!)}</td>
-                          <td className="py-3 pr-4 text-right font-semibold">{pourcentLisible(r!.bruteDixiemes)}</td>
-                          <td className="py-3 text-right font-semibold">{pourcentLisible(r!.netteDixiemes)}</td>
+                          <td className="py-3 pr-4 text-right font-semibold">{pourcentLisible(r!.bruteDixiemes)}
+                            {r!.precision && <span className="block text-xs font-normal text-zinc">{r!.precision}{r!.bruteAnnualiseeDixiemes !== undefined ? `, soit ${pourcentLisible(r!.bruteAnnualiseeDixiemes)} par an au loyer du bail` : ""}</span>}</td>
+                          <td className="py-3 text-right font-semibold">{pourcentLisible(r!.netteDixiemes)}{r!.precision && <span className="block text-xs font-normal text-zinc">{r!.precision}</span>}</td>
                         </tr>
                       ))}
                     </tbody>
