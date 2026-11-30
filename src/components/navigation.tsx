@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
+import { X, Menu as IconeMenu, ArrowLeftRight, BarChart3, BookUser, Building2, FolderOpen, Hammer, ListTodo, CreditCard, FileText, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, ShieldCheck, LayoutDashboard, Receipt, ScrollText, Send, Settings, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
 
 type Entree = { href: string; libelle: string; Icone: typeof LayoutDashboard };
 type Groupe = { titre: string | null; entrees: Entree[] };
@@ -36,6 +36,8 @@ const GROUPE_COMPTE: Groupe = { titre: "Compte", entrees: [
 ] };
 
 const CLE_MENU = "quittancio_menu_replie";
+/** Les quatre accès toujours visibles sur téléphone. */
+const ACCES_RAPIDES = ["/tableau-de-bord", "/loyers", "/locations", "/biens"];
 
 /**
  * Menu principal. Sur téléphone : une barre en bas d'écran. Sur ordinateur : un menu à gauche, qu'on replie en icônes
@@ -51,20 +53,75 @@ export function Navigation({ pro = false }: { pro?: boolean }) {
   const groupes = [...GROUPES, ...(pro ? [GROUPE_PRO] : []), GROUPE_COMPTE];
   const entrees = groupes.flatMap((g) => g.entrees);
   const actifDe = (href: string) => chemin === href || chemin.startsWith(`${href}/`);
+  // Téléphone : les accès fixes (le quotidien), le reste dans « Menu ».
+  const principales = ACCES_RAPIDES.map((h) => entrees.find((e) => e.href === h)).filter((e): e is Entree => Boolean(e));
+  const ailleurs = !principales.some((e) => actifDe(e.href)) && entrees.some((e) => actifDe(e.href));
+  const [ouvert, setOuvert] = useState(false);
+  const fermer = useRef<HTMLButtonElement>(null);
+  // Le menu se referme quand on change de page ; il se ferme à la touche Échap ; la page dessous ne défile pas pendant qu'il est ouvert.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { setOuvert(false); }, [chemin]);
+  useEffect(() => {
+    if (!ouvert) return;
+    const touche = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("keydown", touche);
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    fermer.current?.focus();
+    return () => { document.removeEventListener("keydown", touche); document.body.style.overflow = avant; };
+  }, [ouvert]);
   return (
     <>
-      <nav aria-label="Menu principal" className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-filet bg-page px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
-        {entrees.map(({ href, libelle, Icone }) => {
+      {/* Téléphone : quatre accès fixes pour l'essentiel, et « Menu » qui ouvre tout le reste, rangé par rubrique, en grosses touches. Plus de barre à faire défiler. */}
+      <nav aria-label="Menu principal" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-filet bg-page px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden">
+        {principales.map(({ href, libelle, Icone }) => {
           const actif = actifDe(href);
           return (
             <Link key={href} href={href} aria-current={actif ? "page" : undefined}
-              className={`flex min-w-[4.4rem] flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium ${actif ? "text-email" : "text-zinc hover:text-encre"}`}>
-              <Icone className="h-5 w-5" aria-hidden="true" />
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium ${actif ? "text-email" : "text-zinc hover:text-encre"}`}>
+              <Icone className="h-6 w-6" aria-hidden="true" />
               {libelle}
             </Link>
           );
         })}
+        <button type="button" onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-expanded={ouvert}
+          className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-medium ${ailleurs ? "text-email" : "text-zinc hover:text-encre"}`}>
+          <IconeMenu className="h-6 w-6" aria-hidden="true" />
+          Menu
+        </button>
       </nav>
+
+      {ouvert && (
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-30 flex flex-col bg-page md:hidden">
+          <div className="flex items-center justify-between border-b border-filet px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+            <p className="text-xl font-bold">Menu</p>
+            <button type="button" ref={fermer} onClick={() => setOuvert(false)} aria-label="Fermer le menu" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-lave">
+              <X className="h-6 w-6" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            {groupes.filter((g) => g.entrees.length > 0).map((g) => (
+              <section key={g.titre ?? "accueil"} className="mt-5">
+                {g.titre && <h2 className="px-1 pb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-zinc">{g.titre}</h2>}
+                <ul className="grid grid-cols-2 gap-2.5">
+                  {g.entrees.map(({ href, libelle, Icone }) => {
+                    const actif = actifDe(href);
+                    return (
+                      <li key={href}>
+                        <Link href={href} aria-current={actif ? "page" : undefined}
+                          className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-3 text-[15px] font-medium ${actif ? "border-email bg-email-pale text-email" : "border-filet bg-page text-encre active:bg-lave"}`}>
+                          <Icone className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span className="min-w-0">{libelle}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Ordinateur : une colonne blanche, des titres de rubrique discrets, une barre de couleur sur la page courante. */}
       <aside className={`sticky top-6 mt-8 hidden max-h-[calc(100vh-3rem)] shrink-0 self-start overflow-y-auto rounded-(--radius-carte) border border-filet bg-page md:mt-10 md:block ${replie ? "w-16" : "w-60"}`}>
