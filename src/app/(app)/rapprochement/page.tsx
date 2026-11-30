@@ -5,7 +5,7 @@ import { Formulaire } from "@/components/formulaires";
 import { Bouton, Carte, Etat, Message, Partie, classeSaisie } from "@/components/ui";
 import { deconnecterBanque, demarrerConnexionBancaire, synchroniserMaintenant } from "@/lib/actions-synchro";
 import { etatConnexion, type CompteBanque } from "@/lib/open-banking";
-import { listerBanques, synchroDisponible } from "@/lib/open-banking-api";
+import { listerBanques, synchroProposee } from "@/lib/open-banking-api";
 import { ignorerLigne, importerReleve, rapprocherLesSurs, rapprocherLigne, reprendreLigne } from "@/lib/actions-rapprochement";
 import { euros } from "@/lib/argent";
 import { aujourdhuiParis, dateLongue } from "@/lib/dates";
@@ -25,7 +25,8 @@ export default async function Rapprochement({ searchParams }: { searchParams: Pr
   const supabase = await supabaseServeur();
   const aujourdhui = aujourdhuiParis();
   const depuis = new Date(Date.UTC(+aujourdhui.slice(0, 4), +aujourdhui.slice(5, 7) - 1, +aujourdhui.slice(8, 10) - 150)).toISOString().slice(0, 10);
-  const synchro = synchroDisponible();
+  const { data: administre } = await supabase.rpc("est_admin_plateforme");
+  const synchro = synchroProposee(Boolean(administre));
   const [candidats, { data: a }, { data: t }, { data: r }, { data: pq }, { data: lies }, { data: offreSynchro }, { data: cx }] = await Promise.all([
     lireCandidats(c.organisation.id),
     supabase.from("releves_lignes").select("*").eq("organisation_id", c.organisation.id).eq("statut", "a_traiter").order("date_operation", { ascending: false }).limit(LIMITE),

@@ -20,6 +20,14 @@ export function configuration() {
   return { appId, cle: normaliserPem(cle), base };
 }
 export const synchroDisponible = () => configuration() !== null;
+/**
+ * La connexion bancaire est-elle ouverte à tous les clients ? Tant que l'agrégateur n'a pas levé la restriction de l'application
+ * (contrat signé : il ne lit alors que les comptes reliés par le titulaire), seule l'administration de la plateforme peut relier une banque.
+ * À régler avec ENABLE_BANKING_OUVERT=oui une fois la restriction levée.
+ */
+export const ouverteAuPublic = () => process.env.ENABLE_BANKING_OUVERT?.trim().toLowerCase() === "oui";
+/** La synchronisation est-elle proposée à cette personne ? `admin` : administre la plateforme. */
+export const synchroProposee = (admin: boolean) => synchroDisponible() && (ouverteAuPublic() || admin);
 export { lireErreurAgregateur };
 
 async function appel(chemin: string, init: RequestInit & { revalider?: number } = {}) {

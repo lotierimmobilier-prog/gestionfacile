@@ -8,7 +8,7 @@ import type { Retour } from "./actions-compte";
 import { synchroniserConnexion, type Connexion } from "./banque-synchro";
 import { lireErreur } from "./erreurs";
 import { adresseIpVisiteur, echeanceConsentement, entetesPsu, typeUtilisateur } from "./open-banking";
-import { demarrerAutorisation, listerBanques, synchroDisponible } from "./open-banking-api";
+import { demarrerAutorisation, listerBanques, synchroProposee } from "./open-banking-api";
 import { URL_SITE } from "./produit";
 import { contexte } from "./session";
 import { supabaseServeur } from "./supabase/serveur";
@@ -18,8 +18,10 @@ const texte = (f: FormData, cle: string) => String(f.get(cle) ?? "").trim();
 
 /** Démarre le consentement auprès de la banque choisie, puis y envoie le bailleur. */
 export async function demarrerConnexionBancaire(_: Retour, f: FormData): Promise<Retour> {
-  if (!synchroDisponible()) return { erreur: "La synchronisation bancaire n'est pas encore disponible. Vous pouvez importer un relevé." };
   const c = await contexte();
+  // Avant l'ouverture au public (restriction de l'agrégateur), seule l'administration de la plateforme peut relier une banque.
+  const { data: administre } = await (await supabaseServeur()).rpc("est_admin_plateforme");
+  if (!synchroProposee(Boolean(administre))) return { erreur: "La connexion directe à votre banque arrive bientôt. En attendant, vous pouvez importer un relevé." };
   const nom = texte(f, "banque");
   if (!nom) return { erreur: "Choisissez votre banque." };
   let adresse: string;

@@ -11,7 +11,7 @@ import { GUIDES } from "@/contenu/guides";
 import { lotsGratuits } from "@/lib/offre-gratuite";
 import { premierPrix, prixIllimite } from "@/lib/tarifs";
 import { paliersPlus } from "@/lib/tarifs-serveur";
-import { synchroDisponible } from "@/lib/open-banking-api";
+import { ouverteAuPublic, synchroDisponible } from "@/lib/open-banking-api";
 import { NOM_PRODUIT } from "@/lib/produit";
 
 // Les trois chapitres : le texte à gauche, l'écran du téléphone à droite (exemples, sans chiffres réels).
@@ -71,8 +71,8 @@ export default async function Accueil() {
   const paliers = await paliersPlus();
   const FAQ = faq(LOTS_GRATUITS), PUBLICS = publics(LOTS_GRATUITS), OFFRES = offres(LOTS_GRATUITS, premierPrix(paliers), prixIllimite(paliers));
   const gratuit = `${LOTS_GRATUITS} logement${LOTS_GRATUITS > 1 ? "s" : ""}`;
-  // La connexion directe à la banque n'est annoncée que si elle fonctionne sur ce serveur (identifiants de l'agrégateur réglés).
-  const banqueConnectee = synchroDisponible();
+  // La connexion directe à la banque n'est annoncée que si elle est ouverte à tous les clients (identifiants réglés ET restriction de l'agrégateur levée).
+  const banqueConnectee = synchroDisponible() && ouverteAuPublic();
   // Une seule échelle de titres sur toute la page ; l'espace entre sections est le même partout.
   const h2 = "text-balance text-[30px] leading-[1.1] sm:text-[38px]";
   const section = "scroll-mt-8";
