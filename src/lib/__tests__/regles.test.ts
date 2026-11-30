@@ -259,7 +259,7 @@ describe("quittance ou reçu", () => {
   it("échéance soldée : quittance, loyer et charges distingués", () => {
     const q = composerQuittance({ ...base, payeCents: 65000, statut: "paye" });
     expect(q.titre).toBe("Quittance de loyer");
-    expect(q.lignes).toEqual([["Loyer", "600,00 €"], ["Provision pour charges", "50,00 €"], ["Total", "650,00 €"]]);
+    expect(q.lignes).toEqual([["Loyer hors charges (HC)", "600,00 €"], ["Provision pour charges", "50,00 €"], ["Total charges comprises (CC)", "650,00 €"]]);
     expect(q.texte).toContain("donne quittance");
     expect(q.texte).toContain("novembre 2026");
     expect(q.nomFichier).toBe("quittance-2026-11.pdf");

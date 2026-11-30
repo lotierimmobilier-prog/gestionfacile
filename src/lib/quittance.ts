@@ -21,9 +21,11 @@ export function composerQuittance(d: DonneesQuittance): Quittance {
   if (d.payeCents <= 0) throw new Error("Aucune somme reçue pour cette échéance : pas de document à délivrer.");
   const periode = periodeLisible(d.periodeDebut, d.periodeFin);
   const total = d.loyerCents + d.chargesCents;
-  const detail: [string, string][] = [["Loyer", euros(d.loyerCents)]];
-  if (d.chargesCents > 0) detail.push([d.modeCharges === "forfait" ? "Forfait de charges" : "Provision pour charges", euros(d.chargesCents)]);
-  detail.push(["Total", euros(total)]);
+  // Loyer hors charges (HC), charges, puis le total charges comprises (CC). Sans charges, le loyer est le total.
+  const detail: [string, string][] = d.chargesCents > 0
+    ? [["Loyer hors charges (HC)", euros(d.loyerCents)], [d.modeCharges === "forfait" ? "Forfait de charges" : "Provision pour charges", euros(d.chargesCents)],
+       ["Total charges comprises (CC)", euros(total)]]
+    : [["Loyer", euros(d.loyerCents)], ["Total", euros(total)]];
   const mois = d.periodeDebut.slice(0, 7);
 
   // La part de l'aide ne dépasse jamais la somme reçue ; sans aide, le texte reste celui d'origine.
