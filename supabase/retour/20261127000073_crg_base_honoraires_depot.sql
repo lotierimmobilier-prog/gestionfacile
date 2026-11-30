@@ -1,5 +1,5 @@
 -- Retour arrière de la migration 20261127000073 (base des honoraires, période réglée, dépôt de garantie). Jamais joué au démarrage.
--- Rétablit simuler_crg (migration 43) et valider_crg (migration 7), puis retire les colonnes ajoutées : le choix de base et de détenteur
+-- Rétablit simuler_crg (version de la migration 72, qui reprend la 43) et valider_crg (migration 7), puis retire les colonnes ajoutées : le choix de base et de détenteur
 -- est perdu (tous les mandats reviennent au calcul « charges comprises », le seul d'avant). Les montants des CRG émis ne changent pas.
 -- À lancer APRÈS le retour de la migration 74.
 drop function public.modifier_options_mandat(uuid, text, text);
@@ -30,11 +30,10 @@ begin
   select coalesce(sum(p.montant_cents), 0) into v_dg
     from public.paiements p join public.baux b on b.id = p.bail_id join public.lots l on l.id = b.lot_id
    where l.mandat_id = p_mandat and p.annule_le is null and p.objet = 'depot_garantie' and p.date_paiement between p_debut and p_fin;
-  select coalesce(jsonb_agg(jsonb_build_object('date', d.date_paiement, 'lot', l.designation, 'libelle', d.libelle, 'montant_cents', d.montant_cents)
-                 order by d.date_paiement, d.created_at), '[]'::jsonb), coalesce(sum(d.montant_cents), 0)
+  select coalesce(jsonb_agg(jsonb_build_object('date', x.date_paiement, 'lot', x.lot, 'libelle', x.libelle, 'montant_cents', x.montant_cents)
+                 order by x.date_paiement, x.created_at), '[]'::jsonb), coalesce(sum(x.montant_cents), 0)
     into v_dep, v_depenses
-    from public.depenses d join public.lots l on l.id = d.lot_id
-   where l.mandat_id = p_mandat and d.annulee_le is null and d.date_paiement between p_debut and p_fin;
+    from private.depenses_du_mandat(p_mandat, p_debut, p_fin) x;
   -- Cotisations GLI des mois de la période, pour les baux de ce mandat.
   -- Ce que le propriétaire supporte : la cotisation et, le cas échéant, les frais de gestion de l'assurance (avant la migration 43 : la cotisation seule).
   select coalesce(sum(coalesce((x ->> 'facture_cents')::integer, (x ->> 'cotisation_cents')::integer)), 0) into v_gli
