@@ -23,6 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ jeton: str
     encaisseCents: crg.encaisse_cents, depotsGarantieCents: crg.depots_garantie_cents, honorairesHtCents: crg.honoraires_ht_cents, tvaCents: crg.tva_cents,
     depensesCents: crg.depenses_cents, gliCents: crg.gli_cents, netCents: crg.net_cents, reversementCents: crg.reversement_cents,
     tauxHonoraires: Number(crg.detail.taux_honoraires), tauxTva: Number(crg.detail.taux_tva), encaissements: crg.detail.encaissements, depenses: crg.detail.depenses,
+    depots_garantie: crg.detail.depots_garantie, base: crg.base_honoraires, assietteCents: crg.assiette_cents, depotDetenteur: crg.depot_garantie_detenteur,
   });
   const pdf = await documentEnPdf(document, { nom: a.nom, adresse: adresseDe(a) }, nom, adresseDe(p), { couleur: a.couleur, logo_type: a.logo_type, logo_base64: a.logo_base64 });
   return new Response(Buffer.from(pdf), {

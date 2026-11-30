@@ -1,12 +1,13 @@
 import { Formulaire } from "@/components/formulaires";
 import { Carte, Champ, Etat, classeSaisie } from "@/components/ui";
 import { enregistrerIbanProprietaire } from "@/lib/actions-banque";
-import { rattacherLot } from "@/lib/actions-pro";
+import { modifierOptionsMandat, rattacherLot } from "@/lib/actions-pro";
 import { creerAccesProprietaire, revoquerAccesProprietaire } from "@/lib/actions-proprietaire";
-import { taux } from "@/lib/crg";
+import { exempleBase, libelleBase, libelleDetenteur, taux, type BaseHonoraires, type DetenteurDepot } from "@/lib/crg";
+import { ChoixOptionsMandat } from "./options-mandat";
 import { dateLongue } from "@/lib/dates";
 
-export type Mandat = { id: string; numero: number; date_debut: string; taux_honoraires: number; proprietaires: { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; iban_fin: string | null } };
+export type Mandat = { id: string; numero: number; date_debut: string; taux_honoraires: number; base_honoraires: BaseHonoraires; depot_garantie_detenteur: DetenteurDepot | null; proprietaires: { id: string; civilite: string | null; prenom: string; nom: string; email: string | null; iban_fin: string | null } };
 export type LotCourt = { id: string; designation: string; mandat_id: string | null; est_demo: boolean };
 export const nomProprietaire = (p: Mandat["proprietaires"]) => [p.civilite, p.prenom, p.nom].filter(Boolean).join(" ");
 
@@ -17,12 +18,22 @@ export function FicheMandat({ x, siens, libres, gerer, accesActif }: { x: Mandat
       <div>
         <h3 className="flex flex-wrap items-center gap-3 text-xl font-semibold">{nomProprietaire(x.proprietaires)}<Etat ton="marque">Mandat n° {x.numero}</Etat></h3>
         <p className="mt-1 text-[15px] text-zinc">
-          Depuis le {dateLongue(x.date_debut)}. Honoraires : {taux(x.taux_honoraires)} % HT des encaissements.
+          Depuis le {dateLongue(x.date_debut)}. Honoraires : {taux(x.taux_honoraires)} % HT sur le {libelleBase(x.base_honoraires)} encaissé.
         </p>
+        <p className="mt-1 text-[15px] text-zinc">{exempleBase(x.base_honoraires, Number(x.taux_honoraires))} Dépôt de garantie : {libelleDetenteur(x.depot_garantie_detenteur)}.</p>
         <p className="mt-2 text-[15px]">{x.proprietaires.iban_fin ? `Reversements sur l'IBAN se terminant par ${x.proprietaires.iban_fin}.` : "IBAN du propriétaire à renseigner pour ses virements."}</p>
         <p className="mt-2 text-[15px]">{siens.length ? `Logements : ${siens.map((s) => s.designation).join(", ")}.` : "Aucun logement rattaché."}</p>
       </div>
       <div className="space-y-5">
+      {gerer && (
+        <details className="rounded-2xl bg-lave p-4">
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">Base des honoraires et dépôt de garantie<span className="sr-only"> du mandat n° {x.numero}</span></summary>
+          <Formulaire action={modifierOptionsMandat} envoyer="Enregistrer" className="mt-3">
+            <input type="hidden" name="mandat" value={x.id} />
+            <ChoixOptionsMandat base={x.base_honoraires} detenteur={x.depot_garantie_detenteur} />
+          </Formulaire>
+        </details>
+      )}
       {gerer && (
         <Formulaire action={enregistrerIbanProprietaire} envoyer="Enregistrer l'IBAN" className="flex flex-wrap items-end gap-3 space-y-0!">
           <input type="hidden" name="proprietaire" value={x.proprietaires.id} />

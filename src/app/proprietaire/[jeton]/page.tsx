@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { adresseDe } from "@/components/logements";
 import { Carte, Etat, Partie } from "@/components/ui";
 import { euros } from "@/lib/argent";
-import { taux } from "@/lib/crg";
+import { taux, type BaseHonoraires } from "@/lib/crg";
 import { dateLongue, periodeLisible } from "@/lib/dates";
 import { couleurAcceptable, declinaisons } from "@/lib/marque";
 import { NOM_PRODUIT } from "@/lib/produit";
@@ -18,7 +18,7 @@ type Logement = {
 export type EspaceProprietaire = {
   agence: { nom: string; adresse: string | null; code_postal: string | null; ville: string | null; couleur: string | null; telephone: string | null; email: string | null };
   proprietaire: string;
-  mandats: { numero: number; date_debut: string; date_fin: string | null; taux_honoraires: number; logements: Logement[] }[];
+  mandats: { numero: number; date_debut: string; date_fin: string | null; taux_honoraires: number; base_honoraires?: BaseHonoraires; logements: Logement[] }[];
   crg: { id: string; numero: number; mandat_numero: number; periode_debut: string; periode_fin: string; encaisse_cents: number; honoraires_ht_cents: number; tva_cents: number; depenses_cents: number; net_cents: number; reversement_cents: number }[];
 };
 
@@ -43,7 +43,7 @@ export default async function EspaceDuProprietaire({ params }: { params: Promise
 
         {e.mandats.length === 0 ? <Carte><p className="text-zinc">Aucun mandat n'est encore ouvert à votre nom.</p></Carte> : e.mandats.map((m) => (
           <Partie key={m.numero} titre={`Mandat n° ${m.numero}`}>
-            <p className="mb-4 text-[15px] text-zinc">Depuis le {dateLongue(m.date_debut)}{m.date_fin ? `, jusqu'au ${dateLongue(m.date_fin)}` : ""}. Honoraires : {taux(m.taux_honoraires)} % HT des encaissements.</p>
+            <p className="mb-4 text-[15px] text-zinc">Depuis le {dateLongue(m.date_debut)}{m.date_fin ? `, jusqu'au ${dateLongue(m.date_fin)}` : ""}. Honoraires : {taux(m.taux_honoraires)} % HT {m.base_honoraires === "hors_charges" ? "du loyer hors charges encaissé" : "des loyers et charges encaissés"}.</p>
             {m.logements.length === 0 ? <p className="text-zinc">Aucun logement n'est rattaché à ce mandat.</p> : (
               <ul className="divide-y divide-filet">
                 {m.logements.map((l) => (
