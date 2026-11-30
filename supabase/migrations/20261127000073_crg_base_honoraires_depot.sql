@@ -39,7 +39,12 @@ language sql stable security definer set search_path = '' as $$
       with p as (
         select id, montant_cents, sum(montant_cents) over (order by date_paiement, created_at, id) as fin
           from public.paiements where bail_id = p_bail and annule_le is null and objet = 'loyer'
-      ), pp as (select id, fin - montant_cents as deb, fin from p),
+      ), credit as (
+        -- Avance de reprise (reprise d'historique avec trop-perçu) : elle couvre les premières échéances, comme dans echeances_etat,
+        -- mais ce n'est pas un paiement : elle ne figure dans aucun encaissement.
+        select coalesce(sum(-solde_cents), 0)::bigint as total from public.reprises_historique
+         where bail_id = p_bail and annulee_le is null and solde_cents < 0
+      ), pp as (select p.id, p.fin - p.montant_cents + credit.total as deb, p.fin + credit.total as fin from p cross join credit),
       e as (
         select id, nature, periode_debut, periode_fin, loyer_cents, total_cents,
                sum(total_cents) over (order by periode_debut, nature) as fin
